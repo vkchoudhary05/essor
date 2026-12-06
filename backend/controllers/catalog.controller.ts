@@ -4,25 +4,25 @@ import { CatalogService } from '../services/catalog.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class CatalogController {
-  static getServices(_req: AuthenticatedRequest, res: Response): void {
-    const list = CatalogService.getAllServices();
+  static async getServices(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const list = await CatalogService.getAllServices();
     res.json(list);
   }
 
-  static upsertService(req: AuthenticatedRequest, res: Response): void {
+  static async upsertService(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = CatalogService.upsertService(req.body, actor);
+    const updated = await CatalogService.upsertService(req.body, actor);
     res.json(updated);
   }
 
-  static getCourses(_req: AuthenticatedRequest, res: Response): void {
-    const list = CatalogService.getAllCourses();
+  static async getCourses(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const list = await CatalogService.getAllCourses();
     res.json(list);
   }
 
-  static upsertCourse(req: AuthenticatedRequest, res: Response): void {
+  static async upsertCourse(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = CatalogService.upsertCourse(req.body, actor);
+    const updated = await CatalogService.upsertCourse(req.body, actor);
     res.json(updated);
   }
 }

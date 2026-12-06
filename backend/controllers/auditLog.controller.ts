@@ -3,8 +3,8 @@ import { AuthenticatedRequest } from '../types';
 import { AuditLogService } from '../services/auditLog.service';
 
 export class AuditLogController {
-  static getLogs(_req: AuthenticatedRequest, res: Response): void {
-    const logs = AuditLogService.getLogs();
+  static async getLogs(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const logs = await AuditLogService.getLogs();
     res.json(logs);
   }
 }

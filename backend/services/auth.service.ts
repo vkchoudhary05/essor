@@ -1,52 +1,18 @@
-import { StoreRepository } from '../repositories/store.repository';
-import { User, UserRole } from '../types';
+import { createHmac, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'crypto';
+import { promisify } from 'util';
+import { db } from '../config/database';
+import { records } from '../repositories/mysql-record.repository';
+import { User } from '../types';
 
+const scrypt = promisify(scryptCallback);
+const tokenLifetimeSeconds = Number(process.env.AUTH_TOKEN_TTL_SECONDS || 60 * 60 * 8);
+const secret = (): string => { const value = process.env.AUTH_TOKEN_SECRET; if (!value || value.length < 32) throw new Error('AUTH_TOKEN_SECRET (32+ characters) is required.'); return value; };
+const base64url = (input: string) => Buffer.from(input).toString('base64url');
+export async function hashPassword(password: string): Promise<string> { if (password.length < 12) throw new Error('Password must contain at least 12 characters.'); const salt = randomUUID(); const derived = await scrypt(password, salt, 64) as Buffer; return `scrypt$${salt}$${derived.toString('hex')}`; }
+async function verifyPassword(password: string, stored: string): Promise<boolean> { const [algorithm, salt, digest] = stored.split('$'); if (algorithm !== 'scrypt' || !salt || !digest) return false; const derived = await scrypt(password, salt, 64) as Buffer; return timingSafeEqual(derived, Buffer.from(digest, 'hex')); }
+export function issueToken(user: User): string { const payload = base64url(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + tokenLifetimeSeconds })); return `${payload}.${createHmac('sha256', secret()).update(payload).digest('base64url')}`; }
+export async function authenticateToken(token: string): Promise<User | undefined> { const [payload, signature] = token.split('.'); if (!payload || !signature) return undefined; const expected = createHmac('sha256', secret()).update(payload).digest('base64url'); if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return undefined; const data = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { sub: string; exp: number }; if (!data.sub || data.exp < Math.floor(Date.now() / 1000)) return undefined; const [revoked] = await db.execute<any[]>('SELECT token_hash FROM platform_revoked_tokens WHERE token_hash = ? AND expires_at > NOW()', [createHmac('sha256', secret()).update(token).digest('hex')]); if (revoked.length) return undefined; const user = await records.users.find(data.sub) as User | undefined; return user?.isActive ? user : undefined; }
 export class AuthService {
-  static getCurrentUser(actor?: User): User {
-    if (actor) return actor;
-    const store = StoreRepository.getState();
-    return store.currentUser;
-  }
-
-  static switchRole(role: UserRole): User {
-    const store = StoreRepository.getState();
-    let user = store.users.find(u => u.role === role);
-
-    if (!user) {
-      user = {
-        id: `usr-${Date.now()}`,
-        name: `${role} User`,
-        email: `${String(role).toLowerCase()}@essorcompliance.com`,
-        role,
-        isActive: true
-      };
-      store.users.push(user);
-    }
-
-    store.currentUser = user;
-    StoreRepository.saveState();
-    StoreRepository.logAudit(user, 'SWITCH_ROLE', 'USER', user.id, `Simulated role changed to ${role}`);
-    return user;
-  }
-
-  static login(email: string): User {
-    const store = StoreRepository.getState();
-    let user = store.users.find(u => u.email.toLowerCase() === String(email).toLowerCase());
-
-    if (!user) {
-      user = {
-        id: `usr-${Date.now()}`,
-        name: email.split('@')[0],
-        email,
-        role: 'PARTICIPANT',
-        isActive: true
-      };
-      store.users.push(user);
-    }
-
-    store.currentUser = user;
-    StoreRepository.saveState();
-    StoreRepository.logAudit(user, 'LOGIN', 'USER', user.id, `User logged in: ${user.email}`);
-    return user;
-  }
+  static async login(email: string, password: string): Promise<{ user: User; token: string }> { const normalizedEmail = email.trim().toLowerCase(); const [credentials] = await db.execute<any[]>('SELECT id, password_hash, is_active FROM platform_auth_users WHERE email = ?', [normalizedEmail]); const credential = credentials[0]; if (!credential || !credential.is_active || !(await verifyPassword(password, credential.password_hash))) { const error = new Error('Invalid email or password'); (error as any).status = 401; throw error; } const user = await records.users.find(credential.id) as User | undefined; if (!user || !user.isActive) { const error = new Error('Account is unavailable'); (error as any).status = 401; throw error; } user.lastLoginAt = new Date().toISOString(); await records.users.save(user, { organizationId: user.organizationId, email: user.email, status: user.role }); return { user, token: issueToken(user) }; }
+  static async logout(token: string): Promise<void> { const payload = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString()) as { exp: number }; await db.execute('INSERT IGNORE INTO platform_revoked_tokens (token_hash, expires_at) VALUES (?, FROM_UNIXTIME(?))', [createHmac('sha256', secret()).update(token).digest('hex'), payload.exp]); }
 }

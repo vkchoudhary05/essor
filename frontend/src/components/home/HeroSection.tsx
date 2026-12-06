@@ -144,12 +144,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       setSubmitError('');
       await BackendApiService.createEnquiry({
         name: cbName.trim(),
-        email: `${cbPhone.replace(/\D/g, '')}@lead.callback`,
+        email: `callback-${cbPhone.replace(/\D/g, '')}@essorcompliance.local`,
         phone: cbPhone.trim(),
-        company: 'Requested Quick Phone Callback',
-        serviceRequested: cbService,
-        facilityType: 'Food Processing / Manufacturing',
-        message: `Quick Callback requested for ${cbService}. Contact telephone: ${cbPhone}`
+        companyName: 'Requested Quick Phone Callback',
+        industry: 'Food Processing / Manufacturing',
+        serviceTitle: cbService,
+        message: `Quick Callback requested for ${cbService}. Contact telephone: ${cbPhone}`,
+        sourcePage: '/',
+        privacyAcknowledged: true
       });
       setSubmitSuccess(true);
       setCbName('');

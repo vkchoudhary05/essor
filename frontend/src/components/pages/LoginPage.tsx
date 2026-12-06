@@ -10,10 +10,11 @@ import {
 } from 'lucide-react';
 import { User, UserRole } from '../../types';
 import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 
 interface LoginPageProps {
   currentUser: User;
-  onLoginSuccess: (user: User) => void;
+  onLoginSuccess: (user: User) => void | Promise<void>;
   onNavigate: (path: string) => void;
 }
 
@@ -77,22 +78,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     onNavigate(p.targetPath);
   };
 
-  const handleFormLogin = (e: React.FormEvent) => {
+  const handleFormLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-
-    // Find matching user or fallback to participant
-    const users = StorageService.getUsers();
-    const matching = users.find(u => u.email.toLowerCase() === email.toLowerCase()) || {
-      id: `usr-${Date.now()}`,
-      name: email.split('@')[0],
-      email,
-      role: 'PARTICIPANT' as UserRole,
-      isActive: true
-    };
-
-    StorageService.setCurrentUser(matching);
-    onLoginSuccess(matching);
+    if (!email || !password) return;
+    const matching = await BackendApiService.login(email, password);
+    await onLoginSuccess(matching);
 
     // Route based on role
     if (['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER'].includes(matching.role)) {

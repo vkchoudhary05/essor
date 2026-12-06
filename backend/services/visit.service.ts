@@ -1,42 +1,9 @@
-import { StoreRepository } from '../repositories/store.repository';
+import { records } from '../repositories/mysql-record.repository';
+import { AuditLogService } from './auditLog.service';
+import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
 import { CompanyVisit, User } from '../types';
-
 export class VisitService {
-  static getAllVisits(): CompanyVisit[] {
-    const s = StoreRepository.getState();
-    return s.visits;
-  }
-
-  static upsertVisit(visit: CompanyVisit, actor: User): CompanyVisit {
-    const s = StoreRepository.getState();
-    const idx = s.visits.findIndex(v => v.id === visit.id);
-    const updated = { ...visit, updatedAt: new Date().toISOString() };
-
-    if (idx >= 0) {
-      s.visits[idx] = updated;
-      StoreRepository.logAudit(actor, 'UPDATE', 'VISIT', visit.id, `Updated visit ${visit.visitReference}`);
-    } else {
-      s.visits.push(updated);
-      StoreRepository.logAudit(actor, 'CREATE', 'VISIT', visit.id, `Scheduled visit ${visit.visitReference}`);
-    }
-
-    StoreRepository.saveState();
-    return updated;
-  }
-
-  static reviewVisit(id: string, decision: 'APPROVED' | 'REVISE', notes: string | undefined, actor: User): CompanyVisit {
-    const s = StoreRepository.getState();
-    const target = s.visits.find(v => v.id === id);
-    if (!target) throw new Error('Visit not found');
-
-    target.status = decision === 'APPROVED' ? 'APPROVED' : 'CONFIRMED';
-    target.reviewNotes = notes;
-    target.reviewedBy = actor.name;
-    target.reviewedAt = new Date().toISOString();
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'REVIEW_VISIT', 'VISIT', target.id, `${decision} visit report ${target.visitReference}`);
-    return target;
-  }
+  static async getAllVisits(actor: User): Promise<CompanyVisit[]> { const values = await records.visits.list(actor.organizationId ? { organizationId: actor.organizationId } : {}); return values.filter((v: CompanyVisit) => !actor.siteId || v.siteId === actor.siteId); }
+  static async upsertVisit(visit: CompanyVisit, actor: User): Promise<CompanyVisit> { if (!visit.id || !visit.organizationId || !visit.siteId || !visit.scheduledDate) throw Object.assign(new Error('Visit id, organization, site, and scheduled date are required'), { status: 400 }); assertOrganizationAccess(actor, visit.organizationId); const updated = { ...visit, checklistResponses: Array.isArray(visit.checklistResponses) ? visit.checklistResponses : [], updatedAt: new Date().toISOString() }; await records.visits.save(updated, { organizationId: updated.organizationId, status: updated.status }); await AuditLogService.log(actor, 'UPSERT', 'VISIT', updated.id, `Saved visit ${updated.visitReference}`); return updated; }
+  static async reviewVisit(id: string, decision: 'APPROVED' | 'REVISE', notes: string | undefined, actor: User): Promise<CompanyVisit> { const target = await records.visits.find(id) as CompanyVisit | undefined; if (!target) throw Object.assign(new Error('Visit not found'), { status: 404 }); assertOrganizationAccess(actor, target.organizationId); target.status = decision === 'APPROVED' ? 'APPROVED' : 'CONFIRMED'; target.reviewNotes = notes?.trim(); target.reviewedBy = actor.name; target.reviewedAt = new Date().toISOString(); target.updatedAt = target.reviewedAt; await records.visits.save(target, { organizationId: target.organizationId, status: target.status }); await AuditLogService.log(actor, 'REVIEW_VISIT', 'VISIT', target.id, `${decision} visit report ${target.visitReference}`); return target; }
 }

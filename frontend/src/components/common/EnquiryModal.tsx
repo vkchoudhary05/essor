@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle, AlertCircle, ArrowRight, Loader2, ShieldCheck, ClipboardCheck, PhoneCall, Sparkles } from 'lucide-react';
-import { StorageService } from '../../services/storage';
 import { BackendApiService } from '../../services/api';
 import { ServiceItem } from '../../types';
 import { getLenis } from '../../hooks/useSmoothScroll';
@@ -38,17 +37,17 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const s = StorageService.getServices();
-      setServices(s);
+      void BackendApiService.getServices()
+        .then((loadedServices) => {
+          setServices(loadedServices);
+          if (preselectedService) {
+            const match = loadedServices.find((service) => service.id === preselectedService || service.slug === preselectedService);
+            if (match) setFormData((previous) => ({ ...previous, serviceId: match.id }));
+          }
+        })
+        .catch(() => setServices([]));
       setSubmittedRef(null);
       setErrorMsg(null);
-
-      if (preselectedService) {
-        const found = s.find(srv => srv.slug === preselectedService || srv.id === preselectedService);
-        if (found) {
-          setFormData(prev => ({ ...prev, serviceId: found.id }));
-        }
-      }
     }
   }, [isOpen, preselectedService]);
 
@@ -159,9 +158,9 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
           <div>
             <h3 id="enquiry-modal-title" className="text-base sm:text-lg font-bold flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
-              <span>Discuss Your Requirements</span>
+              <span className="text-white">Discuss Your Requirements</span>
             </h3>
-            <p className="text-[11px] sm:text-xs text-white/85 mt-0.5">
+            <p className="text-[11px] sm:text-xs text-white mt-0.5">
               Share a few details—our specialist will return a clear next-step plan within one working day.
             </p>
           </div>

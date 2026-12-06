@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { dbManager } from '../db/mysql';
 import fs from 'fs';
 import path from 'path';
+import { requireRoles } from '../middlewares/authorization.middleware';
 
 export const dbRouter = Router();
 
@@ -9,7 +10,7 @@ export const dbRouter = Router();
  * GET /api/db/status
  * Returns connection status and diagnostics
  */
-dbRouter.get('/status', async (_req: Request, res: Response) => {
+dbRouter.get('/status', requireRoles('SUPER_ADMIN'), async (_req: Request, res: Response) => {
   try {
     const status = await dbManager.getStatus();
     res.json(status);
@@ -25,7 +26,7 @@ dbRouter.get('/status', async (_req: Request, res: Response) => {
  * POST /api/db/test
  * Tests arbitrary connection credentials (e.g. from Admin UI test form)
  */
-dbRouter.post('/test', async (req: Request, res: Response) => {
+dbRouter.post('/test', requireRoles('SUPER_ADMIN'), async (req: Request, res: Response) => {
   const { host, port, user, password, database } = req.body;
 
   if (!host || !user || !database) {
@@ -50,7 +51,7 @@ dbRouter.post('/test', async (req: Request, res: Response) => {
  * POST /api/db/sync
  * Re-attempts connection with current environment variables
  */
-dbRouter.post('/sync', async (_req: Request, res: Response) => {
+dbRouter.post('/sync', requireRoles('SUPER_ADMIN'), async (_req: Request, res: Response) => {
   const ok = await dbManager.initPool();
   const status = await dbManager.getStatus();
   return res.json({
@@ -63,7 +64,7 @@ dbRouter.post('/sync', async (_req: Request, res: Response) => {
  * GET /api/db/schema-sql
  * Returns the raw SQL schema for direct copy/paste into Hostinger phpMyAdmin
  */
-dbRouter.get('/schema-sql', (_req: Request, res: Response) => {
+dbRouter.get('/schema-sql', requireRoles('SUPER_ADMIN'), (_req: Request, res: Response) => {
   const schemaPath = path.resolve(process.cwd(), 'server', 'db', 'hostinger_schema.sql');
   if (fs.existsSync(schemaPath)) {
     const sql = fs.readFileSync(schemaPath, 'utf-8');

@@ -1,130 +1,26 @@
-import { StoreRepository } from '../repositories/store.repository';
+import { randomUUID } from 'crypto';
+import { enquiries } from '../repositories/enquiry.repository';
+import { AuditLogService } from './auditLog.service';
 import { Enquiry, EnquiryStatus, User } from '../types';
 
+const statuses: EnquiryStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL_SENT', 'CONVERTED', 'CLOSED', 'SPAM'];
 export class EnquiryService {
-  static getAllEnquiries(): Enquiry[] {
-    const s = StoreRepository.getState();
-    return s.enquiries;
+  static getAllEnquiries(): Promise<Enquiry[]> { return enquiries.list(); }
+  static async createEnquiry(payload: Partial<Enquiry>): Promise<{ enquiry: Enquiry; referenceNumber: string }> {
+    if (!payload.name?.trim() || !payload.companyName?.trim() || !payload.message?.trim() || !payload.privacyAcknowledged || !payload.email || !/^\S+@\S+\.\S+$/.test(payload.email)) throw Object.assign(new Error('Name, company, valid email, message, and privacy acknowledgement are required'), { status: 400 });
+    const id = `enq-${randomUUID()}`; const now = new Date().toISOString(); const count = await enquiries.count() + 1; const referenceNumber = `ECS-${new Date().getFullYear()}-${String(count).padStart(4, '0')}`;
+    const enquiry: Enquiry = { id, referenceNumber, name: payload.name.trim(), email: payload.email.trim().toLowerCase(), phone: payload.phone?.trim(), companyName: payload.companyName.trim(), industry: payload.industry || 'Food & Beverage Processing', serviceId: payload.serviceId, serviceTitle: payload.serviceTitle || 'General Compliance Advisory', auditStandard: payload.auditStandard || 'FSSC 22000 / BRCGS', preferredContactMethod: payload.preferredContactMethod || 'EMAIL', message: payload.message.trim(), status: 'NEW', assignedTo: undefined, sourcePage: payload.sourcePage || '/contact', privacyAcknowledged: true, notes: [], statusHistory: [{ id: `hist-${randomUUID()}`, enquiryId: id, previousStatus: 'NEW', newStatus: 'NEW', changedByName: 'Public intake', changedByEmail: 'api@essorcompliance.com', reason: 'Inbound submission received', createdAt: now }], createdAt: now, updatedAt: now };
+    await enquiries.save(enquiry); return { enquiry, referenceNumber };
   }
-
-  static createEnquiry(payload: Partial<Enquiry>): { enquiry: Enquiry; referenceNumber: string } {
-    const s = StoreRepository.getState();
-    const year = new Date().getFullYear();
-    const nextNum = (s.enquiries.length + 46).toString().padStart(4, '0');
-    const referenceNumber = `ECS-${year}-${nextNum}`;
-
-    const newEnquiry: Enquiry = {
-      id: `enq-${Date.now()}`,
-      referenceNumber,
-      name: payload.name || '',
-      email: payload.email || '',
-      phone: payload.phone || '',
-      companyName: payload.companyName || '',
-      industry: payload.industry || 'Food & Beverage Processing',
-      serviceId: payload.serviceId,
-      serviceTitle: payload.serviceTitle || 'General Compliance Advisory',
-      auditStandard: payload.auditStandard || 'FSSC 22000 / BRCGS',
-      preferredContactMethod: payload.preferredContactMethod || 'EMAIL',
-      message: payload.message || '',
-      sourcePage: payload.sourcePage || '/contact',
-      privacyAcknowledged: payload.privacyAcknowledged ?? true,
-      status: 'NEW' as EnquiryStatus,
-      assignedTo: payload.assignedTo,
-      notes: [],
-      statusHistory: [
-        {
-          id: `hist-${Date.now()}`,
-          enquiryId: `enq-${Date.now()}`,
-          previousStatus: 'NEW' as EnquiryStatus,
-          newStatus: 'NEW' as EnquiryStatus,
-          changedByName: 'Backend API Intake',
-          changedByEmail: 'api@essorcompliance.com',
-          reason: 'Inbound submission received via REST API',
-          createdAt: new Date().toISOString()
-        }
-      ],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    s.enquiries.unshift(newEnquiry);
-    StoreRepository.saveState();
-    return { enquiry: newEnquiry, referenceNumber };
+  static async updateStatus(id: string, status: EnquiryStatus, reason: string | undefined, actor: User): Promise<Enquiry> {
+    if (!statuses.includes(status)) throw Object.assign(new Error('Invalid enquiry status'), { status: 400 }); const target = await enquiries.find(id); if (!target) throw Object.assign(new Error('Enquiry not found'), { status: 404 });
+    const previousStatus = target.status; target.status = status; target.updatedAt = new Date().toISOString(); target.statusHistory.unshift({ id: `hist-${randomUUID()}`, enquiryId: id, previousStatus, newStatus: status, changedByName: actor.name, changedByEmail: actor.email, reason: reason?.trim(), createdAt: target.updatedAt });
+    await enquiries.save(target); await AuditLogService.log(actor, 'UPDATE_STATUS', 'ENQUIRY', id, `Status changed from ${previousStatus} to ${status}`); return target;
   }
-
-  static updateStatus(id: string, status: EnquiryStatus, reason: string | undefined, actor: User): Enquiry {
-    const s = StoreRepository.getState();
-    const target = s.enquiries.find(e => e.id === id);
-    if (!target) throw new Error('Enquiry not found');
-
-    const prev = target.status;
-    target.status = status;
-    target.updatedAt = new Date().toISOString();
-    target.statusHistory.unshift({
-      id: `hist-${Date.now()}`,
-      enquiryId: target.id,
-      previousStatus: prev,
-      newStatus: status,
-      changedByName: actor.name,
-      changedByEmail: actor.email,
-      reason: reason || `Status set to ${status}`,
-      createdAt: new Date().toISOString()
-    });
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'UPDATE_STATUS', 'ENQUIRY', target.id, `Status changed from ${prev} to ${status}`);
-    return target;
+  static async addNote(id: string, note: string, actor: User): Promise<Enquiry> {
+    if (!note?.trim()) throw Object.assign(new Error('A note is required'), { status: 400 }); const target = await enquiries.find(id); if (!target) throw Object.assign(new Error('Enquiry not found'), { status: 404 });
+    target.notes.unshift({ id: `note-${randomUUID()}`, enquiryId: id, authorName: actor.name, authorEmail: actor.email, note: note.trim(), createdAt: new Date().toISOString() }); target.updatedAt = new Date().toISOString(); await enquiries.save(target); await AuditLogService.log(actor, 'ADD_NOTE', 'ENQUIRY', id, 'Added follow-up note'); return target;
   }
-
-  static addNote(id: string, noteText: string, actor: User): Enquiry {
-    const s = StoreRepository.getState();
-    const target = s.enquiries.find(e => e.id === id);
-    if (!target) throw new Error('Enquiry not found');
-
-    const newNote = {
-      id: `note-${Date.now()}`,
-      enquiryId: target.id,
-      authorName: actor.name,
-      authorEmail: actor.email,
-      note: String(noteText).trim(),
-      createdAt: new Date().toISOString()
-    };
-
-    target.notes.unshift(newNote);
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'ADD_NOTE', 'ENQUIRY', target.id, `Added follow-up note to ${target.referenceNumber}`);
-    return target;
-  }
-
-  static assignEnquiry(id: string, assignedTo: string, actor: User): Enquiry {
-    const s = StoreRepository.getState();
-    const target = s.enquiries.find(e => e.id === id);
-    if (!target) throw new Error('Enquiry not found');
-
-    target.assignedTo = assignedTo;
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'ASSIGN', 'ENQUIRY', target.id, `Assigned to ${assignedTo}`);
-    return target;
-  }
-
-  static generateCsvExport(): string {
-    const s = StoreRepository.getState();
-    const headers = ['Reference Number', 'Date', 'Company', 'Contact', 'Email', 'Phone', 'Service', 'Status', 'Assigned To'];
-    const rows = s.enquiries.map(e => [
-      `"${e.referenceNumber}"`,
-      `"${new Date(e.createdAt).toLocaleDateString()}"`,
-      `"${(e.companyName || '').replace(/"/g, '""')}"`,
-      `"${(e.name || '').replace(/"/g, '""')}"`,
-      `"${(e.email || '').replace(/"/g, '""')}"`,
-      `"${(e.phone || '').replace(/"/g, '""')}"`,
-      `"${(e.serviceTitle || '').replace(/"/g, '""')}"`,
-      `"${e.status}"`,
-      `"${(e.assignedTo || 'Unassigned').replace(/"/g, '""')}"`
-    ]);
-    return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  }
+  static async assignEnquiry(id: string, assignedTo: string, actor: User): Promise<Enquiry> { const target = await enquiries.find(id); if (!target) throw Object.assign(new Error('Enquiry not found'), { status: 404 }); target.assignedTo = assignedTo?.trim() || undefined; target.updatedAt = new Date().toISOString(); await enquiries.save(target); await AuditLogService.log(actor, 'ASSIGN', 'ENQUIRY', id, `Assigned to ${target.assignedTo || 'unassigned'}`); return target; }
+  static async generateCsvExport(): Promise<string> { const rows = await this.getAllEnquiries(); const quote = (value: unknown) => `"${String(value || '').replace(/"/g, '""')}"`; return [['Reference Number','Date','Company','Contact','Email','Phone','Service','Status','Assigned To'].join(','), ...rows.map(e => [e.referenceNumber, e.createdAt, e.companyName, e.name, e.email, e.phone, e.serviceTitle, e.status, e.assignedTo].map(quote).join(','))].join('\n'); }
 }

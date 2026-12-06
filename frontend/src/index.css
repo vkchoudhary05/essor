@@ -108,6 +108,69 @@ a {
   background: linear-gradient(180deg, #0A3828 0%, #062419 100%);
 }
 
+/* Training catalogue: quiet entry motion and a restrained offer highlight. */
+@keyframes courseCardReveal {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes courseCardShine {
+  0%, 72% { transform: translateX(-135%) skewX(-18deg); }
+  100% { transform: translateX(320%) skewX(-18deg); }
+}
+
+.course-card-reveal {
+  animation: courseCardReveal 520ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.course-card-shine {
+  position: absolute;
+  inset: -35% auto -35% -30%;
+  width: 24%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent);
+  animation: courseCardShine 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.course-card-reveal:hover .course-book-button {
+  box-shadow: 0 12px 24px rgba(12, 90, 145, .27);
+}
+
+/* On a phone the reservation experience behaves like a focused app screen,
+   not a partially visible desktop modal. */
+@media (max-width: 639px) {
+  [data-training-booking-modal] {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  [data-training-booking-modal] header {
+    padding: 1rem 1rem 1.1rem;
+  }
+
+  [data-training-booking-modal] header h2 {
+    font-size: 0.9rem;
+  }
+
+  [data-training-booking-modal] header > div:last-child {
+    margin-top: 1rem;
+  }
+
+  /* The animated step panel is the dedicated touch scroll container. */
+  [data-training-booking-modal] > div:not([class*="absolute"]) {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Continuous Right-to-Left Ticker for Upper Navigation */
 @keyframes navTicker {
   0% {

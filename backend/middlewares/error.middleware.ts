@@ -4,7 +4,9 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   console.error('[API Error]:', err);
 
   const statusCode = typeof err.status === 'number' ? err.status : 500;
-  const message = err.message || 'Internal Server Error';
+  const message = process.env.NODE_ENV === 'production' && statusCode >= 500
+    ? 'Internal Server Error'
+    : err.message || 'Internal Server Error';
 
   res.status(statusCode).json({
     success: false,

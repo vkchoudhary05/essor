@@ -4,25 +4,25 @@ import { OrganizationService } from '../services/organization.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class OrganizationController {
-  static getAll(_req: AuthenticatedRequest, res: Response): void {
-    const list = OrganizationService.getAllOrganizations();
+  static async getAll(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const list = await OrganizationService.getAllOrganizations(getActor(req));
     res.json(list);
   }
 
-  static upsert(req: AuthenticatedRequest, res: Response): void {
+  static async upsert(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = OrganizationService.upsertOrganization(req.body, actor);
+    const updated = await OrganizationService.upsertOrganization(req.body, actor);
     res.json(updated);
   }
 
-  static addSite(req: AuthenticatedRequest, res: Response): void {
+  static async addSite(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     try {
-      const site = OrganizationService.addSite(id, req.body, actor);
+      const site = await OrganizationService.addSite(id, req.body, actor);
       res.json(site);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'Organization not found' });
+      res.status(err.status || 404).json({ error: err.message || 'Organization not found' });
     }
   }
 }

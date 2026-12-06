@@ -16,6 +16,14 @@ import {
 } from '../types';
 import { StorageService } from './storage';
 
+// Local data is retained solely for an explicitly enabled developer demo. A
+// production build must surface API failures instead of manufacturing success.
+const allowLocalDemo = import.meta.env.DEV && import.meta.env.VITE_ENABLE_LOCAL_DEMO === 'true';
+function localDemo<T>(read: () => T): T {
+  if (!allowLocalDemo) throw new Error('The ESSOR API is unavailable. No local persistence fallback is enabled.');
+  return read();
+}
+
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string) || '';
 export const API_ROOT_URL = RAW_BASE_URL.replace(/\/$/, '');
 export const API_BASE = API_ROOT_URL ? `${API_ROOT_URL}/api/v1` : '/api/v1';
@@ -26,12 +34,12 @@ export function getApiUrl(path: string): string {
 }
 
 async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
-  const currentUser = StorageService.getCurrentUser();
+  const token = sessionStorage.getItem('essor_access_token');
   const res = await fetch(url, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      'X-Simulated-Role': currentUser?.role || 'SUPER_ADMIN',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers || {})
     }
   });
@@ -123,26 +131,14 @@ export class BackendApiService {
     }
   }
 
-  static async login(email: string): Promise<User> {
-    try {
-      const user = await fetchJSON<User>(`${API_BASE}/auth/login`, {
+  static async login(email: string, password: string): Promise<User> {
+    const result = await fetchJSON<{ user: User; token: string }>(`${API_BASE}/auth/login`, {
         method: 'POST',
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email, password })
       });
-      StorageService.setCurrentUser(user);
-      return user;
-    } catch {
-      const users = StorageService.getUsers();
-      const match = users.find(u => u.email.toLowerCase() === email.toLowerCase()) || {
-        id: `usr-${Date.now()}`,
-        name: email.split('@')[0],
-        email,
-        role: 'PARTICIPANT' as UserRole,
-        isActive: true
-      };
-      StorageService.setCurrentUser(match);
-      return match;
-    }
+    sessionStorage.setItem('essor_access_token', result.token);
+    StorageService.setCurrentUser(result.user);
+    return result.user;
   }
 
   /**
@@ -189,6 +185,14 @@ export class BackendApiService {
     }
   }
 
+  static async createStudentTrainingOrder(payload: { courseId: string; studentName: string; studentEmail: string; studentPhone: string; collegeOrCompany?: string }) {
+    return fetchJSON<{ registrationNumber: string; razorpayKeyId: string; orderId: string; amount: number; currency: string; courseTitle: string; priceLabel: string }>(`${API_BASE}/training/registrations/order`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  static async verifyStudentTrainingPayment(payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+    return fetchJSON<{ success: boolean; registrationNumber: string; message: string }>(`${API_BASE}/training/registrations/verify-payment`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   /**
    * Enquiries Pipeline
    */
@@ -202,16 +206,32 @@ export class BackendApiService {
 
   static async createEnquiry(payload: any): Promise<{ enquiry: Enquiry; referenceNumber: string }> {
     try {
-      const res = await fetchJSON<{ enquiry: Enquiry; referenceNumber: string }>(`${API_BASE}/enquiries`, {
+      return await fetchJSON<{ enquiry: Enquiry; referenceNumber: string }>(`${API_BASE}/enquiries`, {
         method: 'POST',
         body: JSON.stringify(payload)
       });
-      // also sync local store
-      StorageService.createEnquiry(payload);
-      return res;
     } catch {
-      return StorageService.createEnquiry(payload);
+      // A public lead must never appear to be accepted when the API or database
+      // rejected it. Local persistence is available only for an explicitly
+      // enabled development demo.
+      return localDemo(() => StorageService.createEnquiry(payload));
     }
+  }
+
+  static async requestStudentGuidance(payload: Record<string, string>) {
+    return fetchJSON<{ referenceNumber: string; message: string }>(`${API_BASE}/guidance/student`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  static async requestAuditConsultation(payload: Record<string, string>) {
+    return fetchJSON<{ referenceNumber: string; message: string }>(`${API_BASE}/guidance/audit-request`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  static async createCompanyGuidanceOrder(payload: Record<string, string>) {
+    return fetchJSON<{ referenceNumber: string; razorpayKeyId: string; orderId: string; amount: number; currency: string; name: string; description: string }>(`${API_BASE}/guidance/company/order`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  static async verifyCompanyGuidancePayment(payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+    return fetchJSON<{ success: boolean; message: string }>(`${API_BASE}/guidance/company/verify-payment`, { method: 'POST', body: JSON.stringify(payload) });
   }
 
   static async updateEnquiryStatus(enquiryId: string, status: EnquiryStatus, actor: User, reason?: string): Promise<Enquiry> {

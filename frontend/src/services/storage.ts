@@ -46,6 +46,9 @@ const STORAGE_KEYS = {
 };
 
 function safeGet<T>(key: string, defaultValue: T): T {
+  // Demo data is intentionally a development-only aid. Production must never
+  // appear to have saved business data when its API is unavailable.
+  if (import.meta.env.PROD) return defaultValue;
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return defaultValue;
@@ -57,6 +60,9 @@ function safeGet<T>(key: string, defaultValue: T): T {
 }
 
 function safeSet<T>(key: string, value: T): void {
+  if (import.meta.env.PROD) {
+    throw new Error(`Local demo storage is disabled in production (${key}). Configure and use the ESSOR API.`);
+  }
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {

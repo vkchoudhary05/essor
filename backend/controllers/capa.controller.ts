@@ -4,37 +4,37 @@ import { CapaService } from '../services/capa.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class CapaController {
-  static getAll(_req: AuthenticatedRequest, res: Response): void {
-    const list = CapaService.getAllCapas();
+  static async getAll(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const list = await CapaService.getAllCapas(getActor(req));
     res.json(list);
   }
 
-  static upsert(req: AuthenticatedRequest, res: Response): void {
+  static async upsert(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = CapaService.upsertCapa(req.body, actor);
+    const updated = await CapaService.upsertCapa(req.body, actor);
     res.json(updated);
   }
 
-  static attachEvidence(req: AuthenticatedRequest, res: Response): void {
+  static async attachEvidence(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     try {
-      const updated = CapaService.attachEvidence(id, req.body, actor);
+      const updated = await CapaService.attachEvidence(id, req.body, actor);
       res.json(updated);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'CAPA not found' });
+      res.status(err.status || 404).json({ error: err.message || 'CAPA not found' });
     }
   }
 
-  static review(req: AuthenticatedRequest, res: Response): void {
+  static async review(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     const { decision, comments } = req.body;
     try {
-      const updated = CapaService.reviewCapa(id, decision, comments, actor);
+      const updated = await CapaService.reviewCapa(id, decision, comments, actor);
       res.json(updated);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'CAPA not found' });
+      res.status(err.status || 404).json({ error: err.message || 'CAPA not found' });
     }
   }
 }

@@ -240,10 +240,11 @@ What is your name?`,
         companyName: leadCompany.trim() || 'Food Facility / Business',
         email: `${leadName.toLowerCase().replace(/\s+/g, '')}@client-inquiry.com`,
         phone: leadPhone.trim(),
-        serviceType: selectedService,
+        serviceTitle: selectedService,
         facilitySize: 'Standard Food Facility',
         message: `Lead captured via AI Assistant (Dr. Priya Sharma) for: ${selectedService}. Company: ${leadCompany || 'Not specified'}`,
-        preferredContactMethod: 'PHONE'
+        preferredContactMethod: 'PHONE',
+        privacyAcknowledged: true
       });
 
       setLeadSavedSuccess(true);

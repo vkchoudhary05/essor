@@ -4,61 +4,79 @@ import { TrainingService } from '../services/training.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class TrainingController {
-  static getAllSessions(_req: AuthenticatedRequest, res: Response): void {
-    const list = TrainingService.getAllSessions();
+  static async getAllSessions(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const list = await TrainingService.getAllSessions(getActor(req));
     res.json(list);
   }
 
-  static upsertSession(req: AuthenticatedRequest, res: Response): void {
+  static async upsertSession(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = TrainingService.upsertSession(req.body, actor);
+    const updated = await TrainingService.upsertSession(req.body, actor);
     res.json(updated);
   }
 
-  static enrollParticipant(req: AuthenticatedRequest, res: Response): void {
+  static async enrollParticipant(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     const { participantName, participantEmail } = req.body;
     try {
-      const updated = TrainingService.enrollParticipant(id, participantName, participantEmail, actor);
+      const updated = await TrainingService.enrollParticipant(id, participantName, participantEmail, actor);
       res.json(updated);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'Session not found' });
+      res.status(err.status || 404).json({ error: err.message || 'Session not found' });
     }
   }
 
-  static recordAttendance(req: AuthenticatedRequest, res: Response): void {
+  static async recordAttendance(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { sessionId, enrollmentId } = req.params;
     const { status } = req.body;
     try {
-      const updated = TrainingService.recordAttendance(sessionId, enrollmentId, status, actor);
+      const updated = await TrainingService.recordAttendance(sessionId, enrollmentId, status, actor);
       res.json(updated);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'Enrollment not found' });
+      res.status(err.status || 404).json({ error: err.message || 'Enrollment not found' });
     }
   }
 
-  static recordAssessment(req: AuthenticatedRequest, res: Response): void {
+  static async recordAssessment(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { sessionId, enrollmentId } = req.params;
     const { score, remarks } = req.body;
     try {
-      const updated = TrainingService.recordAssessment(sessionId, enrollmentId, Number(score), remarks, actor);
+      const updated = await TrainingService.recordAssessment(sessionId, enrollmentId, Number(score), remarks, actor);
       res.json(updated);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'Enrollment not found' });
+      res.status(err.status || 404).json({ error: err.message || 'Enrollment not found' });
     }
   }
 
-  static approveAndIssue(req: AuthenticatedRequest, res: Response): void {
+  static async approveAndIssue(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { sessionId, enrollmentId } = req.params;
     try {
-      const result = TrainingService.approveAndIssue(sessionId, enrollmentId, actor);
+      const result = await TrainingService.approveAndIssue(sessionId, enrollmentId, actor);
       res.json(result);
     } catch (err: any) {
-      res.status(404).json({ error: err.message || 'Enrollment not found' });
+      res.status(err.status || 404).json({ error: err.message || 'Enrollment not found' });
+    }
+  }
+
+  static async createStudentRegistrationOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const order = await TrainingService.createStudentRegistrationOrder(req.body);
+      res.status(201).json(order);
+    } catch (err: any) {
+      res.status(err.status || 500).json({ error: err.message || 'Unable to create training payment order' });
+    }
+  }
+
+  static async verifyStudentRegistrationPayment(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const result = await TrainingService.verifyStudentRegistrationPayment(req.body);
+      res.json(result);
+    } catch (err: any) {
+      res.status(err.status || 500).json({ error: err.message || 'Unable to verify training payment' });
     }
   }
 }

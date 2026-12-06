@@ -43,7 +43,6 @@ import { AdminAuditLogs } from './components/admin/AdminAuditLogs';
 import { AdminApiDocs } from './components/admin/AdminApiDocs';
 
 // Services & Types
-import { StorageService } from './services/storage';
 import { BackendApiService } from './services/api';
 import { ServiceItem, TrainingCourse, Enquiry, CMSContent, AdminUser, UserRole } from './types';
 import { useSmoothScroll, scrollToElement } from './hooks/useSmoothScroll';
@@ -101,18 +100,18 @@ const INDIA_SEO: Record<string, { title: string; description: string; keywords?:
   }
 };
 
+const EMPTY_CMS: CMSContent = { companyName: '', tagline: '', heroHeadline: '', heroSubheadline: '', purpose: '', vision: '', mission: '', contactEmail: '', businessEmail: '', trainingEmail: '', contactPhone: '', officeAddress: '', linkedinUrl: '', disclaimer: '', privacyPolicy: '', termsOfService: '', cookiesPolicy: '' };
+const ANONYMOUS_USER: AdminUser = { id: '', name: 'Unauthenticated user', email: '', role: 'PARTICIPANT', isActive: false };
+
 export default function App() {
   useSmoothScroll();
 
   const [currentPath, setCurrentPath] = useState<string>(window.location.pathname || '/');
-  // Populate the homepage grids on the first paint. The API still refreshes this
-  // data in the background, but the public page should never show an empty gap
-  // while that request is in flight or unavailable.
-  const [services, setServices] = useState<ServiceItem[]>(() => StorageService.getServices());
-  const [courses, setCourses] = useState<TrainingCourse[]>(() => StorageService.getCourses());
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [courses, setCourses] = useState<TrainingCourse[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
-  const [cms, setCms] = useState<CMSContent>(StorageService.getCMSContent());
-  const [currentUser, setCurrentUser] = useState<AdminUser>(StorageService.getCurrentUser());
+  const [cms, setCms] = useState<CMSContent>(EMPTY_CMS);
+  const [currentUser, setCurrentUser] = useState<AdminUser>(ANONYMOUS_USER);
 
   // Modal State
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
@@ -208,29 +207,21 @@ export default function App() {
   };
 
   const loadData = async () => {
-    // Immediate render with local state
-    setServices(StorageService.getServices());
-    setCourses(StorageService.getCourses());
-    setEnquiries(StorageService.getEnquiries());
-    setCms(StorageService.getCMSContent());
-    setCurrentUser(StorageService.getCurrentUser());
-
-    // Asynchronous backend REST sync
     try {
-      const [srv, crs, enq, cmsData, user] = await Promise.all([
+      const [srv, crs, cmsData] = await Promise.all([
         BackendApiService.getServices(),
         BackendApiService.getCourses(),
-        BackendApiService.getEnquiries(),
-        BackendApiService.getCMSContent(),
-        BackendApiService.getMe()
+        BackendApiService.getCMSContent()
       ]);
       setServices(srv);
       setCourses(crs);
-      setEnquiries(enq);
       setCms(cmsData);
-      setCurrentUser(user);
-    } catch {
-      // Backend offline/standalone fallback
+    } catch { /* Public pages render an explicit empty/loading state if unavailable. */ }
+    if (sessionStorage.getItem('essor_access_token')) {
+      try {
+        const [user, enq] = await Promise.all([BackendApiService.getMe(), BackendApiService.getEnquiries()]);
+        setCurrentUser(user); setEnquiries(enq);
+      } catch { sessionStorage.removeItem('essor_access_token'); setCurrentUser(ANONYMOUS_USER); }
     }
   };
 
@@ -247,10 +238,7 @@ export default function App() {
     try {
       const switched = await BackendApiService.switchRole(role);
       setCurrentUser(switched);
-    } catch {
-      const switched = StorageService.switchRole(role);
-      setCurrentUser(switched);
-    }
+    } catch { /* Role switching is intentionally unavailable without a server response. */ }
   };
 
   const unreadEnquiriesCount = enquiries.filter(e => e.status === 'NEW').length;
@@ -483,9 +471,9 @@ export default function App() {
     pageContent = (
       <LoginPage
         currentUser={currentUser}
-        onLoginSuccess={(u) => {
+        onLoginSuccess={async (u) => {
           setCurrentUser(u);
-          loadData();
+          await loadData();
         }}
         onNavigate={navigateTo}
       />

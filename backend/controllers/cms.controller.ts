@@ -4,14 +4,14 @@ import { CmsService } from '../services/cms.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class CmsController {
-  static getCMS(_req: AuthenticatedRequest, res: Response): void {
-    const cms = CmsService.getCMS();
+  static async getCMS(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const cms = await CmsService.getCMS();
     res.json(cms);
   }
 
-  static updateCMS(req: AuthenticatedRequest, res: Response): void {
+  static async updateCMS(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
-    const updated = CmsService.updateCMS(req.body, actor);
+    const updated = await CmsService.updateCMS(req.body, actor);
     res.json(updated);
   }
 }

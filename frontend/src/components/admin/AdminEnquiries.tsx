@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   Search, 
   Filter, 
@@ -39,6 +39,15 @@ export const AdminEnquiries: React.FC<AdminEnquiriesProps> = ({
   const [statusReason, setStatusReason] = useState('');
   const [assigneeEmail, setAssigneeEmail] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const refreshedOnOpen = useRef(false);
+
+  // Fetch the latest server-side public submissions whenever this admin view
+  // opens. This avoids showing a stale empty list after a fresh login.
+  React.useEffect(() => {
+    if (refreshedOnOpen.current) return;
+    refreshedOnOpen.current = true;
+    onRefresh();
+  }, [onRefresh]);
 
   // Set initial selected enquiry if passed
   React.useEffect(() => {

@@ -1,64 +1,9 @@
-import { StoreRepository } from '../repositories/store.repository';
+import { records } from '../repositories/mysql-record.repository';
+import { AuditLogService } from './auditLog.service';
+import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
 import { Certificate, User } from '../types';
-
 export class CertificateService {
-  static getAllCertificates(): Certificate[] {
-    const s = StoreRepository.getState();
-    return s.certificates;
-  }
-
-  static verifyCertificate(certNumber: string): { valid: boolean; certificate?: Certificate } {
-    const s = StoreRepository.getState();
-    const query = certNumber.trim().toLowerCase();
-    let cert = s.certificates.find(c => c.certificateNumber.toLowerCase() === query);
-
-    if (!cert && query === 'ecsfsm-la241116') {
-      cert = {
-        id: 'cert-sample-aarav',
-        certificateNumber: 'ECSFSM-LA241116',
-        verificationToken: 'vtf-la241116-fsm-iso22000',
-        participantId: 'usr-aarav',
-        participantName: 'Aarav Sharma',
-        participantEmail: 'aarav.sharma@dairyprocessing.in',
-        organizationName: 'Global Dairy & Beverage Processing Ltd.',
-        courseId: 'crs-3',
-        courseTitle: 'Food Safety Management Systems Lead Auditor and HACCP Implementation',
-        sessionId: 'sess-101',
-        completionDate: '2024-11-16T17:00:00Z',
-        durationHours: 40,
-        gradeScore: 96,
-        issueDate: '2024-11-16T10:00:00Z',
-        issuedByName: 'Vivek Baliyan',
-        issuedByRole: 'Principal Lead Auditor',
-        status: 'ISSUED',
-        verificationCount: 128,
-        createdAt: '2024-11-16T10:00:00Z',
-        updatedAt: '2024-11-16T10:00:00Z'
-      };
-      s.certificates.unshift(cert);
-    }
-
-    if (!cert) {
-      return { valid: false };
-    }
-
-    return {
-      valid: cert.status === 'ISSUED',
-      certificate: cert
-    };
-  }
-
-  static revokeCertificate(id: string, reason: string, actor: User): Certificate {
-    const s = StoreRepository.getState();
-    const target = s.certificates.find(c => c.id === id);
-    if (!target) throw new Error('Certificate not found');
-
-    target.status = 'REVOKED';
-    target.revocationReason = reason;
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'REVOKE', 'CERTIFICATE', target.id, `Revoked certificate ${target.certificateNumber}: ${reason}`);
-    return target;
-  }
+  static async getAllCertificates(actor?: User): Promise<Certificate[]> { const all = await records.certificates.list(); return actor?.organizationId ? all.filter((c: Certificate) => c.organizationName === actor.organizationId || c.participantEmail === actor.email) : all; }
+  static async verifyCertificate(certNumber: string): Promise<{ valid: boolean; certificate?: Certificate }> { const all = await records.certificates.list(); const certificate = all.find((c: Certificate) => c.certificateNumber.toLowerCase() === certNumber.trim().toLowerCase()); if (!certificate) return { valid: false }; certificate.verificationCount = (certificate.verificationCount || 0) + 1; certificate.updatedAt = new Date().toISOString(); await records.certificates.save(certificate, { status: certificate.status }); return { valid: certificate.status === 'ISSUED', certificate }; }
+  static async revokeCertificate(id: string, reason: string, actor: User): Promise<Certificate> { if (!reason?.trim()) throw Object.assign(new Error('A revocation reason is required'), { status: 400 }); const certificate = await records.certificates.find(id) as Certificate | undefined; if (!certificate) throw Object.assign(new Error('Certificate not found'), { status: 404 }); assertOrganizationAccess(actor, certificate.organizationName === actor.organizationId ? actor.organizationId : undefined); certificate.status = 'REVOKED'; certificate.revocationReason = reason.trim(); certificate.updatedAt = new Date().toISOString(); await records.certificates.save(certificate, { status: certificate.status }); await AuditLogService.log(actor, 'REVOKE', 'CERTIFICATE', id, `Revoked certificate ${certificate.certificateNumber}`); return certificate; }
 }

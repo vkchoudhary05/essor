@@ -1,48 +1,33 @@
-import { StoreRepository } from '../repositories/store.repository';
+import { records } from '../repositories/mysql-record.repository';
+import { AuditLogService } from './auditLog.service';
 import { ServiceItem, TrainingCourse, User } from '../types';
+import { INITIAL_COURSES, INITIAL_SERVICES } from '../data/initialData';
 
 export class CatalogService {
-  static getAllServices(): ServiceItem[] {
-    const s = StoreRepository.getState();
-    return s.services;
+  static async getAllServices(): Promise<ServiceItem[]> {
+    const existing = await records.services.list();
+    if (existing.length) return existing;
+    await Promise.all(INITIAL_SERVICES.map((service) => records.services.save(service, { status: service.status })));
+    return INITIAL_SERVICES;
   }
-
-  static upsertService(srv: ServiceItem, actor: User): ServiceItem {
-    const s = StoreRepository.getState();
-    const idx = s.services.findIndex(item => item.id === srv.id);
-    const updated = { ...srv, updatedAt: new Date().toISOString() };
-
-    if (idx >= 0) {
-      s.services[idx] = updated;
-      StoreRepository.logAudit(actor, 'UPDATE', 'SERVICE', srv.id, `Updated service "${srv.title}"`);
-    } else {
-      s.services.push(updated);
-      StoreRepository.logAudit(actor, 'CREATE', 'SERVICE', srv.id, `Created service "${srv.title}"`);
-    }
-
-    StoreRepository.saveState();
+  static async upsertService(service: ServiceItem, actor: User): Promise<ServiceItem> {
+    if (!service.id || !service.title || !service.slug) throw Object.assign(new Error('Service id, title, and slug are required'), { status: 400 });
+    const updated = { ...service, updatedAt: new Date().toISOString() };
+    await records.services.save(updated, { status: updated.status });
+    await AuditLogService.log(actor, 'UPSERT', 'SERVICE', updated.id, `Saved service "${updated.title}"`);
     return updated;
   }
-
-  static getAllCourses(): TrainingCourse[] {
-    const s = StoreRepository.getState();
-    return s.courses;
+  static async getAllCourses(): Promise<TrainingCourse[]> {
+    const existing = await records.courses.list();
+    if (existing.length) return existing;
+    await Promise.all(INITIAL_COURSES.map((course) => records.courses.save(course, { status: course.status })));
+    return INITIAL_COURSES;
   }
-
-  static upsertCourse(crs: TrainingCourse, actor: User): TrainingCourse {
-    const s = StoreRepository.getState();
-    const idx = s.courses.findIndex(item => item.id === crs.id);
-    const updated = { ...crs, updatedAt: new Date().toISOString() };
-
-    if (idx >= 0) {
-      s.courses[idx] = updated;
-      StoreRepository.logAudit(actor, 'UPDATE', 'TRAINING', crs.id, `Updated training syllabus "${crs.title}"`);
-    } else {
-      s.courses.push(updated);
-      StoreRepository.logAudit(actor, 'CREATE', 'TRAINING', crs.id, `Created training syllabus "${crs.title}"`);
-    }
-
-    StoreRepository.saveState();
+  static async upsertCourse(course: TrainingCourse, actor: User): Promise<TrainingCourse> {
+    if (!course.id || !course.title || !course.slug) throw Object.assign(new Error('Course id, title, and slug are required'), { status: 400 });
+    const updated = { ...course, updatedAt: new Date().toISOString() };
+    await records.courses.save(updated, { status: updated.status });
+    await AuditLogService.log(actor, 'UPSERT', 'TRAINING', updated.id, `Saved course "${updated.title}"`);
     return updated;
   }
 }

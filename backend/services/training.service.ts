@@ -1,139 +1,42 @@
-import { StoreRepository } from '../repositories/store.repository';
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
+import { db } from '../config/database';
+import { records } from '../repositories/mysql-record.repository';
+import { AuditLogService } from './auditLog.service';
+import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
 import { TrainingSession, Certificate, AttendanceStatus, User } from '../types';
-
 export class TrainingService {
-  static getAllSessions(): TrainingSession[] {
-    const s = StoreRepository.getState();
-    return s.sessions;
+  private static readonly publicCourseFeePaise = 299900;
+  private static readonly publicCourseFeeLabel = '₹2,999';
+
+  static async createStudentRegistrationOrder(input: { courseId?: string; studentName?: string; studentEmail?: string; studentPhone?: string; collegeOrCompany?: string }): Promise<{ registrationNumber: string; razorpayKeyId: string; orderId: string; amount: number; currency: string; courseTitle: string; priceLabel: string }> {
+    const courseId = input.courseId?.trim(); const studentName = input.studentName?.trim(); const studentEmail = input.studentEmail?.trim().toLowerCase(); const studentPhone = input.studentPhone?.trim();
+    if (!courseId || !studentName || !studentPhone || !studentEmail || !/^\S+@\S+\.\S+$/.test(studentEmail)) throw Object.assign(new Error('Course, name, valid email, and phone number are required.'), { status: 400 });
+    const course = await records.courses.find(courseId) as { id: string; title: string; status: string } | undefined;
+    if (!course || course.status !== 'PUBLISHED') throw Object.assign(new Error('This course is not currently available for registration.'), { status: 404 });
+    const keyId = process.env.RAZORPAY_KEY_ID; const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keyId || !keySecret) throw Object.assign(new Error('Online training payment is not configured yet. Please contact ESSOR directly.'), { status: 503 });
+    const registrationId = `reg-${randomUUID()}`; const registrationNumber = `ESTR-${new Date().getFullYear()}-${registrationId.slice(-6).toUpperCase()}`;
+    const orderResponse = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: this.publicCourseFeePaise, currency: 'INR', receipt: registrationNumber, notes: { registrationId, registrationNumber, courseId } }) });
+    if (!orderResponse.ok) throw Object.assign(new Error('Unable to create a secure payment order. Please try again.'), { status: 502 });
+    const order = await orderResponse.json() as { id: string; amount: number; currency: string };
+    const connection = await db.getConnection();
+    try { await connection.beginTransaction(); await connection.execute('INSERT INTO student_registrations (id, registration_number, course_id, student_name, student_email, student_phone, college_or_company) VALUES (?, ?, ?, ?, ?, ?, ?)', [registrationId, registrationNumber, courseId, studentName.slice(0, 128), studentEmail, studentPhone.slice(0, 32), input.collegeOrCompany?.trim().slice(0, 191) || null]); await connection.execute('INSERT INTO training_payments (id, registration_id, provider_order_id, amount_paise, currency) VALUES (?, ?, ?, ?, ?)', [`tp-${randomUUID()}`, registrationId, order.id, order.amount, order.currency]); await connection.commit(); } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+    return { registrationNumber, razorpayKeyId: keyId, orderId: order.id, amount: order.amount, currency: order.currency, courseTitle: course.title, priceLabel: this.publicCourseFeeLabel };
   }
 
-  static upsertSession(session: TrainingSession, actor: User): TrainingSession {
-    const s = StoreRepository.getState();
-    const idx = s.sessions.findIndex(item => item.id === session.id);
-    const updated = { ...session, updatedAt: new Date().toISOString() };
-
-    if (idx >= 0) {
-      s.sessions[idx] = updated;
-      StoreRepository.logAudit(actor, 'UPDATE', 'SESSION', session.id, `Updated session ${session.sessionCode}`);
-    } else {
-      s.sessions.push(updated);
-      StoreRepository.logAudit(actor, 'CREATE', 'SESSION', session.id, `Created session ${session.sessionCode}`);
-    }
-
-    StoreRepository.saveState();
-    return updated;
+  static async verifyStudentRegistrationPayment(input: { razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string }): Promise<{ success: boolean; registrationNumber: string; message: string }> {
+    const orderId = input.razorpay_order_id; const paymentId = input.razorpay_payment_id; const signature = input.razorpay_signature; const secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!secret || !orderId || !paymentId || !signature) throw Object.assign(new Error('Invalid payment verification request.'), { status: 400 });
+    const expected = createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+    if (expected.length !== signature.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) throw Object.assign(new Error('Payment signature verification failed.'), { status: 400 });
+    const connection = await db.getConnection();
+    try { await connection.beginTransaction(); const [payments] = await connection.execute<any[]>('SELECT registration_id FROM training_payments WHERE provider_order_id = ? FOR UPDATE', [orderId]); if (!payments[0]) throw Object.assign(new Error('Training payment order not found.'), { status: 404 }); const [registrations] = await connection.execute<any[]>('SELECT registration_number FROM student_registrations WHERE id = ? FOR UPDATE', [payments[0].registration_id]); if (!registrations[0]) throw Object.assign(new Error('Training registration not found.'), { status: 404 }); await connection.execute("UPDATE training_payments SET provider_payment_id = ?, status = 'PAID' WHERE provider_order_id = ?", [paymentId, orderId]); await connection.execute("UPDATE student_registrations SET status = 'PAID' WHERE id = ?", [payments[0].registration_id]); await connection.commit(); return { success: true, registrationNumber: registrations[0].registration_number, message: 'Payment received. Your training registration is confirmed.' }; } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
   }
 
-  static enrollParticipant(sessionId: string, participantName: string, participantEmail: string, actor: User): TrainingSession {
-    const s = StoreRepository.getState();
-    const target = s.sessions.find(sess => sess.id === sessionId);
-    if (!target) throw new Error('Session not found');
-
-    const enr = {
-      id: `enr-${Date.now()}`,
-      sessionId: target.id,
-      participantId: `usr-part-${Date.now()}`,
-      participantName,
-      participantEmail,
-      organizationId: target.organizationId,
-      organizationName: target.organizationName,
-      attendance: 'PRESENT' as AttendanceStatus,
-      attendanceMarkedAt: new Date().toISOString(),
-      attendanceMarkedBy: actor.name,
-      assessmentStatus: 'PENDING' as const,
-      completionStatus: 'ENROLLED' as const,
-      enrolledAt: new Date().toISOString()
-    };
-
-    target.enrollments.push(enr);
-    target.updatedAt = new Date().toISOString();
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'ENROL_PARTICIPANT', 'SESSION', target.id, `Enrolled ${enr.participantName}`);
-    return target;
-  }
-
-  static recordAttendance(sessionId: string, enrollmentId: string, status: AttendanceStatus, actor: User): TrainingSession {
-    const s = StoreRepository.getState();
-    const target = s.sessions.find(sess => sess.id === sessionId);
-    if (!target) throw new Error('Session not found');
-
-    const enr = target.enrollments.find(e => e.id === enrollmentId);
-    if (!enr) throw new Error('Enrollment not found');
-
-    enr.attendance = status;
-    enr.attendanceMarkedAt = new Date().toISOString();
-    enr.attendanceMarkedBy = actor.name;
-    enr.completionStatus = 'ATTENDED';
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'RECORD_ATTENDANCE', 'SESSION', target.id, `Recorded attendance ${enr.attendance} for ${enr.participantName}`);
-    return target;
-  }
-
-  static recordAssessment(sessionId: string, enrollmentId: string, score: number, remarks: string | undefined, actor: User): TrainingSession {
-    const s = StoreRepository.getState();
-    const target = s.sessions.find(sess => sess.id === sessionId);
-    if (!target) throw new Error('Session not found');
-
-    const enr = target.enrollments.find(e => e.id === enrollmentId);
-    if (!enr) throw new Error('Enrollment not found');
-
-    enr.assessmentScore = score;
-    enr.assessmentRemarks = remarks || 'Graded by instructor';
-    enr.assessmentStatus = score >= target.passingAssessmentScore ? 'PASSED' : 'FAILED';
-    enr.completionStatus = score >= target.passingAssessmentScore ? 'SUBMITTED_FOR_APPROVAL' : 'ASSESSED';
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'RECORD_ASSESSMENT', 'SESSION', target.id, `Recorded score ${score}% for ${enr.participantName}`);
-    return target;
-  }
-
-  static approveAndIssue(sessionId: string, enrollmentId: string, actor: User): { session: TrainingSession; certificate: Certificate } {
-    const s = StoreRepository.getState();
-    const target = s.sessions.find(sess => sess.id === sessionId);
-    if (!target) throw new Error('Session not found');
-
-    const enr = target.enrollments.find(e => e.id === enrollmentId);
-    if (!enr) throw new Error('Enrollment not found');
-
-    const certNum = `ECS-CERT-${new Date().getFullYear()}-${(s.certificates.length + 92).toString().padStart(4, '0')}`;
-    const token = `vtf-${Math.random().toString(36).substring(2, 10)}-${new Date().getFullYear()}`;
-
-    const newCert: Certificate = {
-      id: `cert-${Date.now()}`,
-      certificateNumber: certNum,
-      verificationToken: token,
-      participantId: enr.participantId,
-      participantName: enr.participantName,
-      participantEmail: enr.participantEmail,
-      organizationName: enr.organizationName || target.organizationName,
-      courseId: target.courseId,
-      courseTitle: target.courseTitle,
-      sessionId: target.id,
-      completionDate: new Date().toISOString(),
-      durationHours: 16,
-      gradeScore: enr.assessmentScore,
-      issueDate: new Date().toISOString(),
-      issuedByName: actor.name,
-      issuedByRole: actor.role === 'SUPER_ADMIN' ? 'Principal Lead Auditor' : 'Executive Director of Compliance',
-      status: 'ISSUED',
-      verificationCount: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    s.certificates.unshift(newCert);
-    enr.completionStatus = 'APPROVED';
-    enr.approvedBy = actor.name;
-    enr.approvedAt = new Date().toISOString();
-    enr.certificateId = newCert.id;
-    enr.certificateNumber = newCert.certificateNumber;
-    target.updatedAt = new Date().toISOString();
-
-    StoreRepository.saveState();
-    StoreRepository.logAudit(actor, 'ISSUE_CERTIFICATE', 'CERTIFICATE', newCert.id, `Issued certificate ${newCert.certificateNumber} to ${enr.participantName}`);
-    return { session: target, certificate: newCert };
-  }
+  static async getAllSessions(actor: User): Promise<TrainingSession[]> { return records.sessions.list(actor.organizationId ? { organizationId: actor.organizationId } : {}); }
+  static async upsertSession(session: TrainingSession, actor: User): Promise<TrainingSession> { if (!session.id || !session.sessionCode || !session.courseId || !session.startDate) throw Object.assign(new Error('Session id, code, course, and start date are required'), { status: 400 }); assertOrganizationAccess(actor, session.organizationId); const updated = { ...session, enrollments: Array.isArray(session.enrollments) ? session.enrollments : [], updatedAt: new Date().toISOString() }; await records.sessions.save(updated, { organizationId: updated.organizationId, status: updated.status }); await AuditLogService.log(actor, 'UPSERT', 'SESSION', updated.id, `Saved session ${updated.sessionCode}`); return updated; }
+  static async enrollParticipant(sessionId: string, participantName: string, participantEmail: string, actor: User): Promise<TrainingSession> { const target = await records.sessions.find(sessionId) as TrainingSession | undefined; if (!target) throw Object.assign(new Error('Session not found'), { status: 404 }); assertOrganizationAccess(actor, target.organizationId); if (!participantName?.trim() || !/^\S+@\S+\.\S+$/.test(participantEmail || '')) throw Object.assign(new Error('Participant name and valid email are required'), { status: 400 }); if (target.enrollments.some(e => e.participantEmail.toLowerCase() === participantEmail.toLowerCase())) throw Object.assign(new Error('Participant is already enrolled'), { status: 409 }); if (target.enrollments.length >= target.maxSeats) throw Object.assign(new Error('Session has reached capacity'), { status: 409 }); const now = new Date().toISOString(); target.enrollments.push({ id: `enr-${randomUUID()}`, sessionId: target.id, participantId: `usr-${randomUUID()}`, participantName: participantName.trim(), participantEmail: participantEmail.trim().toLowerCase(), organizationId: target.organizationId, organizationName: target.organizationName, attendance: 'PRESENT', attendanceMarkedAt: now, attendanceMarkedBy: actor.name, assessmentStatus: 'PENDING', completionStatus: 'ENROLLED', enrolledAt: now }); target.updatedAt = now; await records.sessions.save(target, { organizationId: target.organizationId, status: target.status }); await AuditLogService.log(actor, 'ENROL_PARTICIPANT', 'SESSION', target.id, `Enrolled ${participantName}`); return target; }
+  static async recordAttendance(sessionId: string, enrollmentId: string, status: AttendanceStatus, actor: User): Promise<TrainingSession> { const target = await records.sessions.find(sessionId) as TrainingSession | undefined; if (!target) throw Object.assign(new Error('Session not found'), { status: 404 }); assertOrganizationAccess(actor, target.organizationId); if (!['PRESENT','ABSENT','LATE','EXCUSED'].includes(status)) throw Object.assign(new Error('Invalid attendance status'), { status: 400 }); const enrollment = target.enrollments.find(e => e.id === enrollmentId); if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 }); enrollment.attendance = status; enrollment.attendanceMarkedAt = new Date().toISOString(); enrollment.attendanceMarkedBy = actor.name; enrollment.completionStatus = 'ATTENDED'; target.updatedAt = enrollment.attendanceMarkedAt; await records.sessions.save(target, { organizationId: target.organizationId, status: target.status }); await AuditLogService.log(actor, 'RECORD_ATTENDANCE', 'SESSION', target.id, `Recorded attendance for ${enrollment.participantName}`); return target; }
+  static async recordAssessment(sessionId: string, enrollmentId: string, score: number, remarks: string | undefined, actor: User): Promise<TrainingSession> { if (!Number.isFinite(score) || score < 0 || score > 100) throw Object.assign(new Error('Score must be between 0 and 100'), { status: 400 }); const target = await records.sessions.find(sessionId) as TrainingSession | undefined; if (!target) throw Object.assign(new Error('Session not found'), { status: 404 }); assertOrganizationAccess(actor, target.organizationId); const enrollment = target.enrollments.find(e => e.id === enrollmentId); if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 }); enrollment.assessmentScore = score; enrollment.assessmentRemarks = remarks?.trim(); enrollment.assessmentStatus = score >= target.passingAssessmentScore ? 'PASSED' : 'FAILED'; enrollment.completionStatus = score >= target.passingAssessmentScore ? 'SUBMITTED_FOR_APPROVAL' : 'ASSESSED'; target.updatedAt = new Date().toISOString(); await records.sessions.save(target, { organizationId: target.organizationId, status: target.status }); await AuditLogService.log(actor, 'RECORD_ASSESSMENT', 'SESSION', target.id, `Recorded score for ${enrollment.participantName}`); return target; }
+  static async approveAndIssue(sessionId: string, enrollmentId: string, actor: User): Promise<{ session: TrainingSession; certificate: Certificate }> { const connection = await db.getConnection(); try { await connection.beginTransaction(); const session = await records.sessions.find(sessionId) as TrainingSession | undefined; if (!session) throw Object.assign(new Error('Session not found'), { status: 404 }); assertOrganizationAccess(actor, session.organizationId); const enrollment = session.enrollments.find(e => e.id === enrollmentId); if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 }); if (enrollment.completionStatus === 'APPROVED' || enrollment.assessmentStatus !== 'PASSED') throw Object.assign(new Error('Only a passed, unissued enrollment can be approved'), { status: 409 }); const number = `ECS-CERT-${new Date().getFullYear()}-${String((await records.certificates.list()).length + 1).padStart(5, '0')}`; const now = new Date().toISOString(); const certificate: Certificate = { id: `cert-${randomUUID()}`, certificateNumber: number, verificationToken: randomUUID(), participantId: enrollment.participantId, participantName: enrollment.participantName, participantEmail: enrollment.participantEmail, organizationName: enrollment.organizationName || session.organizationName, courseId: session.courseId, courseTitle: session.courseTitle, sessionId, completionDate: now, durationHours: 16, gradeScore: enrollment.assessmentScore, issueDate: now, issuedByName: actor.name, issuedByRole: actor.role, status: 'ISSUED', verificationCount: 0, createdAt: now, updatedAt: now }; enrollment.completionStatus = 'APPROVED'; enrollment.approvedBy = actor.name; enrollment.approvedAt = now; enrollment.certificateId = certificate.id; enrollment.certificateNumber = certificate.certificateNumber; session.updatedAt = now; await records.certificates.save(certificate, { status: certificate.status }, connection); await records.sessions.save(session, { organizationId: session.organizationId, status: session.status }, connection); await connection.commit(); await AuditLogService.log(actor, 'ISSUE_CERTIFICATE', 'CERTIFICATE', certificate.id, `Issued ${certificate.certificateNumber}`); return { session, certificate }; } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); } }
 }

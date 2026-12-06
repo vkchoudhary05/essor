@@ -1,6 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import gsap from 'gsap';
-import App from './App.tsx';
+import App from './App';
 import './index.css';
 
 // Scroll-triggered sections must remain readable until their trigger is ready.

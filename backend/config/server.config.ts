@@ -25,7 +25,20 @@ function getHost(): string {
 
 function getCorsOrigins(): string | string[] {
   const envOrigin = process.env.CORS_ORIGIN;
-  if (!envOrigin || envOrigin.trim() === '*' || envOrigin.trim() === '') {
+  if (!envOrigin || envOrigin.trim() === '') {
+    // A wildcard origin is convenient locally, but is not suitable for an
+    // authenticated production API. Fail closed rather than deploying an API
+    // that accidentally accepts requests from every browser origin.
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('CORS_ORIGIN must name one or more HTTPS origins in production.');
+    }
+    return '*';
+  }
+
+  if (envOrigin.trim() === '*') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('CORS_ORIGIN must name one or more HTTPS origins in production.');
+    }
     return '*';
   }
   return envOrigin.split(',').map(s => s.trim()).filter(Boolean);
@@ -44,6 +57,6 @@ export const config = {
   cors: {
     allowedOrigins: getCorsOrigins(),
     allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Simulated-Role']
+    allowedHeaders: ['Content-Type', 'Authorization']
   }
 };
