@@ -80,11 +80,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     { label: 'Services', path: '/services', icon: Layers },
     { label: 'Audit Standards', path: '/standards', icon: Award },
     { label: 'Training', path: '/training', icon: GraduationCap },
-    { label: 'Our Process', path: '/our-process', icon: Compass },
     { label: 'Digital Tools', path: '/digital-compliance', icon: Cpu },
-    { label: 'Verify Certificate', path: '/verify-certificate', icon: ShieldCheck, badge: 'Live' },
+    { label: 'Our Process', path: '/our-process', icon: Compass },
     { label: 'About', path: '/about', icon: Award },
-    { label: 'Contact', path: '/contact', icon: PhoneCall }
+    { label: 'Contact', path: '/contact', icon: PhoneCall },
+    { label: 'Verify Certificate', path: '/verify-certificate', icon: ShieldCheck, badge: 'Live' }
   ];
 
   const handleLinkClick = (path: string) => {
@@ -125,11 +125,24 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* 1. TOP MICRO-UTILITY STRIP (Smooth Right-to-Left Ticker Tape)             */}
       {/* ========================================================================= */}
       <div 
-        className="bg-[#012542] text-emerald-50 text-[11px] py-2 border-b border-[#75B72B]/30 relative z-40 overflow-hidden select-none"
+        className="relative z-40 overflow-hidden border-b border-[#75B72B]/30 bg-[#012542] py-2 text-[11px] text-emerald-50 select-none"
         role="region"
-        aria-label="Live Compliance Announcement and Contact Ticker"
+        aria-label="ESSOR compliance services announcement"
       >
-        <div className="max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="overflow-hidden" aria-label="Affordable audit and training updates">
+          <div className="animate-nav-ticker flex w-max items-center whitespace-nowrap py-0.5 text-[11px] font-bold text-emerald-50 sm:text-xs">
+            <span className="pr-7"><strong className="font-black text-white">Affordable audits</strong> for food businesses</span><span className="pr-7">🌾</span>
+            <span className="pr-7">Guidance from <strong className="font-black text-white">our experts from NIFTEM, IIT &amp; IIM</strong></span><span className="pr-7">🥬</span>
+            <span className="pr-7"><strong className="font-black text-white">Audit-ready systems</strong> for HACCP, FSSAI, ISO 22000 &amp; BRCGS</span><span className="pr-7">🍎</span>
+            <span className="pr-7"><strong className="font-black text-white">Practical training</strong> for confident, capable teams</span><span className="pr-7">🥛</span>
+            <span className="pr-7"><strong className="font-black text-white">Affordable audits</strong> for food businesses</span><span className="pr-7">🌾</span>
+            <span className="pr-7">Guidance from <strong className="font-black text-white">our experts from NIFTEM, IIT &amp; IIM</strong></span><span className="pr-7">🥬</span>
+            <span className="pr-7"><strong className="font-black text-white">Audit-ready systems</strong> for HACCP, FSSAI, ISO 22000 &amp; BRCGS</span><span className="pr-7">🍎</span>
+            <span className="pr-7"><strong className="font-black text-white">Practical training</strong> for confident, capable teams</span><span className="pr-7">🥛</span>
+          </div>
+        </div>
+
+        <div className="hidden max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           
           {/* Static industry context */}
           <div className="hidden md:flex shrink-0 items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full border border-white/15 shadow-xs z-10">
@@ -367,12 +380,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       <header 
         className={`sticky top-0 z-40 w-full transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           scrolled 
-            ? 'bg-white/95 backdrop-blur-xl border-b border-emerald-900/10 shadow-lg shadow-emerald-950/5 py-2.5' 
-            : 'bg-[#F8FAFC]/95 backdrop-blur-md border-b border-emerald-900/8 py-3.5'
+            ? 'bg-white/95 backdrop-blur-xl border-b border-emerald-900/10 shadow-[0_10px_30px_rgba(1,43,83,0.08)] py-2.5' 
+            : 'bg-white/88 backdrop-blur-xl border-b border-emerald-900/8 py-3.5'
         }`}
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 xl:gap-4">
+          <div className="relative flex items-center justify-between gap-3 xl:gap-4">
             
             {/* Brand Logo */}
             <div 
@@ -386,25 +399,33 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Logo size="md" />
             </div>
 
-            {/* Desktop Navigation: Trending Floating Island Pill Menu */}
+            {/* Primary navigation sits beside the logo; only this menu adopts navy after scrolling. */}
             <nav 
-              className="hidden lg:flex min-w-0 items-center p-1.5 2xl:p-2 rounded-full bg-white/95 border border-emerald-900/10 shadow-xs backdrop-blur-md text-[13px] 2xl:text-sm font-semibold transition-all duration-300"
+              className={`relative ml-3 mr-auto hidden min-w-0 items-center gap-0.5 rounded-xl border p-1.5 text-[12px] xl:flex xl:text-[13px] font-semibold transition-all duration-300 ${
+                scrolled
+                  ? 'border-[#012B53] bg-[#012B53] shadow-[0_10px_24px_rgba(1,43,83,0.20)]'
+                  : 'border-emerald-900/10 bg-white/95 shadow-[0_10px_24px_rgba(1,43,83,0.10)]'
+              }`}
               aria-label="Primary Navigation"
             >
               {navLinks.map((link) => {
                 const isActive = currentPath === link.path || (link.path !== '/' && currentPath.startsWith(link.path));
                 const isVerify = link.path === '/verify-certificate';
+                const Icon = link.icon;
                 
                 return (
                   <button
                     key={link.path}
                     onClick={() => handleLinkClick(link.path)}
-                    className={`relative flex items-center gap-1 px-2 xl:px-2.5 2xl:px-3.5 py-1.5 rounded-full whitespace-nowrap transition-all duration-300 cursor-pointer ${
+                    className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-2 rounded-lg whitespace-nowrap transition-all duration-300 cursor-pointer ${
                       isActive 
-                        ? 'bg-[#012B53] text-white shadow-sm scale-100' 
-                        : 'text-neutral-700 hover:text-[#012B53] hover:bg-emerald-50/80 hover:scale-102'
+                        ? 'bg-[#75B72B] text-[#012B53] shadow-sm' 
+                        : scrolled
+                        ? 'text-white hover:bg-white/15 hover:text-white'
+                        : 'text-neutral-700 hover:bg-emerald-50 hover:text-[#012B53]'
                     }`}
                   >
+                    <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#012B53]' : scrolled ? 'text-emerald-300' : 'text-[#3E7D25]'}`} aria-hidden="true" />
                     {isVerify && (
                       <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -413,7 +434,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
                     <span>{link.label}</span>
                     {link.badge && !isActive && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 text-[#064E3B] border border-emerald-200">
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-300 text-[#012B53]">
                         {link.badge}
                       </span>
                     )}
@@ -423,7 +444,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
 
             {/* Desktop Quick Action Buttons */}
-            <div className="hidden xl:flex items-center gap-2 shrink-0">
+            <div className="hidden 2xl:flex items-center gap-2 shrink-0">
               {/* Secure client, trainer and consultant workspace */}
               <button
                 onClick={() => handleLinkClick('/login')}
@@ -445,26 +466,26 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Mobile Animated Hamburger Button */}
-            <div className="flex items-center gap-2 lg:hidden">
+            <div className="flex items-center gap-2 xl:hidden">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="relative inline-flex items-center justify-center p-2.5 rounded-xl bg-white hover:bg-neutral-100 text-[#0B1713] border border-neutral-300 shadow-xs transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] cursor-pointer"
+                className="relative inline-flex items-center justify-center p-2.5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white border border-[#012B53] shadow-md shadow-[#012B53]/20 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B] cursor-pointer"
                 aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
                 aria-expanded={mobileMenuOpen}
               >
                 <div className="w-5 h-4 flex flex-col justify-between">
                   <span 
-                    className={`h-0.5 w-full bg-[#0B1713] rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
+                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
                       mobileMenuOpen ? 'rotate-45 translate-y-[7px]' : ''
                     }`} 
                   />
                   <span 
-                    className={`h-0.5 w-full bg-[#0B1713] rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                       mobileMenuOpen ? 'opacity-0 scale-x-0' : 'opacity-100 scale-x-100'
                     }`} 
                   />
                   <span 
-                    className={`h-0.5 w-full bg-[#0B1713] rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
+                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
                       mobileMenuOpen ? '-rotate-45 -translate-y-[7px]' : ''
                     }`} 
                   />

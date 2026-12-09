@@ -4,8 +4,6 @@ import {
   ArrowRight, 
   ShieldCheck, 
   Phone, 
-  Mail, 
-  MapPin, 
   CheckCircle2, 
   Send,
   MessageCircle,
@@ -22,8 +20,9 @@ import { BackendApiService } from '../../services/api';
 
 // Realistic Visual Assets directly imported for Vite Live bundling
 import { CertificatePreview } from '../common/CertificatePreview';
-import heroFoodSafetyFacility from '../../assets/images/hero_food_safety_facility_1791962115935.jpg';
 import freshProduceImage from '../../assets/images/fresh_produce_inspection_1792395403170.jpg';
+import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.png';
+import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.png';
 import packagingLineImage from '../../assets/images/packaging_line_audit_1792395423537.jpg';
 import corporateSeminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 import auditInspectionImage from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
@@ -56,11 +55,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   // GSAP Animation Refs
   const trustBadgeRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const descRef = useRef<HTMLParagraphElement>(null);
-  const benefitsRef = useRef<HTMLDivElement>(null);
   const ctaGroupRef = useRef<HTMLDivElement>(null);
   const visualCardRef = useRef<HTMLDivElement>(null);
-  const statsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -83,24 +79,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         );
       }
 
-      if (descRef.current) {
-        tl.fromTo(
-          descRef.current,
-          { opacity: 0, y: 15 },
-          { opacity: 1, y: 0, duration: 0.6 },
-          '-=0.4'
-        );
-      }
-
-      if (benefitsRef.current && benefitsRef.current.children.length > 0) {
-        tl.fromTo(
-          benefitsRef.current.children,
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 },
-          '-=0.3'
-        );
-      }
-
       if (ctaGroupRef.current) {
         tl.fromTo(
           ctaGroupRef.current,
@@ -119,14 +97,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         );
       }
 
-      if (statsRef.current && statsRef.current.children.length > 0) {
-        tl.fromTo(
-          statsRef.current.children,
-          { opacity: 0, y: 14 },
-          { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 },
-          '-=0.3'
-        );
-      }
     });
 
     return () => ctx.revert();
@@ -168,28 +138,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <section className="relative w-full overflow-hidden bg-[#F4F8F5] pt-3 pb-7 sm:pt-10 sm:pb-24 border-b border-[#012B53]/10">
-      {/* Full-width food-manufacturing backdrop, balanced to remain crisp and recognizable on mobile and desktop without zoom distortion */}
-      <img
-        src={heroFoodSafetyFacility}
-        alt="Modern food manufacturing facility maintained for safety and quality"
-        className="absolute inset-0 h-full w-full object-cover object-[62%_center] sm:object-center pointer-events-none select-none"
-      />
-      {/* Soft gradient wash: ensures text legibility while keeping the real facility background visible */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/92 via-[#F8FAFC]/80 to-[#F8FAFC]/90 md:bg-gradient-to-r md:from-[#F8FAFC]/90 md:via-[#F8FAFC]/65 md:to-[#012B53]/25" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-[#F8FAFC]/30" />
+    <section className="relative w-full overflow-hidden border-b border-[#012B53]/10 bg-[#F4F8F5] pb-4 pt-4pus sm:pb-24 sm:pt-10">
+      {/* A portrait food-inspection image keeps people and product checks clear on phones. */}
+      <picture className="pointer-events-none absolute inset-0 block select-none">
+        <source media="(max-width: 639px)" srcSet={mobileHeroFoodSafetyImage} />
+        <img
+          src={desktopHeroFoodSafetyImage}
+          alt="Food safety professional performing a quality check in a hygienic food production facility"
+          className="h-full w-full object-cover object-center sm:object-contain sm:object-top"
+        />
+      </picture>
+      {/* A mobile-first light overlay makes the text readable without hiding the food-safety scene. */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/10 via-[#F8FAFC]/45 to-[#F8FAFC]/35 sm:bg-gradient-to-b sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/38 md:bg-gradient-to-r md:from-[#F8FAFC]/82 md:via-[#F8FAFC]/24 md:to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/7 via-transparent to-[#F8FAFC]/10" />
       
-      {/* Background Decorative Rings */}
-      <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-[#75B72B]/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 -left-20 w-[400px] h-[400px] bg-white/70 rounded-full blur-2xl pointer-events-none" />
-
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Responsive hero container: natural height on mobile without forced zoom stretch */}
         <div className="grid grid-cols-1 content-center items-center py-2.5 sm:py-8 lg:min-h-[calc(100svh-3rem)]">
           
           {/* Left Column: Direct, Simple, Understandable Headline & Actions */}
-          <div className="max-w-3xl space-y-2.5 sm:space-y-6 text-left">
+          <div className="relative -top-0.5 max-w-3xl space-y-2.5 sm:space-y-6 text-left">
             
             {/* Brochure Tagline Badge */}
             <div 
@@ -198,7 +167,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             >
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#75B72B]" aria-hidden="true" />
               <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-neutral-900">
-                SIMPLIFYING COMPLIANCE · STRENGTHENING FOOD SAFETY
+                FOOD SAFETY &amp; COMPLIANCE EXPERTS
               </span>
             </div>
 
@@ -207,104 +176,67 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               ref={titleRef}
               className="text-2xl sm:text-4xl md:text-5xl font-black text-neutral-900 tracking-tight leading-[1.15]"
             >
-              Prepare for Every Food Safety Audit with{' '}
-              <span className="text-[#3E7D25] font-black">
-                Confidence.
-              </span>{' '}
+              <span className="block">Building safer food</span>
+              <span className="block">systems through</span>
+              <span className="block bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] bg-clip-text text-transparent">
+                expert compliance.
+              </span>
             </h1>
-
-            {/* Business Subheading in Simple Non-Jargon Language */}
-            <p 
-              ref={descRef}
-              className="relative z-20 block max-w-2xl rounded-xl border border-white/90 bg-white/95 px-3 py-2.5 text-xs sm:text-base font-medium leading-relaxed text-neutral-800 shadow-md sm:px-5 sm:py-4 sm:text-lg"
-            >
-              ESSOR helps food businesses build audit-ready systems for <strong className="font-bold text-[#3E7D25]">FSSAI, HACCP, ISO 22000 and BRCGS</strong>. Get practical guidance, organised documentation and on-site support your team can use with confidence.
-            </p>
-
-            {/* Highlights: compact on mobile to keep hero viewport-friendly */}
-            <div 
-              ref={benefitsRef}
-              className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2.5 pt-0.5 sm:pt-1"
-            >
-              <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-neutral-900">Practical On-Site Support</span>
-              </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-neutral-900">Clear Audit Roadmap</span>
-              </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-neutral-900">Documented Systems</span>
-              </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-neutral-900">Confident, Trained Teams</span>
-              </div>
-              <div className="hidden sm:flex items-center gap-2 p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-xs font-bold text-neutral-900">Affordable Pricing</span>
-              </div>
-              <div className="hidden sm:flex items-center gap-2 p-2.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs">
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span className="text-xs font-bold text-neutral-900">QR Verifiable Certs</span>
-              </div>
-            </div>
 
             {/* Action Buttons */}
             <div 
               ref={ctaGroupRef}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1 sm:pt-2"
+              className="flex flex-wrap items-center gap-2 pt-1 sm:gap-2.5 sm:pt-2"
             >
               <button
                 type="button"
-                onClick={() => onOpenEnquiry()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold tracking-wide text-white bg-gradient-to-r from-[#012B53] via-[#012B53] to-[#3E7D25] hover:opacity-95 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+                onClick={() => onNavigate('/services')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-[11px] font-bold tracking-wide text-white bg-gradient-to-r from-[#012B53] via-[#012B53] to-[#3E7D25] shadow-md transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
               >
-                <span>Get Your Audit Readiness Plan</span>
+                <span>Explore Our Services</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              {/* Instant Call / WhatsApp */}
-              <div className="flex items-center gap-2">
-                <a
-                  href="tel:+916395843850"
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl text-xs sm:text-sm font-bold text-neutral-900 bg-white hover:bg-emerald-50 border border-emerald-600/30 shadow-xs transition-all active:scale-[0.98]"
-                >
-                  <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25]" />
-                  <span>Call: 6395843850</span>
-                </a>
-
-                <a
-                  href="https://wa.me/916395843850?text=Hi%20ESSOR%20Team%2C%20I%20would%20like%20to%20consult%20regarding%20Food%20Safety%20%26%20Audit%20Services."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#25D366] hover:bg-[#20ba59] transition-all active:scale-[0.98]"
-                  title="Chat on WhatsApp"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
+              <button
+                type="button"
+                onClick={() => onOpenEnquiry()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-600/30 bg-white px-4 py-2.5 text-[11px] font-bold text-[#012B53] shadow-xs transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
+              >
+                <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25]" />
+                <span>Book a Consultation</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/training')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#3E7D25] px-4 py-2.5 text-[11px] font-bold text-white shadow-md transition-all hover:bg-[#256629] active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Student? Book Training</span>
+              </button>
             </div>
 
-            {/* Direct Contact Bar */}
-            <div className="hidden sm:flex pt-2 sm:pt-3 border-t border-neutral-200 text-[11px] sm:text-xs text-neutral-700 flex-wrap items-center gap-y-1.5 gap-x-4">
-              <div className="flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <span className="font-bold text-neutral-900">+91 6395843850</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <a href="mailto:business@essorcompliance.com" className="hover:text-emerald-700 font-semibold text-neutral-800 transition-colors">
-                  business@essorcompliance.com
-                </a>
-              </div>
-              <div className="hidden sm:flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <span className="font-medium text-neutral-800">Doon IT Park, Dehradun</span>
-              </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1" aria-label="Food safety standards supported">
+              {['FSSAI', 'HACCP', 'ISO 22000', 'BRCGS'].map((standard) => (
+                <span key={standard} className="rounded-full border border-emerald-700/20 bg-white/85 px-3 py-1 text-[10px] font-black tracking-wide text-[#012B53] shadow-xs">
+                  {standard}
+                </span>
+              ))}
+            </div>
+
+            {/* Small visual cues reinforce the food-safety purpose without adding more sales copy. */}
+            <div className="flex flex-wrap items-center gap-2 pt-1.5 sm:pt-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
+                <Factory className="h-3.5 w-3.5 text-[#3E7D25]" />
+                Hygienic facilities
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
+                <Microscope className="h-3.5 w-3.5 text-[#0C5A91]" />
+                Quality checks
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
+                <Apple className="h-3.5 w-3.5 text-[#3E7D25]" />
+                Safer food teams
+              </span>
             </div>
 
           </div>
@@ -714,29 +646,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           </div>
 
-        </div>
-
-        {/* Bottom Trust Metric Badges */}
-        <div 
-          ref={statsRef}
-          className="mt-6 pt-5 sm:mt-14 sm:pt-8 border-t border-emerald-900/10 grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4"
-        >
-          <div className="p-2.5 sm:p-4 rounded-xl bg-white border border-emerald-900/10 shadow-2xs">
-            <span className="text-xl sm:text-3xl font-black text-neutral-900 block">1,850+</span>
-            <span className="text-[10px] sm:text-xs text-neutral-600 font-medium">Audits &amp; Assessments Prepared</span>
-          </div>
-          <div className="p-2.5 sm:p-4 rounded-xl bg-white border border-emerald-900/10 shadow-2xs">
-            <span className="text-xl sm:text-3xl font-black text-[#3E7D25] block">99.4%</span>
-            <span className="text-[10px] sm:text-xs text-neutral-600 font-medium">First-Time Audit Pass Rate</span>
-          </div>
-          <div className="p-2.5 sm:p-4 rounded-xl bg-white border border-emerald-900/10 shadow-2xs">
-            <span className="text-xl sm:text-3xl font-black text-neutral-900 block">16+</span>
-            <span className="text-[10px] sm:text-xs text-neutral-600 font-medium">Accredited Training Modules</span>
-          </div>
-          <div className="p-2.5 sm:p-4 rounded-xl bg-white border border-emerald-900/10 shadow-2xs">
-            <span className="text-xl sm:text-3xl font-black text-[#3E7D25] block">&lt;24 Hrs</span>
-            <span className="text-[10px] sm:text-xs text-neutral-600 font-medium">Emergency Audit Support Response</span>
-          </div>
         </div>
 
       </div>

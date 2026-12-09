@@ -449,6 +449,7 @@ export default function App() {
         cms={cms}
         services={services}
         onOpenEnquiryModal={() => handleOpenEnquiryModal()}
+        onNavigate={navigateTo}
       />
     );
   } else if (currentPath === '/privacy-policy') {

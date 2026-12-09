@@ -57,65 +57,34 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   return (
     <div className="w-full bg-[#F8FAF9]">
       
-      {/* Services Header */}
-      <section className="py-16 sm:py-20 bg-white border-b border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl space-y-4 text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-              <span>ESSOR Service Portfolio</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight leading-tight">
-              Support For Every Stage Of Your{' '}
-              <span className="text-[#3E7D25]">
-                Compliance Journey.
-              </span>
-            </h1>
-            <p className="text-xs font-black tracking-widest uppercase text-neutral-900">
-              SIMPLIFYING COMPLIANCE. STRENGTHENING FOOD SAFETY. BUILDING TRUST.
-            </p>
-            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-normal">
-              From focused audit-readiness and pre-inspection gap evaluations to daily factory floor hygiene checks, accredited corporate training, and digital compliance management.
-            </p>
+      <div className="border-b border-neutral-200/80 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8">
+          <nav className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-neutral-500">
+            <button type="button" onClick={() => onNavigate('/')} className="cursor-pointer transition-colors hover:text-emerald-800">Home</button>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+            <span className="font-extrabold text-neutral-900">Services</span>
+          </nav>
+        </div>
+      </div>
+
+      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mx-auto max-w-6xl text-left">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">ESSOR service portfolio</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-bold text-neutral-700">Food safety &amp; compliance support</span>
           </div>
-
-          {/* 3 Core Pillars from Page 4 of Brochure */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10 text-left">
-            <div className="p-5 rounded-2xl bg-[#F8FAF9] border border-neutral-200 flex items-start gap-3.5 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-[#012B53] text-white flex items-center justify-center shrink-0">
-                <Award className="w-5 h-5 text-[#A4D65E]" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">1. Food Safety Certifications</h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  ISO 22000, FSSC 22000, BRCGS, HACCP, GMP, Halal, Kosher, and Non-GMO readiness.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-[#F8FAF9] border border-neutral-200 flex items-start gap-3.5 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-[#012B53] text-white flex items-center justify-center shrink-0">
-                <FileSearch className="w-5 h-5 text-[#A4D65E]" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">2. Auditing Services</h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  First-party internal, second-party supplier, process, and gap assessments with rapid CAPA closure.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-[#F8FAF9] border border-neutral-200 flex items-start gap-3.5 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-[#3E7D25] text-white flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">3. Corporate Trainings</h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  Lead auditor, internal auditor, HACCP, and hygiene workshops with verifiable certificates.
-                </p>
-              </div>
-            </div>
+          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Practical support for every stage of compliance.</h1>
+          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">From audit-readiness and certification preparation to factory hygiene, team training and digital compliance management, ESSOR helps food businesses turn requirements into working systems.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4">
+            <div className="flex items-center gap-1.5"><Award className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Certification-readiness support</span></div>
+            <span className="hidden text-neutral-300 sm:inline">|</span>
+            <div className="flex items-center gap-1.5"><FileSearch className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Practical audits &amp; gap assessments</span></div>
+            <span className="hidden text-neutral-300 sm:inline">|</span>
+            <div className="flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Training for capable teams</span></div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <button type="button" onClick={() => onOpenEnquiry()} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md transition-all hover:from-[#032016] hover:to-[#2e611c]">Talk to an expert <ArrowRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
       </section>

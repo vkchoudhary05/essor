@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Sparkles, ClipboardList, GraduationCap, Wrench, FileSearch, Users2, SearchCheck, BadgeCheck, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Sparkles, ClipboardList, GraduationCap, Wrench, FileSearch, Users2, SearchCheck, BadgeCheck, RefreshCw, ChevronRight } from 'lucide-react';
 import { ENGAGEMENT_STAGES } from '../../data/initialData';
 import { Logo } from '../common/Logo';
 
@@ -12,7 +12,7 @@ interface ProcessPageProps {
   onNavigate: (path: string) => void;
 }
 
-export const ProcessPage: React.FC<ProcessPageProps> = ({ onOpenEnquiry }) => {
+export const ProcessPage: React.FC<ProcessPageProps> = ({ onOpenEnquiry, onNavigate }) => {
   const [activeTab, setActiveTab] = useState<'8STEP' | '6STAGES'>('8STEP');
 
   const brochureSteps = [
@@ -83,29 +83,15 @@ export const ProcessPage: React.FC<ProcessPageProps> = ({ onOpenEnquiry }) => {
   ];
 
   return (
-    <div className="w-full bg-[#F8FAF9]">
-      
-      {/* Header Banner */}
-      <section className="py-16 sm:py-20 bg-white border-b border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-              <span>Simplified Certification Methodology</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight leading-tight">
-              Simplified Process to Achieve{' '}
-              <span className="text-[#3E7D25]">
-                Food Safety Certification.
-              </span>
-            </h1>
-            <p className="text-xs font-black tracking-widest uppercase text-neutral-900">
-              SIMPLIFYING COMPLIANCE. STRENGTHENING FOOD SAFETY. BUILDING TRUST.
-            </p>
-            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-normal">
-              Our audit-support expertise helps organizations prepare systematically for certification and surveillance audits through comprehensive gap assessments, mock audits, documentation reviews, and corrective action guidance.
-            </p>
-          </div>
+    <div className="min-h-screen w-full bg-[#FAFBF9]">
+      <div className="border-b border-neutral-200/80 bg-white"><div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8"><nav className="flex items-center gap-2 text-xs text-neutral-500"><button type="button" onClick={() => onNavigate('/')} className="cursor-pointer hover:text-emerald-800">Home</button><ChevronRight className="h-3.5 w-3.5 text-neutral-400" /><span className="font-extrabold text-neutral-900">Our Process</span></nav></div></div>
+      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mx-auto max-w-6xl text-left">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">Certification methodology</span><span aria-hidden="true">·</span><span className="font-bold text-neutral-700">From gap analysis to surveillance</span></div>
+          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">A clear route to food-safety certification.</h1>
+          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">We help organizations prepare systematically for certification and surveillance audits through gap assessments, implementation support, mock audits and corrective-action guidance.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4"><div className="flex items-center gap-1.5"><ClipboardList className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Baseline gap analysis</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><Wrench className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Practical implementation</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><SearchCheck className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Audit-ready verification</span></div></div>
+          <div className="mt-5"><button onClick={() => onOpenEnquiry('Audit & Certification Readiness')} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md">Talk to an expert <ArrowRight className="h-3.5 w-3.5" /></button></div>
 
           {/* Toggle between 8-Step Lifecycle (Brochure Page 3) and Detailed Engagement Stages */}
           <div className="mt-8 flex items-center gap-2">

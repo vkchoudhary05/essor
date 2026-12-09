@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowRight, Award, CheckCircle2, ChevronRight, Clock3, GraduationCap, Search, ShieldCheck, Users, X } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, ChevronRight, Clock3, GraduationCap, MessageCircle, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { TrainingCourse } from '../../types';
 import { CertificatePreview } from '../common/CertificatePreview';
 import { TrainingBookingModal, TRAINING_PRICE_LABEL } from '../common/TrainingBookingModal';
+import { GuidanceModal } from '../common/GuidanceModal';
 import seminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 import labImage from '../../assets/images/food_factory_lab_testing_1791965811882.jpg';
 import auditImage from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
@@ -21,6 +22,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onOpenEnqui
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedCourse, setSelectedCourse] = useState<TrainingCourse | null>(null);
   const [bookingCourse, setBookingCourse] = useState<TrainingCourse | null>(null);
+  const [guidanceOpen, setGuidanceOpen] = useState(false);
   const catalogueRef = useRef<HTMLElement>(null);
 
   const categories = useMemo(() => ['ALL', ...Array.from(new Set(courses.map(course => course.category)))], [courses]);
@@ -36,7 +38,40 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onOpenEnqui
     return factoryImage;
   };
 
-  return <div className="bg-[#f7f9fb] text-slate-900">
+  return <div className="min-h-screen bg-[#FAFBF9] pb-20 text-neutral-900">
+    <div className="border-b border-neutral-200/80 bg-white">
+      <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8">
+        <nav className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-neutral-500">
+          <button type="button" onClick={() => onNavigate('/')} className="cursor-pointer transition-colors hover:text-emerald-800">Home</button>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+          <span className="font-extrabold text-neutral-900">Professional Training</span>
+        </nav>
+      </div>
+    </div>
+
+    <header className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">Professional Training</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-bold text-neutral-700">Food safety &amp; quality learning</span>
+        </div>
+        <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Food-safety training for confident, capable teams.</h1>
+        <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">Practical learning for QA professionals, production teams, students and aspiring auditors—from HACCP and GMP to FSSAI, BRCGS and internal auditing.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4">
+          <div className="flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Duration: <strong>1–3 focused days</strong></span></div>
+          <span className="hidden text-neutral-300 sm:inline">|</span>
+          <div className="flex items-center gap-1.5"><Users className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Practical, workplace-led learning</span></div>
+          <span className="hidden text-neutral-300 sm:inline">|</span>
+          <div className="flex items-center gap-1.5"><Award className="h-3.5 w-3.5 text-[#3E7D25]" /><span>ESSOR completion certificate</span></div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md transition-all hover:from-[#032016] hover:to-[#2e611c]">Explore training programmes <ArrowRight className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => setGuidanceOpen(true)} className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"><MessageCircle className="h-3.5 w-3.5 text-emerald-700" />Talk to an expert for guidance</button>
+        </div>
+      </div>
+    </header>
+
     <section className="hidden" aria-hidden="true">
       <div className="absolute inset-0 opacity-40" style={{ backgroundImage: 'radial-gradient(circle at 78% 12%, #1670a8 0, transparent 24rem), radial-gradient(circle at 12% 100%, #4c8e20 0, transparent 22rem)' }} />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -73,12 +108,116 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onOpenEnqui
       <div className="border-b border-slate-200 pb-6"><p className="text-[11px] font-black uppercase tracking-[.16em] text-[#3E7D25]">Course catalogue</p><div className="mt-2 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"><div><h2 className="text-2xl font-black tracking-tight sm:text-3xl">Find the right food-safety programme.</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Every programme includes structured learning, practical context, and a direct online registration path.</p></div><label className="relative block w-full lg:w-80"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search by topic or standard" className="w-full border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#0C5A91] focus:ring-4 focus:ring-blue-100" /></label></div><div className="mt-5 flex gap-2 overflow-x-auto pb-1">{categories.map(category => <button key={category} onClick={() => setSelectedCategory(category)} className={`shrink-0 border px-3 py-2 text-[11px] font-bold transition ${selectedCategory === category ? 'border-[#012B53] bg-[#012B53] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[#0C5A91]'}`}>{category === 'ALL' ? 'All programmes' : category}</button>)}</div></div>
 
       <p className="pt-5 text-xs font-medium text-slate-500"><span className="font-black text-[#012B53]">{filteredCourses.length}</span> programmes currently available</p>
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">{filteredCourses.map((course, index) => <motion.article key={course.id} initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: .45, delay: Math.min(index * .05, .3), ease: 'easeOut' }} whileHover={{ y: -8 }} className="group overflow-hidden rounded-2xl bg-white shadow-[0_8px_28px_rgba(15,23,42,.08)] ring-1 ring-slate-200 transition-shadow hover:shadow-[0_24px_50px_rgba(1,43,83,.17)]"><div className="relative h-44 overflow-hidden"><motion.img src={courseArtwork(course.category)} alt="" className="h-full w-full object-cover" whileHover={{ scale: 1.08 }} transition={{ duration: .6 }} /><div className="absolute inset-0 bg-gradient-to-t from-[#012542]/90 via-[#012542]/15 to-transparent" /><div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3"><span className="bg-white/95 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#012B53]">{course.category}</span><span className="flex items-center gap-1 bg-[#012542]/80 px-2 py-1 text-[11px] font-bold text-white backdrop-blur"><Clock3 className="h-3.5 w-3.5 text-[#A4D65E]" />{course.duration || 'Flexible'}</span></div></div><div className="flex min-h-[268px] flex-col p-5"><div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.14em] text-[#3E7D25]"><span className="h-1.5 w-1.5 rounded-full bg-[#75B72B]" />Open learner registration</div><h3 className="mt-2 text-lg font-black leading-snug text-[#012B53]">{course.title}</h3><p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">{course.summary}</p><div className="mt-4 flex items-center gap-2 border-l-2 border-[#75B72B] pl-3 text-[11px] leading-relaxed text-slate-600"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#3E7D25]" />{course.keyTopics[0]}</div><div className="mt-auto pt-5"><div className="flex items-end justify-between border-t border-slate-100 pt-4"><button onClick={() => setSelectedCourse(course)} className="inline-flex items-center gap-1 text-xs font-bold text-[#0C5A91] hover:text-[#012B53]">Course details <ChevronRight className="h-3.5 w-3.5" /></button><div className="text-right"><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Current fee</span><span className="text-xl font-black text-[#012B53]">{TRAINING_PRICE_LABEL}</span></div></div><button onClick={() => setBookingCourse(course)} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-4 py-3 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#0C5A91]">Reserve your seat <ArrowRight className="h-4 w-4" /></button></div></div></motion.article>)}</div>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+        {filteredCourses.map((course, index) => (
+          <motion.article
+            key={course.id}
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.24) }}
+            whileHover={{ y: -4 }}
+            className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-sm transition-all duration-200 hover:border-[#3E7D25] hover:shadow-xl"
+          >
+            {/* Course image and visual tags */}
+            <div className="relative h-24 cursor-pointer overflow-hidden bg-neutral-100 xs:h-28 sm:h-36"
+              onClick={() => setSelectedCourse(course)}
+            >
+              <motion.img
+                src={courseArtwork(course.category)}
+                alt={`${course.title} training`}
+                className="h-full w-full object-cover"
+                whileHover={{ scale: 1.05 }}
+                transition={{ duration: 0.45 }}
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-neutral-950/20 to-transparent" />
+
+              <div className="absolute left-2 top-2 rounded-lg border border-white/40 bg-white/95 p-1.5 shadow-sm sm:left-3 sm:top-3 sm:p-2">
+                <GraduationCap className="h-4 w-4 text-[#3E7D25] sm:h-5 sm:w-5" />
+              </div>
+
+              <div className="absolute right-2 top-2 sm:right-3 sm:top-3">
+                <span className="rounded-full bg-white/95 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-emerald-900 shadow-sm sm:px-2 sm:text-[9px]">
+                  {course.category}
+                </span>
+              </div>
+
+              <div className="absolute bottom-2 left-2 right-2 flex items-center gap-1 text-white sm:bottom-3 sm:left-3 sm:right-3">
+                <Clock3 className="h-3 w-3 shrink-0 text-[#A4D65E] sm:h-3.5 sm:w-3.5" />
+                <span className="truncate text-[9px] font-bold sm:text-[10px]">
+                  {course.duration || "Flexible duration"}
+                </span>
+              </div>
+            </div>
+
+            {/* Course information */}
+            <div
+              onClick={() => setSelectedCourse(course)}
+              className="flex flex-1 cursor-pointer flex-col justify-between p-2.5 sm:p-4"
+            >
+              <div>
+                <div className="mb-1 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-wider text-[#3E7D25] sm:text-[10px]">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#75B72B]" />
+                  Registration Open
+                </div>
+
+                <h3 className="mt-1 line-clamp-2 text-xs font-black leading-snug text-neutral-900 transition-colors group-hover:text-emerald-800 sm:text-base">
+                  {course.title}
+                </h3>
+
+                <p className="mt-1.5 line-clamp-2 text-[10px] leading-snug text-neutral-600 sm:mt-2 sm:text-xs sm:leading-relaxed">
+                  {course.summary}
+                </p>
+
+                <div className="mt-2 hidden sm:flex flex-wrap gap-1">
+                  {course.keyTopics.slice(0, 2).map((topic, i) => (
+                    <span
+                      key={`${course.id}-topic-${i}`}
+                      className="max-w-full truncate rounded-md bg-neutral-100 px-1.5 py-0.5 text-[9px] font-medium text-neutral-600"
+                    >
+                      {topic}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-neutral-100 pt-2 text-[9px] text-neutral-500 sm:mt-4 sm:pt-3 sm:text-[11px]">
+                <span className="truncate">
+                  Fee: <strong className="font-black text-neutral-900">{TRAINING_PRICE_LABEL}</strong>
+                </span>
+                <span className="shrink-0 font-black text-[#3E7D25]">Certificate</span>
+              </div>
+            </div>
+
+            {/* Card actions */}
+            <div className="flex items-center gap-1.5 border-t border-neutral-100 bg-neutral-50/70 px-2.5 py-2 sm:gap-2 sm:px-4 sm:py-3">
+              <button
+                type="button"
+                onClick={() => setSelectedCourse(course)}
+                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-white px-2 py-1.5 text-[9px] font-extrabold text-emerald-800 transition-colors hover:bg-emerald-50 sm:rounded-xl sm:py-2 sm:text-xs"
+              >
+                <span>Details</span>
+                <ChevronRight className="h-3 w-3" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBookingCourse(course)}
+                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#042A1D] px-2 py-1.5 text-[9px] font-black text-white shadow-sm transition-colors hover:bg-[#3E7D25] sm:rounded-xl sm:py-2 sm:text-xs"
+              >
+                <span>Register</span>
+                <ArrowRight className="h-3 w-3 text-[#A4D65E]" />
+              </button>
+            </div>
+          </motion.article>
+        ))}
+      </div>
     </section>
 
     <section className="border-y border-slate-200 bg-white"><div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[.72fr_1.28fr] lg:px-8"><div className="bg-[#012B53] p-4"><CertificatePreview compact className="w-full" /></div><div><span className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[.16em] text-[#3E7D25]"><Award className="h-4 w-4" />Verifiable completion credential</span><h2 className="mt-3 text-2xl font-black">Build evidence of your professional learning.</h2><p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600">Eligible learners receive an ESSOR certificate after successful completion. Employers and auditors can verify issued credentials through the public certificate registry.</p><button type="button" onClick={() => onNavigate('/verify-certificate?cert=ECSFSM-LA241116')} className="mt-5 inline-flex items-center gap-2 border border-[#012B53] px-4 py-3 text-xs font-black uppercase tracking-wider text-[#012B53] transition hover:bg-[#012B53] hover:text-white">Verify a sample certificate <ArrowRight className="h-4 w-4" /></button></div></div></section>
 
     {selectedCourse && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"><div className="max-h-[88vh] w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><span className="text-[10px] font-black uppercase tracking-[.14em] text-[#3E7D25]">{selectedCourse.category}</span><h3 className="mt-2 text-xl font-black text-[#012B53]">{selectedCourse.title}</h3></div><button onClick={() => setSelectedCourse(null)} className="p-1 text-slate-400 hover:text-slate-900"><X className="h-5 w-5" /></button></div><p className="mt-4 text-sm leading-relaxed text-slate-600">{selectedCourse.summary}</p><div className="mt-6 border-y border-slate-100 py-5"><p className="text-[11px] font-black uppercase tracking-[.14em] text-slate-400">Programme coverage</p><ul className="mt-4 space-y-3">{selectedCourse.keyTopics.map(topic => <li key={topic} className="flex gap-2 text-sm leading-relaxed text-slate-700"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3E7D25]" />{topic}</li>)}</ul></div><div className="mt-6 flex items-center justify-between gap-4"><div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Course fee</span><span className="text-2xl font-black text-[#012B53]">{TRAINING_PRICE_LABEL}</span></div><button onClick={() => { setBookingCourse(selectedCourse); setSelectedCourse(null); }} className="inline-flex items-center gap-2 bg-[#012B53] px-4 py-3 text-xs font-black uppercase tracking-wider text-white hover:bg-[#0C5A91]">Register now <ArrowRight className="h-4 w-4" /></button></div></div></div>}
     {bookingCourse && <TrainingBookingModal course={bookingCourse} onClose={() => setBookingCourse(null)} />}
+    {guidanceOpen && <GuidanceModal kind="student" onClose={() => setGuidanceOpen(false)} />}
   </div>;
 };

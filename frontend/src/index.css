@@ -184,7 +184,7 @@ a {
 .animate-nav-ticker {
   display: flex;
   width: max-content;
-  animation: navTicker 64s linear infinite;
+  animation: navTicker 100s linear infinite;
   will-change: transform;
 }
 

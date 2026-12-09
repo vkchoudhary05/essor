@@ -11,7 +11,8 @@ import {
   CheckCircle2, 
   Lock, 
   Database,
-  Sparkles
+  Sparkles,
+  ChevronRight
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 
@@ -78,26 +79,15 @@ export const DigitalCompliancePage: React.FC<DigitalCompliancePageProps> = ({
   ];
 
   return (
-    <div className="w-full bg-[#F8FAFC]">
-      
-      {/* Header Banner */}
-      <section className="py-16 sm:py-20 bg-white border-b border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-emerald-900">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Digital Compliance Platform</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#012B53] tracking-tight leading-tight">
-              Make compliance easier to{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#16A34A]">
-                manage and verify.
-              </span>
-            </h1>
-            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-normal">
-              Digital tools can help your team organize evidence, track actions and maintain visibility across everyday food-safety activities.
-            </p>
-          </div>
+    <div className="min-h-screen w-full bg-[#FAFBF9]">
+      <div className="border-b border-neutral-200/80 bg-white"><div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8"><nav className="flex items-center gap-2 text-xs text-neutral-500"><button type="button" onClick={() => onNavigate('/')} className="cursor-pointer hover:text-emerald-800">Home</button><ChevronRight className="h-3.5 w-3.5 text-neutral-400" /><span className="font-extrabold text-neutral-900">Digital Tools</span></nav></div></div>
+      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">Digital compliance platform</span><span aria-hidden="true">·</span><span className="font-bold text-neutral-700">Evidence, actions &amp; visibility</span></div>
+          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Make compliance easier to manage and verify.</h1>
+          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">Keep evidence organized, track actions and give your team a clear view of everyday food-safety work.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4"><div className="flex items-center gap-1.5"><CheckSquare className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Digital inspections</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><Database className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Centralized evidence</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Secure workflows</span></div></div>
+          <div className="mt-5"><button onClick={() => onOpenEnquiry('Digital Compliance Early Access')} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md">Talk to an expert <ArrowRight className="h-3.5 w-3.5" /></button></div>
 
           {/* Tab selector */}
           <div className="mt-8 flex flex-wrap items-center gap-1.5 p-1.5 bg-neutral-100 rounded-xl max-w-md">

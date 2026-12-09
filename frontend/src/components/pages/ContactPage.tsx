@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, CheckCircle, AlertCircle, ArrowRight, Loader2, Clock, ShieldCheck, Sparkles, MessageCircle } from 'lucide-react';
+import { Mail, Phone, MapPin, CheckCircle, AlertCircle, ArrowRight, Loader2, Clock, ShieldCheck, Sparkles, MessageCircle, ChevronRight } from 'lucide-react';
 import { CMSContent, ServiceItem } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { Logo } from '../common/Logo';
@@ -12,9 +12,10 @@ interface ContactPageProps {
   cms: CMSContent;
   services: ServiceItem[];
   onOpenEnquiryModal: () => void;
+  onNavigate: (path: string) => void;
 }
 
-export const ContactPage: React.FC<ContactPageProps> = ({ services }) => {
+export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -79,29 +80,14 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services }) => {
   };
 
   return (
-    <div className="w-full bg-[#F8FAF9]">
-      
-      {/* Header Banner */}
-      <section className="py-16 sm:py-20 bg-white border-b border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-              <span>Direct Communication Channel</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight leading-tight">
-              Get in Touch with Our{' '}
-              <span className="text-[#3E7D25]">
-                Lead Food Safety Practice.
-              </span>
-            </h1>
-            <p className="text-xs font-black tracking-widest uppercase text-neutral-900">
-              SIMPLIFYING COMPLIANCE. STRENGTHENING FOOD SAFETY. BUILDING TRUST.
-            </p>
-            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-normal">
-              Whether you need preliminary guidance on an upcoming FSSAI or GFSI audit, want to schedule an on-site factory hygiene inspection, or require customized staff training, we are here to assist.
-            </p>
-          </div>
+    <div className="min-h-screen w-full bg-[#FAFBF9]">
+      <div className="border-b border-neutral-200/80 bg-white"><div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8"><nav className="flex items-center gap-2 text-xs text-neutral-500"><button type="button" onClick={() => onNavigate('/')} className="cursor-pointer hover:text-emerald-800">Home</button><ChevronRight className="h-3.5 w-3.5 text-neutral-400" /><span className="font-extrabold text-neutral-900">Contact</span></nav></div></div>
+      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl text-left">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">Contact ESSOR</span><span aria-hidden="true">·</span><span className="font-bold text-neutral-700">Food safety &amp; compliance guidance</span></div>
+          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Talk to our food-safety experts.</h1>
+          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">Tell us about your upcoming audit, factory requirement or team-training need. We will help you identify a practical next step.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4"><a href="tel:+916395843850" className="flex items-center gap-1.5 hover:text-[#3E7D25]"><Phone className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Call or WhatsApp: <strong>+91 63958 43850</strong></span></a><span className="hidden text-neutral-300 sm:inline">|</span><a href="mailto:business@essorcompliance.com" className="flex items-center gap-1.5 hover:text-[#3E7D25]"><Mail className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Business &amp; advisory support</span></a><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Response within 24 hours</span></div></div>
         </div>
       </section>
 
