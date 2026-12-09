@@ -158,7 +158,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="grid min-h-[670px] grid-cols-1 content-end items-end py-0 sm:min-h-0 sm:content-center sm:items-center sm:py-8 lg:min-h-[calc(100svh-3rem)] lg:content-start lg:items-start lg:pt-8">
           
           {/* Left Column: Direct, Simple, Understandable Headline & Actions */}
-          <div className="relative -translate-y-8 max-w-3xl space-y-2.5 pb-6 text-left sm:translate-y-0 sm:pb-0 sm:space-y-6">
+          <div className="relative -translate-y-16 max-w-3xl space-y-2.5 pb-6 text-left sm:translate-y-0 sm:pb-0 sm:space-y-6">
             
             {/* Brochure Tagline Badge */}
             <div 
