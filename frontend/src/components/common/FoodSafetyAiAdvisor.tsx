@@ -440,19 +440,22 @@ Hello, I’m **Dr. Priya**. What is your name?`,
               setIsOpen(true);
               setShowProactiveBubble(false);
             }}
-            className="group relative h-16 w-16 overflow-visible rounded-[1.35rem] border-2 border-white/90 bg-[#012B53] p-1 shadow-xl shadow-[#012B53]/35 ring-1 ring-emerald-400/70 hover:-translate-y-1 hover:rotate-[2deg] hover:shadow-2xl hover:shadow-emerald-900/40 active:scale-95 transition-all duration-300 cursor-pointer"
+            className="group relative h-[4.35rem] w-[4.35rem] overflow-visible rounded-full bg-transparent p-1 shadow-xl shadow-[#012B53]/30 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-900/40 active:scale-95 transition-all duration-300 cursor-pointer"
             aria-label="Open Food Safety AI Advisor"
             title="Chat with Dr. Priya Sharma, Food Safety Compliance AI"
           >
-            <span className="absolute -inset-1 rounded-[1.6rem] border border-[#75B72B]/60 animate-pulse pointer-events-none" />
-            <img
-              src={youngWomanAvatar}
-              alt="Dr. Priya Sharma, ESSOR AI advisor"
-              className="h-full w-full rounded-[1rem] object-cover object-top transition-transform duration-300 group-hover:scale-105"
-              referrerPolicy="no-referrer"
-            />
-            <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-[#75B72B] to-[#3E7D25] text-white shadow-md">
-              <Sparkles className="h-3 w-3" strokeWidth={3} />
+            <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_210deg,#75B72B,#0C5A91,#012B53,#75B72B)] opacity-90 animate-[spin_3.5s_linear_infinite] pointer-events-none" />
+            <span className="absolute -inset-2 rounded-full border border-[#75B72B]/60 animate-pulse pointer-events-none" />
+            <span className="relative block h-full w-full overflow-hidden rounded-full border-[3px] border-white bg-[#012B53] p-0.5">
+              <img
+                src={youngWomanAvatar}
+                alt="Dr. Priya Sharma, ESSOR AI advisor"
+                className="h-full w-full rounded-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                referrerPolicy="no-referrer"
+              />
+            </span>
+            <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#3E7D25] text-white shadow-md">
+              <Sparkles className="h-3 w-3 animate-pulse" strokeWidth={2.5} />
             </span>
             <span className="absolute right-[calc(100%+1rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl border border-white/30 bg-[#012542]/95 px-3 py-2 text-left text-white opacity-0 shadow-xl backdrop-blur-md translate-x-1 pointer-events-none group-hover:translate-x-0 group-hover:opacity-100 transition-all duration-200">
               <span className="block text-[11px] font-extrabold">Ask Dr. Priya</span>
@@ -478,12 +481,15 @@ Hello, I’m **Dr. Priya**. What is your name?`,
               
               {/* Doctor Avatar & Identity */}
               <div className="flex items-center gap-3">
-                <div className="relative w-11 h-11 rounded-full overflow-hidden border-2 border-[#75B72B] shrink-0 bg-white">
-                  <img
-                    src={youngWomanAvatar}
-                    alt="Dr. Priya Sharma"
-                    className="w-full h-full object-cover object-top"
-                  />
+                <div className="relative h-11 w-11 shrink-0">
+                  <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_180deg,#75B72B,#0C5A91,#75B72B)] animate-[spin_4s_linear_infinite]" />
+                  <span className="relative block h-full w-full overflow-hidden rounded-full border-2 border-white bg-white p-0.5">
+                    <img
+                      src={youngWomanAvatar}
+                      alt="Dr. Priya Sharma"
+                      className="h-full w-full rounded-full object-cover object-top"
+                    />
+                  </span>
                   <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#012B53]" />
                 </div>
 

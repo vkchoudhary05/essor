@@ -149,21 +149,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         />
       </picture>
       {/* A mobile-first light overlay makes the text readable without hiding the food-safety scene. */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/10 via-[#F8FAFC]/45 to-[#F8FAFC]/35 sm:bg-gradient-to-b sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/38 md:bg-gradient-to-r md:from-[#F8FAFC]/82 md:via-[#F8FAFC]/24 md:to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/5 via-[#F8FAFC]/20 to-[#F8FAFC]/92 sm:bg-gradient-to-b sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/38 md:bg-gradient-to-r md:from-[#F8FAFC]/82 md:via-[#F8FAFC]/24 md:to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-b from-white/7 via-transparent to-[#F8FAFC]/10" />
       
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Responsive hero container: natural height on mobile without forced zoom stretch */}
-        <div className="grid grid-cols-1 content-center items-center py-2.5 sm:py-8 lg:min-h-[calc(100svh-3rem)]">
+        <div className="grid min-h-[670px] grid-cols-1 content-end items-end py-0 sm:min-h-0 sm:content-center sm:items-center sm:py-8 lg:min-h-[calc(100svh-3rem)] lg:content-start lg:items-start lg:pt-8">
           
           {/* Left Column: Direct, Simple, Understandable Headline & Actions */}
-          <div className="relative -top-0.5 max-w-3xl space-y-2.5 sm:space-y-6 text-left">
+          <div className="relative max-w-3xl space-y-2.5 pb-6 text-left sm:pb-0 sm:space-y-6">
             
             {/* Brochure Tagline Badge */}
             <div 
               ref={trustBadgeRef}
-              className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white border border-emerald-300 shadow-xs"
+              className="hidden items-center gap-2 rounded-full border border-emerald-300 bg-white px-3 py-1 shadow-xs sm:inline-flex sm:px-3.5 sm:py-1.5"
             >
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#75B72B]" aria-hidden="true" />
               <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-neutral-900">
@@ -186,12 +186,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             {/* Action Buttons */}
             <div 
               ref={ctaGroupRef}
-              className="flex flex-wrap items-center gap-2 pt-1 sm:gap-2.5 sm:pt-2"
+              className="flex flex-col items-start gap-2 pt-1 sm:gap-2.5 sm:pt-2"
             >
               <button
                 type="button"
                 onClick={() => onNavigate('/services')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-[11px] font-bold tracking-wide text-white bg-gradient-to-r from-[#012B53] via-[#012B53] to-[#3E7D25] shadow-md transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-[11px] font-bold tracking-wide text-white bg-gradient-to-r from-[#012B53] via-[#012B53] to-[#3E7D25] shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-md"
               >
                 <span>Explore Our Services</span>
                 <ArrowRight className="w-4 h-4" />
@@ -200,7 +200,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenEnquiry()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-600/30 bg-white px-4 py-2.5 text-[11px] font-bold text-[#012B53] shadow-xs transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-600/30 bg-white/95 px-4 py-2 text-[11px] font-bold text-[#012B53] shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-xs"
               >
                 <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25]" />
                 <span>Book a Consultation</span>
@@ -208,7 +208,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('/training')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#3E7D25] px-4 py-2.5 text-[11px] font-bold text-white shadow-md transition-all hover:bg-[#256629] active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/20 bg-[#3E7D25] px-4 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-[#256629] active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-md"
               >
                 <GraduationCap className="w-4 h-4" />
                 <span>Student? Book Training</span>
