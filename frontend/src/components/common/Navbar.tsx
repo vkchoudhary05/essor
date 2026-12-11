@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Logo } from './Logo';
 import { 
-  ArrowRight, 
   ShieldCheck, 
   Lock,
   ChevronRight, 
@@ -130,16 +129,32 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="ESSOR compliance services announcement"
       >
         <div className="overflow-hidden" aria-label="Affordable audit and training updates">
-          <div className="animate-nav-ticker flex w-max items-center whitespace-nowrap py-0.5 text-[11px] font-bold text-emerald-50 sm:text-xs">
-            <span className="pr-7"><strong className="font-black text-white">Affordable audits</strong> for food businesses</span><span className="pr-7">🌾</span>
-            <span className="pr-7">Guidance from <strong className="font-black text-white">our experts from NIFTEM, IIT &amp; IIM</strong></span><span className="pr-7">🥬</span>
-            <span className="pr-7"><strong className="font-black text-white">Audit-ready systems</strong> for HACCP, FSSAI, ISO 22000 &amp; BRCGS</span><span className="pr-7">🍎</span>
-            <span className="pr-7"><strong className="font-black text-white">Practical training</strong> for confident, capable teams</span><span className="pr-7">🥛</span>
-            <span className="pr-7"><strong className="font-black text-white">Affordable audits</strong> for food businesses</span><span className="pr-7">🌾</span>
-            <span className="pr-7">Guidance from <strong className="font-black text-white">our experts from NIFTEM, IIT &amp; IIM</strong></span><span className="pr-7">🥬</span>
-            <span className="pr-7"><strong className="font-black text-white">Audit-ready systems</strong> for HACCP, FSSAI, ISO 22000 &amp; BRCGS</span><span className="pr-7">🍎</span>
-            <span className="pr-7"><strong className="font-black text-white">Practical training</strong> for confident, capable teams</span><span className="pr-7">🥛</span>
-          </div>
+
+<div className="animate-nav-ticker flex w-max items-center whitespace-nowrap py-0.6 text-[11px] font-bold text-emerald-50 sm:text-xs">
+  <span className="pr-7"><strong className="font-black text-white">Professional Food Safety Audits</strong> for Every Business</span><span className="pr-7">🌾</span>
+  <span className="pr-7">Expert Guidance from <strong className="font-black text-white">Qualified Professionals from IIT, IIM &amp; NIFTEM</strong></span><span className="pr-7">🎓</span>
+  <span className="pr-7"><strong className="font-black text-white">Certified Trainers</strong> for Students &amp; Food Industry Professionals</span><span className="pr-7">🏆</span>
+  <span className="pr-7"><strong className="font-black text-white">FSSAI, HACCP &amp; GMP</strong> Audit and Compliance Support</span><span className="pr-7">📋</span>
+  <span className="pr-7"><strong className="font-black text-white">ISO 22000, FSSC 22000 &amp; BRCGS</strong> Implementation Support</span><span className="pr-7">🛡️</span>
+  <span className="pr-7"><strong className="font-black text-white">GHP, GHP &amp; PRP Assessments</strong> for Food Businesses</span><span className="pr-7">🔍</span>
+  <span className="pr-7"><strong className="font-black text-white">IFS Food, SQF &amp; Global Food Safety Standards</strong> Support</span><span className="pr-7">🌍</span>
+  <span className="pr-7"><strong className="font-black text-white">Halal, Kosher &amp; Organic Certification</strong> Readiness Support</span><span className="pr-7">✅</span>
+  <span className="pr-7"><strong className="font-black text-white">Internal, Supplier &amp; Third-Party Audits</strong> for Food Industries</span><span className="pr-7">🏭</span>
+  <span className="pr-7"><strong className="font-black text-white">Practical Food Safety Training</strong> for Students &amp; Graduates</span><span className="pr-7">📚</span>
+  <span className="pr-7"><strong className="font-black text-white">Affordable Audit &amp; Compliance Solutions</strong> for Food Businesses</span><span className="pr-7">💼</span>
+  <span className="pr-7"><strong className="font-black text-white">Professional Food Safety Audits</strong> for Every Business</span><span className="pr-7">🌾</span>
+  <span className="pr-7">Expert Guidance from <strong className="font-black text-white">Qualified Professionals from IIT, IIM &amp; NIFTEM</strong></span><span className="pr-7">🎓</span>
+  <span className="pr-7"><strong className="font-black text-white">Certified Trainers</strong> for Students &amp; Food Industry Professionals</span><span className="pr-7">🏆</span>
+  <span className="pr-7"><strong className="font-black text-white">FSSAI, HACCP &amp; GMP</strong> Audit and Compliance Support</span><span className="pr-7">📋</span>
+  <span className="pr-7"><strong className="font-black text-white">ISO 22000, FSSC 22000 &amp; BRCGS</strong> Implementation Support</span><span className="pr-7">🛡️</span>
+  <span className="pr-7"><strong className="font-black text-white">GHP, PRP &amp; Food Hygiene Assessments</strong> for Food Businesses</span><span className="pr-7">🔍</span>
+  <span className="pr-7"><strong className="font-black text-white">IFS Food, SQF &amp; Global Food Safety Standards</strong> Support</span><span className="pr-7">🌍</span>
+  <span className="pr-7"><strong className="font-black text-white">Halal, Kosher &amp; Organic Certification</strong> Readiness Support</span><span className="pr-7">✅</span>
+  <span className="pr-7"><strong className="font-black text-white">Internal, Supplier &amp; Third-Party Audits</strong> for Food Industries</span><span className="pr-7">🏭</span>
+  <span className="pr-7"><strong className="font-black text-white">Practical Food Safety Training</strong> for Students &amp; Graduates</span><span className="pr-7">📚</span>
+  <span className="pr-7"><strong className="font-black text-white">Affordable Audit &amp; Compliance Solutions</strong> for Food Businesses</span><span className="pr-7">💼</span>
+</div>
+
         </div>
 
         <div className="hidden max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
@@ -384,8 +399,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             : 'bg-white/88 backdrop-blur-xl border-b border-emerald-900/8 py-3.5'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative flex items-center justify-between gap-3 xl:gap-4">
+        <div className="max-w-[1440px] mx-auto px-1 sm:px-2 lg:px-3">
+          <div className="relative flex items-center justify-between gap-1.5 xl:gap-2 2xl:gap-3">
             
             {/* Brand Logo */}
             <div 
@@ -401,7 +416,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Primary navigation sits beside the logo; only this menu adopts navy after scrolling. */}
             <nav 
-              className={`relative ml-3 mr-auto hidden min-w-0 items-center gap-0.5 rounded-xl border p-1.5 text-[12px] xl:flex xl:text-[13px] font-semibold transition-all duration-300 ${
+              className={`relative mx-0 hidden w-fit items-center gap-1 rounded-xl border p-1.5 text-[12px] xl:flex xl:flex-none xl:justify-start xl:text-[13px] 2xl:mx-2 2xl:p-1.5 2xl:text-[14px] font-semibold transition-all duration-300 ${
                 scrolled
                   ? 'border-[#012B53] bg-[#012B53] shadow-[0_10px_24px_rgba(1,43,83,0.20)]'
                   : 'border-emerald-900/10 bg-white/95 shadow-[0_10px_24px_rgba(1,43,83,0.10)]'
@@ -417,7 +432,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     key={link.path}
                     onClick={() => handleLinkClick(link.path)}
-                    className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-2 rounded-lg whitespace-nowrap transition-all duration-300 cursor-pointer ${
+                    className={`relative flex items-center gap-1 px-2.5 py-2 rounded-lg whitespace-nowrap transition-all duration-300 cursor-pointer 2xl:gap-1.5 2xl:px-3 2xl:py-2.5 ${
                       isActive 
                         ? 'bg-[#75B72B] text-[#012B53] shadow-sm' 
                         : scrolled
@@ -425,9 +440,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         : 'text-neutral-700 hover:bg-emerald-50 hover:text-[#012B53]'
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#012B53]' : scrolled ? 'text-emerald-300' : 'text-[#3E7D25]'}`} aria-hidden="true" />
+                    <Icon className={`hidden h-4 w-4 2xl:block ${isActive ? 'text-[#012B53]' : scrolled ? 'text-emerald-300' : 'text-[#3E7D25]'}`} aria-hidden="true" />
                     {isVerify && (
-                      <span className="relative flex h-2 w-2">
+                      <span className="relative hidden h-2 w-2 2xl:flex">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                       </span>
@@ -444,24 +459,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
 
             {/* Desktop Quick Action Buttons */}
-            <div className="hidden 2xl:flex items-center gap-2 shrink-0">
+            <div className="hidden xl:flex items-center gap-2 shrink-0 ml-1">
               {/* Secure client, trainer and consultant workspace */}
               <button
                 onClick={() => handleLinkClick('/login')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold text-[#012B53] hover:text-[#0C5A91] bg-white hover:bg-[#F3F8EC] border border-[#012B53]/15 shadow-2xs transition-all duration-200 active:scale-95 cursor-pointer"
+                className="group relative inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 text-[13px] font-bold text-white rounded-full bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] active:scale-95 transition-all duration-300 shadow-md shadow-emerald-900/20 ring-1 ring-emerald-400/30 cursor-pointer 2xl:gap-2.5 2xl:px-5 2xl:py-3 2xl:text-sm"
                 title="Access the ESSOR client and team portal"
               >
-                <Lock className="w-3.5 h-3.5 text-[#3E7D25]" />
+                <Lock className="w-4 h-4" />
                 <span>Portal Login</span>
-              </button>
-
-              {/* Discuss Requirements CTA */}
-              <button
-                onClick={() => onOpenEnquiry()}
-                className="group relative hidden 2xl:inline-flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] active:scale-95 transition-all duration-300 shadow-md shadow-emerald-900/20 ring-1 ring-emerald-400/30 cursor-pointer"
-              >
-                <span>Discuss requirements</span>
-                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
             </div>
 
@@ -597,34 +603,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             );
           })}
 
-          {/* Secure portal access on mobile */}
-          <div 
-            style={{
-              transitionDelay: mobileMenuOpen ? `${navLinks.length * 40 + 100}ms` : '0ms'
-            }}
-            className={`pt-3 transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
-              mobileMenuOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
-            }`}
-          >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 px-3 py-1">
-              ESSOR Portal
-            </div>
-            <button
-              onClick={() => handleLinkClick('/login')}
-              className="w-full flex items-center justify-between px-3.5 py-3 rounded-xl bg-white border border-[#012B53]/15 text-sm font-semibold text-[#012B53] hover:border-[#3E7D25] transition-all cursor-pointer shadow-2xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-1.5 rounded-lg bg-[#F3F8EC] text-[#3E7D25]">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div>Portal Login</div>
-                  <div className="text-[10px] text-neutral-500 font-normal">For clients, consultants and trainers</div>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-neutral-400" />
-            </button>
-          </div>
         </div>
 
         {/* Drawer Footer Actions */}
@@ -636,16 +614,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             mobileMenuOpen ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
         >
-          {/* Big CTA */}
+          {/* Portal access */}
           <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenEnquiry();
-            }}
+            onClick={() => handleLinkClick('/login')}
             className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] shadow-md shadow-emerald-950/20 active:scale-95 transition-all cursor-pointer"
           >
-            <span>Discuss Requirements</span>
-            <ArrowRight className="w-4 h-4" />
+            <Lock className="w-4 h-4" />
+            <span>Portal Login</span>
           </button>
 
           {/* Direct Phone & Email Assistance for Mobile */}

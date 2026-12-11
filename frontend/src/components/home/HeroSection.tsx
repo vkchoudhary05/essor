@@ -1,32 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { 
-  ArrowRight, 
-  ShieldCheck, 
-  Phone, 
-  CheckCircle2, 
+import {
+  ArrowRight,
+  ShieldCheck,
+  Phone,
+  CheckCircle2,
   Send,
-  MessageCircle,
-  Award,
-  Maximize2,
   Microscope,
   Factory,
   Apple,
-  Boxes,
-  GraduationCap
+  GraduationCap,
+  X
 } from 'lucide-react';
 import { CMSContent } from '../../types';
 import { BackendApiService } from '../../services/api';
 
-// Realistic Visual Assets directly imported for Vite Live bundling
-import { CertificatePreview } from '../common/CertificatePreview';
-import freshProduceImage from '../../assets/images/fresh_produce_inspection_1792395403170.jpg';
 import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.png';
 import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.png';
-import packagingLineImage from '../../assets/images/packaging_line_audit_1792395423537.jpg';
-import corporateSeminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
-import auditInspectionImage from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
-import labTestingImage from '../../assets/images/food_factory_lab_testing_1791965811882.jpg';
 
 interface HeroSectionProps {
   cms: CMSContent;
@@ -35,15 +25,34 @@ interface HeroSectionProps {
   onOpenCertModal?: () => void;
 }
 
-export const HeroSection: React.FC<HeroSectionProps> = ({
-  onNavigate,
-  onOpenEnquiry,
-  onOpenCertModal
-}) => {
-  // Visual tab state
-  const [activeVisualTab, setActiveVisualTab] = useState<'CERTIFICATE' | 'PRODUCE' | 'PACKAGING' | 'AUDIT' | 'LAB' | 'TRAINING'>('CERTIFICATE');
+const STANDARDS_ROW_1 = [
+  'FSSAI', 'HACCP', 'GMP', 'GHP', 'ISO 22000', 'FSSC 22000', 'BRCGS', 'IFS Food',
+  'SQF', 'ISO 9001', 'Codex Alimentarius', 'FSMA', 'FDA Compliance'
+];
+const STANDARDS_ROW_2 = [
+  'Halal', 'Kosher', 'Organic', 'GLOBALG.A.P.', 'Food Safety Audits', 'Supplier Audits',
+  'Internal Audits', 'Food Hygiene', 'Food Defense', 'Food Fraud Prevention',
+  'Allergen Management', 'Traceability & Recall'
+];
 
-  // Callback Form State
+const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reverse }) => (
+  <div className="essor-marquee overflow-hidden">
+    <div className={`essor-track ${reverse ? 'essor-track-rev' : ''} flex w-max gap-2`}>
+      {[...items, ...items].map((s, i) => (
+        <span
+          key={`${s}-${i}`}
+          aria-hidden={i >= items.length}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/40 bg-white/70 px-2.5 py-1 text-[9px] font-bold tracking-wide text-[#012B53] shadow-sm backdrop-blur-md sm:px-3 sm:py-1.5 sm:text-[11px]"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[#75B72B]" />
+          {s}
+        </span>
+      ))}
+    </div>
+  </div>
+);
+
+export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnquiry }) => {
   const [showCallbackForm, setShowCallbackForm] = useState(false);
   const [cbName, setCbName] = useState('');
   const [cbPhone, setCbPhone] = useState('');
@@ -52,63 +61,37 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // GSAP Animation Refs
-  const trustBadgeRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const ctaGroupRef = useRef<HTMLDivElement>(null);
-  const visualCardRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const [wordIdx, setWordIdx] = useState(0);
+  const WORDS = ['FSSAI licensed.', 'HACCP certified.', 'Audit passed.'];
 
+  // Rotating outcome word: slow, in the headline, no extra overlays
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => setWordIdx((i) => (i + 1) % WORDS.length), 2800);
+    return () => clearInterval(id);
+  }, []);
+
+  // One orchestrated entrance: badge, headline lines, then the rest.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-
-      if (trustBadgeRef.current) {
-        tl.fromTo(
-          trustBadgeRef.current,
-          { opacity: 0, y: -12 },
-          { opacity: 1, y: 0, duration: 0.5 }
-        );
-      }
-
-      if (titleRef.current) {
-        tl.fromTo(
-          titleRef.current,
-          { opacity: 0, y: 20 },
-          { opacity: 1, y: 0, duration: 0.7 },
-          '-=0.3'
-        );
-      }
-
-      if (ctaGroupRef.current) {
-        tl.fromTo(
-          ctaGroupRef.current,
-          { opacity: 0, y: 15 },
-          { opacity: 1, y: 0, duration: 0.5 },
-          '-=0.2'
-        );
-      }
-
-      if (visualCardRef.current) {
-        tl.fromTo(
-          visualCardRef.current,
-          { opacity: 0, y: 20, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.7 },
-          '-=0.5'
-        );
-      }
-
-    });
-
+      gsap
+        .timeline({ defaults: { ease: 'power3.out' } })
+        .from('.h-badge', { opacity: 0, y: -10, duration: 0.5 })
+        .from('.h-line', { yPercent: 110, duration: 0.8, stagger: 0.12 }, '-=0.2')
+        .from('.h-fade', { opacity: 0, y: 14, duration: 0.5, stagger: 0.08 }, '-=0.4')
+        .from('.h-marquee', { opacity: 0, duration: 0.8 }, '-=0.3');
+    }, rootRef);
     return () => ctx.revert();
   }, []);
 
   const handleQuickCallback = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cbName.trim() || !cbPhone.trim()) {
-      setSubmitError('Please enter your name and phone number.');
+      setSubmitError('Enter your name and phone number.');
       return;
     }
-
     try {
       setIsSubmitting(true);
       setSubmitError('');
@@ -131,15 +114,40 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         setSubmitSuccess(false);
       }, 3500);
     } catch {
-      setSubmitError('Unable to submit request. Please call +91 6395843850 directly.');
+      setSubmitError('Could not send your request. Call +91 6395843850 directly.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <section className="relative w-full overflow-hidden border-b border-[#012B53]/10 bg-[#F4F8F5] pb-4 pt-4pus sm:pb-24 sm:pt-10">
-      {/* A portrait food-inspection image keeps people and product checks clear on phones. */}
+    <section
+      ref={rootRef}
+      className="relative w-full overflow-hidden border-b border-[#012B53]/10 bg-[#F4F8F5] pb-6 pt-0 sm:pb-12 sm:pt-2"
+    >
+      <style>{`
+        .essor-marquee{-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+        .essor-track{animation:essor-scroll 42s linear infinite}
+        .essor-track-rev{animation-direction:reverse;animation-duration:50s}
+        .essor-marquee:hover .essor-track{animation-play-state:paused}
+        @keyframes essor-scroll{to{transform:translateX(-50%)}}
+        @keyframes essor-sweep{0%{transform:translateX(-120%)}60%,100%{transform:translateX(320%)}}
+        .essor-sheen{position:relative;overflow:hidden}
+        .essor-sheen::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:essor-sweep 3.6s ease-in-out infinite}
+        @keyframes essor-ring{0%{box-shadow:0 0 0 0 rgba(117,183,43,.55)}70%,100%{box-shadow:0 0 0 12px rgba(117,183,43,0)}}
+        @keyframes essor-cap{0%,70%,100%{transform:rotate(0) translateY(0)}78%{transform:rotate(-12deg) translateY(-3px)}86%{transform:rotate(10deg) translateY(-3px)}94%{transform:rotate(-4deg)}}
+        @keyframes essor-ring-navy{0%{box-shadow:0 0 0 0 rgba(12,90,145,.5)}70%,100%{box-shadow:0 0 0 12px rgba(12,90,145,0)}}
+        @keyframes essor-phone{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(-16deg)}72%{transform:rotate(14deg)}78%{transform:rotate(-12deg)}84%{transform:rotate(10deg)}90%{transform:rotate(-4deg)}}
+        .essor-pulse{animation:essor-ring 2.4s ease-out infinite}
+        .essor-pulse-navy{animation:essor-ring-navy 2.4s ease-out 1.2s infinite}
+        .essor-ring-phone{animation:essor-phone 3.2s ease-in-out infinite;transform-origin:50% 50%}
+        .essor-cap{animation:essor-cap 3.2s ease-in-out infinite}
+        @keyframes essor-swap{0%{opacity:0;transform:translateY(60%)}100%{opacity:1;transform:none}}
+        .essor-swap{display:block;animation:essor-swap .55s cubic-bezier(.2,.8,.2,1)}
+        @media (prefers-reduced-motion:reduce){.essor-track,.essor-sheen::after,.essor-swap,.essor-pulse,.essor-pulse-navy,.essor-ring-phone,.essor-cap{animation:none}}
+      `}</style>
+
+      {/* Background scene: portrait image on phones, wide image on larger screens */}
       <picture className="pointer-events-none absolute inset-0 block select-none">
         <source media="(max-width: 639px)" srcSet={mobileHeroFoodSafetyImage} />
         <img
@@ -148,506 +156,181 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           className="h-full w-full -translate-y-8 object-contain object-top sm:translate-y-0"
         />
       </picture>
-      {/* A mobile-first light overlay makes the text readable without hiding the food-safety scene. */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/5 via-[#F8FAFC]/20 to-[#F8FAFC]/92 sm:bg-gradient-to-b sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/38 md:bg-gradient-to-r md:from-[#F8FAFC]/82 md:via-[#F8FAFC]/24 md:to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/7 via-transparent to-[#F8FAFC]/10" />
-      
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Responsive hero container: natural height on mobile without forced zoom stretch */}
-        <div className="grid min-h-[670px] grid-cols-1 content-end items-end py-0 sm:min-h-0 sm:content-center sm:items-center sm:py-8 lg:min-h-[calc(100svh-3rem)] lg:content-start lg:items-start lg:pt-8">
-          
-          {/* Left Column: Direct, Simple, Understandable Headline & Actions */}
-          <div className="relative -translate-y-16 max-w-3xl space-y-2.5 pb-6 text-left sm:translate-y-0 sm:pb-0 sm:space-y-6">
-            
-            {/* Brochure Tagline Badge */}
-            <div 
-              ref={trustBadgeRef}
-              className="hidden items-center gap-2 rounded-full border border-emerald-300 bg-white px-3 py-1 shadow-xs sm:inline-flex sm:px-3.5 sm:py-1.5"
-            >
-              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#75B72B]" aria-hidden="true" />
-              <span className="text-[9.5px] sm:text-[11px] font-black uppercase tracking-wider text-neutral-900">
-                FOOD SAFETY &amp; COMPLIANCE EXPERTS
+      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/5 via-[#F8FAFC]/25 to-[#F8FAFC]/95 sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/50 md:bg-gradient-to-r md:from-[#F8FAFC]/85 md:via-[#F8FAFC]/25 md:to-transparent" />
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid min-h-[500px] grid-cols-1 content-end sm:min-h-0 sm:content-start sm:py-2 lg:min-h-[calc(100svh-6rem)] lg:content-start lg:pt-2">
+          <div className="max-w-3xl -translate-y-16 space-y-6 text-left sm:-translate-y-2 sm:space-y-6">
+            {/* Badge */}
+            <div className="h-badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-300 bg-white/90 py-1 pl-2 pr-2.5 shadow-sm backdrop-blur sm:gap-2 sm:py-1.5 sm:pl-3 sm:pr-3.5">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#75B72B] opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3E7D25]" />
+              </span>
+              <ShieldCheck className="hidden h-4 w-4 text-[#3E7D25] sm:block" aria-hidden="true" />
+              <span className="text-[10px] font-extrabold text-neutral-900 sm:text-[11px]">
+                <span className="sm:hidden">Food safety experts</span>
+                <span className="hidden sm:inline">Food safety &amp; compliance experts</span>
               </span>
             </div>
 
-            {/* Clear, High-Contrast Main Headline */}
-            <h1 
-              ref={titleRef}
-              className="text-2xl sm:text-4xl md:text-5xl font-black text-neutral-900 tracking-tight leading-[1.15]"
-            >
-              <span className="block">Building safer food</span>
-              <span className="block">systems through</span>
-              <span className="block bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] bg-clip-text text-transparent">
-                expert compliance.
+            {/* Headline: each line slides up from a mask */}
+            <h1 className="text-[1.7rem] font-black leading-[1.08] tracking-tight text-[#012B53] sm:text-5xl md:text-6xl">
+              <span className="block overflow-hidden pb-1"><span className="h-line block">Food safety,</span></span>
+              <span className="block overflow-hidden pb-1"><span className="h-line block">done right.</span></span>
+              <span className="block overflow-hidden pb-2" aria-live="off">
+                <span className="h-line block">
+                  <span
+                    key={wordIdx}
+                    className="essor-swap bg-gradient-to-r from-[#0C5A91] via-[#3E7D25] to-[#75B72B] bg-clip-text text-transparent"
+                  >
+                    {WORDS[wordIdx]}
+                  </span>
+                </span>
               </span>
             </h1>
 
-            {/* Action Buttons */}
-            <div 
-              ref={ctaGroupRef}
-              className="flex flex-col items-start gap-2 pt-1 sm:gap-2.5 sm:pt-2"
-            >
+            <p className="h-fade hidden max-w-xl text-sm font-medium leading-relaxed text-neutral-800 sm:block sm:text-base">
+              We help food businesses get FSSAI licences, pass HACCP and ISO 22000 audits, and train teams to run clean, compliant plants.
+            </p>
+
+            {/* CTAs */}
+            <div className="h-fade flex flex-wrap items-center gap-4 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('/services')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-[11px] font-bold tracking-wide text-white bg-gradient-to-r from-[#012B53] via-[#012B53] to-[#3E7D25] shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-md"
+                className="essor-sheen group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] px-4 py-2 text-xs sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm font-bold text-white shadow-lg shadow-[#012B53]/25 transition-transform hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]"
               >
-                <span>Explore Our Services</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Explore our services</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </button>
-
               <button
                 type="button"
                 onClick={() => onOpenEnquiry()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-600/30 bg-white/95 px-4 py-2 text-[11px] font-bold text-[#012B53] shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-xs"
+                className="essor-pulse-navy inline-flex items-center justify-center gap-2 rounded-full border border-emerald-600/30 bg-white/90 px-4 py-2 text-xs sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm font-bold text-[#012B53] shadow-sm backdrop-blur transition-colors hover:bg-emerald-50 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]"
               >
-                <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3E7D25]" />
-                <span>Book a Consultation</span>
+                <Phone className="essor-ring-phone h-4 w-4 text-[#3E7D25]" />
+                <span>Book a consultation</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/training')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/20 bg-[#3E7D25] px-4 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-[#256629] active:scale-[0.98] cursor-pointer sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm sm:shadow-md"
+                className="essor-pulse inline-flex items-center justify-center gap-2 rounded-full bg-[#3E7D25] px-4 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#256629] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25] sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm"
               >
-                <GraduationCap className="w-4 h-4" />
-                <span>Student? Book Training</span>
+                <GraduationCap className="essor-cap h-4 w-4" />
+                <span>Student? Book training</span>
               </button>
+              <p className="w-full text-[10px] font-semibold text-[#012B53] sm:text-xs">
+                We train students too, for professional growth.
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1" aria-label="Food safety standards supported">
-              {['FSSAI', 'HACCP', 'ISO 22000', 'BRCGS'].map((standard) => (
-                <span key={standard} className="rounded-full border border-emerald-700/20 bg-white/85 px-3 py-1 text-[10px] font-black tracking-wide text-[#012B53] shadow-xs">
-                  {standard}
+            {/* Quick callback (glass card) */}
+            <div className="h-fade w-full max-w-md">
+              {!showCallbackForm ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCallbackForm(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/70 px-4 py-2 text-xs font-bold text-[#012B53] shadow-sm backdrop-blur-md transition-colors hover:bg-white"
+                >
+                  <Phone className="h-3.5 w-3.5 text-[#3E7D25]" />
+                  Request a 15-minute callback
+                </button>
+              ) : (
+                <form
+                  onSubmit={handleQuickCallback}
+                  className="space-y-3 rounded-2xl border border-white/60 bg-white/85 p-4 shadow-xl backdrop-blur-xl"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-neutral-900">Request a callback</h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowCallbackForm(false)}
+                      aria-label="Close callback form"
+                      className="rounded-full p-1 text-neutral-500 hover:bg-neutral-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {submitSuccess ? (
+                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>Callback requested. A specialist will call you shortly.</span>
+                    </div>
+                  ) : (
+                    <>
+                      {submitError && <p className="text-xs text-red-600">{submitError}</p>}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          placeholder="Your name"
+                          aria-label="Your name"
+                          value={cbName}
+                          onChange={(e) => setCbName(e.target.value)}
+                          required
+                          className="rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                        />
+                        <input
+                          type="tel"
+                          placeholder="Phone number"
+                          aria-label="Phone number"
+                          value={cbPhone}
+                          onChange={(e) => setCbPhone(e.target.value)}
+                          required
+                          className="rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                        />
+                      </div>
+                      <select
+                        value={cbService}
+                        aria-label="Service"
+                        onChange={(e) => setCbService(e.target.value)}
+                        className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                      >
+                        <option value="FSSAI & Regulatory Licensing">FSSAI &amp; Regulatory Licensing</option>
+                        <option value="ISO 22000 / FSSC 22000 Readiness">ISO 22000 / FSSC 22000 Readiness</option>
+                        <option value="BRCGS Food Safety Issue 9">BRCGS Food Safety Issue 9</option>
+                        <option value="HACCP & GMP Plant Audit">HACCP &amp; GMP Plant Audit</option>
+                        <option value="Microbiology Lab Swab Testing">Microbiology Lab Swab Testing</option>
+                        <option value="Workforce Certified Training">Workforce Certified Training</option>
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#3E7D25] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#256629] disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>{isSubmitting ? 'Sending…' : 'Send callback request'}</span>
+                      </button>
+                    </>
+                  )}
+                </form>
+              )}
+            </div>
+
+            {/* Quick cues */}
+            <div className="h-fade hidden flex-wrap items-center gap-2 sm:flex">
+              {[
+                { Icon: Factory, label: 'Hygienic facilities', color: 'text-[#3E7D25]' },
+                { Icon: Microscope, label: 'Quality checks', color: 'text-[#0C5A91]' },
+                { Icon: Apple, label: 'Safer food teams', color: 'text-[#3E7D25]' }
+              ].map(({ Icon, label, color }) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-sm backdrop-blur"
+                >
+                  <Icon className={`h-3.5 w-3.5 ${color}`} />
+                  {label}
                 </span>
               ))}
             </div>
-
-            {/* Small visual cues reinforce the food-safety purpose without adding more sales copy. */}
-            <div className="flex flex-wrap items-center gap-2 pt-1.5 sm:pt-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
-                <Factory className="h-3.5 w-3.5 text-[#3E7D25]" />
-                Hygienic facilities
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
-                <Microscope className="h-3.5 w-3.5 text-[#0C5A91]" />
-                Quality checks
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/15 bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#012B53] shadow-xs">
-                <Apple className="h-3.5 w-3.5 text-[#3E7D25]" />
-                Safer food teams
-              </span>
-            </div>
-
           </div>
-
-          {/* Detailed service choices live in the dedicated Services section below the hero. */}
-          <div ref={visualCardRef} className="hidden">
-
-            {/* Simple service overview replaces the certificate preview for a faster, less cluttered first impression. */}
-            <div className="overflow-hidden rounded-2xl border border-emerald-900/15 bg-white shadow-xl">
-              <div className="relative h-48 sm:h-56">
-                <img
-                  src={auditInspectionImage}
-                  alt="Food safety professional reviewing hygiene standards on a production floor"
-                  className="h-full w-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#012B53]/95 via-[#012B53]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-                  <span className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-200">How we help</span>
-                  <h2 className="mt-1 text-xl font-black leading-tight">Clear support for safer food operations.</h2>
-                </div>
-              </div>
-
-              <div className="grid divide-y divide-emerald-900/10">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/services/audit-readiness')}
-                  className="group flex items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-emerald-50 cursor-pointer"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#3E7D25]"><ShieldCheck className="h-5 w-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-neutral-900">Audit readiness</span><span className="block text-xs text-neutral-600">Identify gaps and prepare with confidence.</span></span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#3E7D25] transition-transform group-hover:translate-x-0.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenEnquiry('Plant Hygiene & Food Safety')}
-                  className="group flex items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-emerald-50 cursor-pointer"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#012B53]"><Factory className="h-5 w-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-neutral-900">Plant hygiene</span><span className="block text-xs text-neutral-600">Practical on-site systems that work.</span></span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#3E7D25] transition-transform group-hover:translate-x-0.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/training')}
-                  className="group flex items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-emerald-50 cursor-pointer"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><GraduationCap className="h-5 w-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-neutral-900">Team training</span><span className="block text-xs text-neutral-600">Build capability across every shift.</span></span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#3E7D25] transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </div>
-            </div>
-            
-            {/* Visual Card with Tabs */}
-            <div className="hidden">
-              
-              {/* Tab Selector Header (Scrollable tabs so users see every aspect of the business) */}
-              <div className="p-2 bg-[#012B53] text-white flex items-center gap-1 overflow-x-auto text-xs font-bold no-scrollbar">
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('CERTIFICATE')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'CERTIFICATE' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Award className="w-3.5 h-3.5" />
-                  <span>Certificate Sample</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('PRODUCE')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'PRODUCE' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Apple className="w-3.5 h-3.5" />
-                  <span>Produce Quality</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('PACKAGING')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'PACKAGING' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Boxes className="w-3.5 h-3.5" />
-                  <span>Packaging Line</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('AUDIT')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'AUDIT' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Factory className="w-3.5 h-3.5" />
-                  <span>Plant Floor</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('LAB')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'LAB' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Microscope className="w-3.5 h-3.5" />
-                  <span>Microbiology Lab</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveVisualTab('TRAINING')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                    activeVisualTab === 'TRAINING' 
-                      ? 'bg-[#3E7D25] text-white font-extrabold shadow-xs' 
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>Training Class</span>
-                </button>
-              </div>
-
-              {/* Tab 1: Certificate Sample Preview */}
-              {activeVisualTab === 'CERTIFICATE' && (
-                <div className="relative group bg-neutral-900 cursor-pointer" onClick={() => onOpenCertModal?.()}>
-                  <CertificatePreview compact className="h-72 sm:h-80 transition-transform duration-500 group-hover:scale-[1.02]" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-400 text-black">
-                            Sample Credential
-                          </span>
-                          <span className="text-xs font-mono font-bold text-amber-200">
-                            ECSFSM-LA241116
-                          </span>
-                        </div>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          Aarav Sharma · Lead Food Safety Auditor (ISO 22000)
-                        </p>
-                      </div>
-                      <span className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-xs text-xs font-bold text-white flex items-center gap-1.5 border border-white/30">
-                        <Maximize2 className="w-3.5 h-3.5" />
-                        <span>Inspect</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 2: Fresh Produce Quality Inspection */}
-              {activeVisualTab === 'PRODUCE' && (
-                <div className="relative group bg-neutral-900">
-                  <img
-                    src={freshProduceImage}
-                    alt="Fresh produce harvest and vegetable quality safety inspection"
-                    className="w-full h-72 sm:h-80 object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-white">
-                          Harvest &amp; Produce Quality
-                        </span>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          Raw material inspection, pesticide residues, and freshness sorting
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/services/audit-readiness')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-xs cursor-pointer"
-                      >
-                        Explore Audit
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 3: Packaging & Processing Line */}
-              {activeVisualTab === 'PACKAGING' && (
-                <div className="relative group bg-neutral-900">
-                  <img
-                    src={packagingLineImage}
-                    alt="Automated packaging conveyor line food safety audit"
-                    className="w-full h-72 sm:h-80 object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white">
-                          Packaging Line Audit
-                        </span>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          Automated conveyors, seal integrity, and foreign body control
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/services/managed-support')}
-                        className="px-3 py-1.5 rounded-lg bg-[#3E7D25] hover:bg-[#256629] text-xs font-bold text-white shadow-xs cursor-pointer"
-                      >
-                        Details
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 4: On-Site Plant Floor Audit */}
-              {activeVisualTab === 'AUDIT' && (
-                <div className="relative group bg-neutral-900">
-                  <img
-                    src={auditInspectionImage}
-                    alt="ESSOR Auditor inspecting stainless steel food equipment"
-                    className="w-full h-72 sm:h-80 object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-white">
-                          On-Site Factory Hygiene
-                        </span>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          Sanitation verification, machinery inspection, and physical PRP gap closure
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/services/audit-readiness')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-xs cursor-pointer"
-                      >
-                        Explore
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 5: Microbial Lab Verification */}
-              {activeVisualTab === 'LAB' && (
-                <div className="relative group bg-neutral-900">
-                  <img
-                    src={labTestingImage}
-                    alt="Microbiology laboratory test for food pathogens"
-                    className="w-full h-72 sm:h-80 object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-teal-500 text-white">
-                          Microbiology Testing
-                        </span>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          Pathogen swab screening, shelf-life studies, and water potability testing
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenEnquiry('Microbiology Testing')}
-                        className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-bold text-white shadow-xs cursor-pointer"
-                      >
-                        Book Lab Test
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 6: Corporate Training Seminar */}
-              {activeVisualTab === 'TRAINING' && (
-                <div className="relative group bg-neutral-900">
-                  <img
-                    src={corporateSeminarImage}
-                    alt="Corporate Food Safety Training Workshop"
-                    className="w-full h-72 sm:h-80 object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-between text-white">
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-purple-500 text-white">
-                          Workforce Training
-                        </span>
-                        <p className="text-xs text-white/90 mt-1 font-semibold">
-                          HACCP &amp; ISO 22000 interactive workshops with verifiable certifications
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/training')}
-                        className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white shadow-xs cursor-pointer"
-                      >
-                        Browse Courses
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Visual Card Footer: Verification Link */}
-              <div className="p-3 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between text-xs">
-                <span className="text-neutral-700 font-medium">
-                  Official Registry ID: <strong className="text-neutral-900 font-bold">ECSFSM-LA241116</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/verify-certificate?cert=ECSFSM-LA241116')}
-                  className="text-[#3E7D25] hover:text-neutral-900 font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Test Live QR Verification</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-            </div>
-
-            {/* Quick Callback Drawer Trigger */}
-            <div className="p-3.5 rounded-xl bg-white border border-emerald-900/10 shadow-xs flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-neutral-900 block">Need an immediate audit consultation?</span>
-                <span className="text-[11px] text-neutral-600">Our food safety specialists respond within 24 hours.</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCallbackForm(!showCallbackForm)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-[#3E7D25] hover:text-white text-xs font-bold text-[#3E7D25] border border-emerald-300 transition-all cursor-pointer shrink-0"
-              >
-                {showCallbackForm ? 'Close Form' : 'Request Callback'}
-              </button>
-            </div>
-
-            {/* Quick Callback Inline Form */}
-            {showCallbackForm && (
-              <form onSubmit={handleQuickCallback} className="p-4 rounded-xl bg-white border-2 border-[#3E7D25] shadow-md space-y-3">
-                <h4 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
-                  Request 15-Minute Audit Callback
-                </h4>
-                
-                {submitSuccess ? (
-                  <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Callback requested! Our lead specialist will call you shortly.</span>
-                  </div>
-                ) : (
-                  <>
-                    {submitError && (
-                      <p className="text-xs text-red-600">{submitError}</p>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Your Name *"
-                        value={cbName}
-                        onChange={(e) => setCbName(e.target.value)}
-                        required
-                        className="px-3 py-2 text-xs rounded-lg border border-neutral-300 focus:outline-none focus:ring-1 focus:ring-[#3E7D25]"
-                      />
-                      <input
-                        type="tel"
-                        placeholder="Phone Number *"
-                        value={cbPhone}
-                        onChange={(e) => setCbPhone(e.target.value)}
-                        required
-                        className="px-3 py-2 text-xs rounded-lg border border-neutral-300 focus:outline-none focus:ring-1 focus:ring-[#3E7D25]"
-                      />
-                    </div>
-                    <select
-                      value={cbService}
-                      onChange={(e) => setCbService(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-neutral-300 focus:outline-none focus:ring-1 focus:ring-[#3E7D25] bg-white"
-                    >
-                      <option value="FSSAI & Regulatory Licensing">FSSAI &amp; Regulatory Licensing</option>
-                      <option value="ISO 22000 / FSSC 22000 Readiness">ISO 22000 / FSSC 22000 Readiness</option>
-                      <option value="BRCGS Food Safety Issue 9">BRCGS Food Safety Issue 9</option>
-                      <option value="HACCP & GMP Plant Audit">HACCP &amp; GMP Plant Audit</option>
-                      <option value="Microbiology Lab Swab Testing">Microbiology Lab Swab Testing</option>
-                      <option value="Workforce Certified Training">Workforce Certified Training</option>
-                    </select>
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full py-2.5 rounded-lg bg-[#3E7D25] hover:bg-[#256629] text-white text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isSubmitting ? 'Sending...' : 'Confirm Callback Request'}</span>
-                    </button>
-                  </>
-                )}
-              </form>
-            )}
-
-          </div>
-
         </div>
 
+        {/* Standards marquee: replaces the 25-pill wall. Pauses on hover. */}
+        <div className="h-marquee mt-1 space-y-6 sm:mt-25" aria-label="Standards and services we cover">
+          <Marquee items={STANDARDS_ROW_1} />
+          <Marquee items={STANDARDS_ROW_2} reverse />
+        </div>
       </div>
     </section>
   );
