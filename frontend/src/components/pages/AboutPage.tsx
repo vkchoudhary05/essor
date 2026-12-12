@@ -1,10 +1,8 @@
 import React from 'react';
-import { ArrowRight, Target, Eye, Compass, Award, ShieldCheck, CheckCircle2, Sparkles, Phone, Mail, MapPin, ChevronRight } from 'lucide-react';
+import { ArrowRight, Target, Eye, Compass, CheckCircle2, Phone, Mail, MapPin, ChevronRight, MessageCircle } from 'lucide-react';
 import { CMSContent } from '../../types';
 import { TEAM_CAPABILITIES } from '../../data/initialData';
 import { Logo } from '../common/Logo';
-
-// Direct imports for reliable Vite bundling
 import teamImage from '../../assets/images/team_consulting_operations_1791962117427.jpg';
 import produceImage from '../../assets/images/fresh_produce_inspection_1792395403170.jpg';
 import auditImage from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
@@ -15,256 +13,170 @@ interface AboutPageProps {
   onOpenEnquiry: () => void;
 }
 
+const PROMISES = ['Simple and hassle-free', 'Quick turnaround', 'Well documented', 'Results-focused', 'Customer satisfaction first', 'Affordable pricing'];
+
+const WORK = [
+  { image: produceImage, title: 'Raw material checks', text: 'Freshness, hygiene grading and pesticide residue checks.' },
+  { image: auditImage, title: 'Factory floor audits', text: 'Sanitation, CCP monitoring, equipment and calibration records.' },
+  { image: teamImage, title: 'Documentation and CAPA', text: 'Root-cause analysis, audit closure and team coaching.' },
+];
+
+const REASONS = [
+  ['Clear pricing', 'Plans suited to the size of your facility.'],
+  ['Approachable auditors', 'Practical advice on the floor, in plain language.'],
+  ['Better performance', 'Help to reduce food waste, recalls and customer penalties.'],
+  ['Wider markets', 'Prepare for export and retail vendor approvals.'],
+];
+
+const GRADIENT = 'linear-gradient(120deg, #012B53 0%, #0F4C5C 50%, #2E6B1F 100%)';
+/* Keep only what your trainers can show proof of */
+const TRAINERS = [
+  ['NIFTEM', 'Food technology background'],
+  ['IIT', 'Technical background'],
+  ['IIM', 'Management background'],
+  ['Certified', 'Qualified food safety trainers'],
+];
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
+const WRAP = 'mx-auto max-w-6xl px-3 sm:px-6 lg:px-8';
+const CARD = 'rounded-2xl border border-neutral-200 bg-white';
+const CONTACT = `flex min-h-11 items-center gap-3 hover:text-[#012B53] hover:underline ${FOCUS}`;
+
 export const AboutPage: React.FC<AboutPageProps> = ({ cms, onNavigate, onOpenEnquiry }) => {
+  // This wording replaces the purpose, vision and mission text from cms
+  const beliefs = [
+    { Icon: Compass, title: 'Our purpose', text: 'We are committed to helping organizations build robust and audit-ready food-safety systems. Through expert assessment, structured implementation, team capability development, and ongoing compliance support, we enable our clients to meet applicable standards, address gaps effectively, and maintain readiness beyond the audit cycle.' },
+    { Icon: Eye, title: 'Our vision', text: 'Build trust through food-safety expertise, create recurring value through managed compliance, and scale delivery through an AI-enabled compliance platform.' },
+    { Icon: Target, title: 'Our mission', text: 'Help growing manufacturers and exporters move from audit pressure to disciplined, continuous compliance.' },
+  ];
+
   return (
-    <div className="min-h-screen w-full bg-[#FAFBF9]">
-      <div className="border-b border-neutral-200/80 bg-white"><div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8"><nav className="flex items-center gap-2 text-xs text-neutral-500"><button type="button" onClick={() => onNavigate('/')} className="cursor-pointer hover:text-emerald-800">Home</button><ChevronRight className="h-3.5 w-3.5 text-neutral-400" /><span className="font-extrabold text-neutral-900">About</span></nav></div></div>
-      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
-        <div className="mx-auto max-w-6xl text-left">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">About ESSOR</span><span aria-hidden="true">·</span><span className="font-bold text-neutral-700">Food safety, quality &amp; compliance</span></div>
-          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Built around practical, continuous compliance.</h1>
-          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">ESSOR helps businesses design, implement, improve and maintain effective food-safety systems that meet applicable standards and work on the factory floor.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4"><div className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Practical support</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><Award className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Standards-led expertise</span></div><span className="hidden text-neutral-300 sm:inline">|</span><div className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Clear, affordable guidance</span></div></div>
-          <div className="mt-5"><button onClick={onOpenEnquiry} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md">Talk to an expert <ArrowRight className="h-3.5 w-3.5" /></button></div>
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              'Simple and Hassle free',
-              'Quick & fast turn around',
-              'Well documented',
-              'Guaranteed Results',
-              'Total customer Satisfaction',
-              'Affordable Price'
-            ].map((promise, pIdx) => (
-              <div 
-                key={pIdx}
-                className="flex items-center gap-2 p-3 rounded-xl bg-[#F8FAF9] border border-neutral-200 text-xs font-bold text-neutral-900 shadow-2xs"
-              >
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span className="leading-snug">{promise}</span>
-              </div>
+    <div className="min-h-screen w-full bg-[#FAFBF9] pb-12">
+      <nav aria-label="Breadcrumb" className="border-b border-neutral-200 bg-white">
+        <div className={`${WRAP} flex items-center gap-2 py-3 text-sm text-neutral-500`}>
+          <button type="button" onClick={() => onNavigate('/')} className={`hover:text-[#012B53] ${FOCUS}`}>Home</button>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          <span aria-current="page" className="font-bold text-neutral-900">About</span>
+        </div>
+      </nav>
+
+      <header className={`${WRAP} pt-3 sm:pt-5`}>
+        <div className="relative overflow-hidden rounded-2xl" style={{ background: '#012B53' }}>
+          <img src={teamImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(100deg, rgba(1,43,83,0.96) 0%, rgba(1,43,83,0.86) 55%, rgba(46,107,31,0.7) 100%)' }} />
+          <div className="relative px-4 py-6 sm:px-7 sm:py-9">
+            {/* Inline colours stop global CSS from hiding text on the photo */}
+            <p className="text-sm font-bold" style={{ color: '#B7E56F' }}>Compliance for a safer tomorrow</p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl" style={{ color: '#FFFFFF' }}>About Essor Compliance Solutions</h1>
+            <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
+              We help food businesses build food safety systems that meet standards and work on the factory floor.
+            </p>
+            <button type="button" onClick={onOpenEnquiry} className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold hover:brightness-95 ${FOCUS}`} style={{ background: '#B7E56F', color: '#012B53' }}>
+              Talk to an auditor <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className={`${WRAP} space-y-10 pt-4`}>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {PROMISES.map((p) => (
+            <li key={p} className={`${CARD} flex items-center gap-2 p-3 text-xs font-bold text-neutral-900 sm:text-sm`}>
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#3E7D25]" aria-hidden="true" />{p}
+            </li>
+          ))}
+        </ul>
+
+        <section>
+          <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">What we do on site</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {WORK.map((w) => (
+              <article key={w.title} className={`${CARD} overflow-hidden`}>
+                <img src={w.image} alt={w.title} loading="lazy" className="aspect-[16/9] w-full object-cover sm:aspect-[4/3]" />
+                <div className="p-4">
+                  <h3 className="text-base font-black text-neutral-900">{w.title}</h3>
+                  <p className="mt-1 text-sm text-neutral-600">{w.text}</p>
+                </div>
+              </article>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Visual Photo Showcase: Real On-Site Operations */}
-      <section className="py-12 bg-white border-b border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl overflow-hidden border border-neutral-200 shadow-md group">
-              <div className="h-56 overflow-hidden">
-                <img
-                  src={produceImage}
-                  alt="Fresh produce and raw material inspection"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+        <section className="grid gap-4 lg:grid-cols-3">
+          {beliefs.map(({ Icon, title, text }, i) => (
+            <article key={title} className={`${CARD} overflow-hidden transition-shadow hover:shadow-xl ${i === 0 ? 'lg:col-span-3' : i === 2 ? 'lg:col-span-2' : ''}`}>
+              <div className="h-1.5" style={{ background: GRADIENT }} />
+              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:p-6">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: GRADIENT }}>
+                  <Icon className="h-6 w-6" style={{ color: '#FFFFFF' }} aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black text-[#012B53]">{title}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-neutral-700 sm:text-base">{text}</p>
+                </div>
               </div>
-              <div className="p-4 bg-white text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E7D25]">Raw Ingredient Quality</span>
-                <h4 className="text-sm font-bold text-neutral-900 mt-0.5">Farm-to-Fork Receiving Checks</h4>
-                <p className="text-xs text-neutral-600 mt-1">Pesticide residues, freshness testing, and hygiene grading.</p>
-              </div>
-            </div>
+            </article>
+          ))}
+        </section>
 
-            <div className="rounded-2xl overflow-hidden border border-neutral-200 shadow-md group">
-              <div className="h-56 overflow-hidden">
-                <img
-                  src={auditImage}
-                  alt="Food safety auditor in food factory inspecting equipment"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-              </div>
-              <div className="p-4 bg-white text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E7D25]">Factory Floor Audits</span>
-                <h4 className="text-sm font-bold text-neutral-900 mt-0.5">Sanitation &amp; CCP Monitoring</h4>
-                <p className="text-xs text-neutral-600 mt-1">Stainless steel machinery inspection and calibration registers.</p>
-              </div>
-            </div>
+        <section className="rounded-2xl p-5 sm:p-7" style={{ background: GRADIENT }}>
+          <h2 className="text-xl font-black sm:text-2xl" style={{ color: '#FFFFFF' }}>Learn from qualified trainers</h2>
+          <p className="mt-1 text-sm" style={{ color: '#E6F4EC' }}>Certified trainers with NIFTEM, IIT and IIM backgrounds.</p>
+          <ul className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {TRAINERS.map(([name, field]) => (
+              <li key={name} className="rounded-xl bg-white p-4">
+                <p className="text-lg font-black text-[#012B53]">{name}</p>
+                <p className="mt-0.5 text-sm text-neutral-600">{field}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-            <div className="rounded-2xl overflow-hidden border border-neutral-200 shadow-md group">
-              <div className="h-56 overflow-hidden">
-                <img
-                  src={teamImage}
-                  alt="ESSOR consulting team conducting technical review"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-              </div>
-              <div className="p-4 bg-white text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E7D25]">Advisory &amp; Documentation</span>
-                <h4 className="text-sm font-bold text-neutral-900 mt-0.5">Technical Defense &amp; CAPA</h4>
-                <p className="text-xs text-neutral-600 mt-1">Structured audit closure, root-cause analysis, and team coaching.</p>
-              </div>
-            </div>
+        <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className={`${CARD} p-5 sm:p-6`}>
+            <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Why food businesses choose us</h2>
+            <p className="mt-2 text-sm text-neutral-600">Stay prepared all year instead of rushing before an audit.</p>
+            <ul className="mt-4 space-y-3">
+              {REASONS.map(([title, text]) => (
+                <li key={title} className="flex gap-3 text-sm text-neutral-700">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#3E7D25]" aria-hidden="true" />
+                  <span><strong className="text-neutral-900">{title}:</strong> {text}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </section>
 
-      {/* Purpose, Vision, Mission Grid */}
-      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-left">
-          
-          {/* OUR PURPOSE */}
-          <div className="p-8 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-4 hover:border-[#3E7D25] hover:shadow-lg transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-[#012B53] text-white flex items-center justify-center shadow-md">
-              <Compass className="w-6 h-6 text-[#A4D65E]" />
-            </div>
-            <h2 className="text-xl font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors">
-              Our Purpose
-            </h2>
-            <p className="text-sm text-neutral-600 leading-relaxed font-normal">
-              {cms.purpose || 'To protect consumer health and empower food manufacturing enterprises with accessible, practical food safety systems.'}
+          <address className={`${CARD} p-5 text-sm not-italic text-neutral-700 sm:p-6`}>
+            <Logo size="md" theme="light" />
+            <p className="mt-4 flex gap-3">
+              <MapPin className="h-5 w-5 shrink-0 text-[#3E7D25]" aria-hidden="true" />
+              Doon IT Park, Sahastradhara Road, Dehradun, Uttarakhand, India
             </p>
-          </div>
-
-          {/* VISION */}
-          <div className="p-8 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-4 hover:border-[#3E7D25] hover:shadow-lg transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-[#012B53] text-white flex items-center justify-center shadow-md">
-              <Eye className="w-6 h-6 text-[#A4D65E]" />
+            <div className="mt-2">
+              <a href="tel:+916395843850" className={CONTACT}><Phone className="h-5 w-5 shrink-0 text-[#3E7D25]" /> +91 6395843850</a>
+              <a href="https://wa.me/916395843850" target="_blank" rel="noopener noreferrer" className={CONTACT}><MessageCircle className="h-5 w-5 shrink-0 text-[#3E7D25]" /> WhatsApp us</a>
+              <a href="mailto:business@essorcompliance.com" className={`${CONTACT} break-all`}><Mail className="h-5 w-5 shrink-0 text-[#3E7D25]" /> business@essorcompliance.com</a>
             </div>
-            <h2 className="text-xl font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors">
-              Vision
-            </h2>
-            <p className="text-sm text-neutral-600 leading-relaxed font-normal">
-              {cms.vision || 'To be the benchmark partner in food safety management systems, celebrated for integrity, rapid turnaround, and measurable business protection.'}
-            </p>
-          </div>
+            <button type="button" onClick={onOpenEnquiry} className={`mt-4 min-h-11 w-full rounded-xl bg-[#012B53] text-sm font-bold text-white hover:bg-[#0C5A91] ${FOCUS}`}>
+              Schedule a discussion
+            </button>
+          </address>
+        </section>
 
-          {/* MISSION */}
-          <div className="p-8 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-4 hover:border-[#3E7D25] hover:shadow-lg transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-[#3E7D25] text-white flex items-center justify-center shadow-md">
-              <Target className="w-6 h-6 text-white" />
-            </div>
-            <h2 className="text-xl font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors">
-              Mission
-            </h2>
-            <p className="text-sm text-neutral-600 leading-relaxed font-normal">
-              {cms.mission || 'We deliver hands-on audit readiness, accredited training, and continuous compliance support that eliminates audit stress and builds enduring market trust.'}
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* Why Choose Us & Working Philosophy */}
-      <section className="py-16 bg-white border-y border-emerald-900/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center text-left">
-            
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <span>Why Food Processors Choose ESSOR</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-neutral-900 tracking-tight leading-tight">
-                Moving Beyond the Pre-Audit Panic Cycle
-              </h2>
-              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed font-normal">
-                At ESSOR Compliance Solutions, we put our customers first, delivering practical solutions that go beyond certification readiness to create lasting business value. Our audit-support expertise helps organizations prepare systematically for certification and surveillance audits through comprehensive gap assessments, mock audits, documentation reviews, and corrective action guidance.
-              </p>
-
-              <div className="space-y-3 pt-2">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#3E7D25] shrink-0 mt-0.5" />
-                  <span className="text-sm text-neutral-700"><strong className="text-neutral-900">Highly competitive &amp; transparent pricing:</strong> Affordable plans suited to facility scale.</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#3E7D25] shrink-0 mt-0.5" />
-                  <span className="text-sm text-neutral-700"><strong className="text-neutral-900">Approachable, down-to-earth auditors:</strong> Practical floor-level advice with zero condescension.</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#3E7D25] shrink-0 mt-0.5" />
-                  <span className="text-sm text-neutral-700"><strong className="text-neutral-900">Better operational performance &amp; reduced costs:</strong> Prevent food waste, recalls, and customer penalties.</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#3E7D25] shrink-0 mt-0.5" />
-                  <span className="text-sm text-neutral-700"><strong className="text-neutral-900">Expanded market opportunities:</strong> Unlock export markets and tier-1 retail vendor approvals.</span>
-                </div>
-              </div>
-            </div>
-
-         <div className="lg:col-span-5">
-  <div className="rounded-2xl overflow-hidden border border-[#E1E8E0] shadow-xl bg-white text-[#082D55] p-8 space-y-6">
-    <div>
-      <Logo size="md" theme="light" />
-      <p className="text-xs text-[#4C8D2B] font-bold uppercase tracking-wider mt-3">
-        Compliance For A Safer Tomorrow
-      </p>
-    </div>
-
-    <div className="space-y-3 text-xs text-[#42566B]">
-      <div className="flex items-start gap-2.5">
-        <MapPin className="w-4 h-4 text-[#4C8D2B] shrink-0 mt-0.5" />
-        <span>Doon IT Park, Sahastradhara Road, Dehradun, Uttarakhand, India</span>
-      </div>
-
-      <div className="flex items-center gap-2.5">
-        <Phone className="w-4 h-4 text-[#4C8D2B] shrink-0" />
-        <span>+91 6395843850 (Direct / WhatsApp)</span>
-      </div>
-
-      <div className="flex items-center gap-2.5">
-        <Mail className="w-4 h-4 text-[#4C8D2B] shrink-0" />
-        <span>business@essorcompliance.com</span>
-      </div>
-    </div>
-
-    <button
-      type="button"
-      onClick={onOpenEnquiry}
-      className="w-full py-3 rounded-xl bg-[#082D55] text-white hover:bg-[#124A70] text-xs font-bold uppercase tracking-wider transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
-    >
-      Schedule Introductory Discussion
-    </button>
-  </div>
-</div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* Team Capabilities Overview */}
-      <section className="py-20 bg-[#F8FAF9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mb-12 text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25] mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-              <span>Multi-Disciplinary Expertise</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-neutral-900 tracking-tight">
-              Experience That Strengthens Audit Readiness
-            </h2>
-            <p className="text-sm sm:text-base text-neutral-600 mt-2 font-normal">
-              Our specialists bring deep sector knowledge across dairy, RTE, confectionery, beverages, packaging, and commercial food service.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
-            {TEAM_CAPABILITIES.map((member, idx) => (
-              <div
-                key={idx}
-                className="p-6 rounded-2xl border border-neutral-200 bg-white hover:border-[#3E7D25] hover:shadow-lg transition-all space-y-3 group"
-              >
-                <div className="text-xs font-mono font-bold text-[#3E7D25] flex items-center gap-1.5">
-                  <span className="w-6 h-6 rounded-md bg-[#012B53] text-white flex items-center justify-center text-[10px]">
-                    0{idx + 1}
-                  </span>
-                  <span>CAPABILITY PILLAR</span>
-                </div>
-                <h3 className="text-base font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors">
-                  {member.group}
-                </h3>
-                <p className="text-xs font-semibold text-[#3E7D25]">
-                  {member.subtitle}
-                </p>
-                <p className="text-xs text-neutral-600 leading-relaxed font-normal">
-                  {member.detail}
-                </p>
-              </div>
+        <section>
+          <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Our team’s strengths</h2>
+          <p className="mt-1 text-sm text-neutral-600">Dairy, ready-to-eat, confectionery, beverages, packaging and food service.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {TEAM_CAPABILITIES.map((m) => (
+              <article key={m.group} className={`${CARD} border-t-4 border-t-[#4C8E20] p-4`}>
+                <h3 className="text-base font-black text-neutral-900">{m.group}</h3>
+                <p className="mt-1 text-sm font-bold text-[#2E6B1F]">{m.subtitle}</p>
+                <p className="mt-2 text-sm text-neutral-600">{m.detail}</p>
+              </article>
             ))}
           </div>
-        </div>
-      </section>
-
+        </section>
+      </main>
     </div>
   );
 };

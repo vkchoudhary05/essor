@@ -69,10 +69,10 @@ export const StandardsDirectoryPage: React.FC<StandardsDirectoryPageProps> = ({ 
           <div className="relative px-4 py-5 sm:px-7 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight" style={{ color: '#FFFFFF' }}>
-                Face your food audit with confidence
+                Food safety audit standards &amp; certification support
               </h1>
               <p className="mt-1.5 text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
-                You run your food business. Our certified auditors help you get ready.
+                Find the right food safety audit standard. Our certified auditors help food businesses prepare with gap assessments, implementation support and mock audits.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button

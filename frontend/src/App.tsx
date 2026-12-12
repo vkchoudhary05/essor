@@ -49,14 +49,14 @@ import { useSmoothScroll, scrollToElement } from './hooks/useSmoothScroll';
 
 const INDIA_SEO: Record<string, { title: string; description: string; keywords?: string }> = {
   '/': {
-    title: 'ESSOR Compliance Solutions India | Food Safety Consulting, FSSC 22000, ISO 22000, BRCGS & Training',
-    description: 'Premier food safety consulting in India. Audit readiness for FSSC 22000, ISO 22000, BRCGS, HACCP, GMP, Halal, Kosher & FSSAI with professional staff training.',
-    keywords: 'food safety consultant India, FSSC 22000 audit readiness, ISO 22000 training, HACCP implementation, BRCGS food safety, GMP GHP audits, Halal kosher food audit, FSSAI FoSTaC'
+    title: 'Food Safety Audit & Compliance Consultants in India | ESSOR',
+    description: 'Food safety audit and compliance consultants in India. Get FSSC 22000, ISO 22000, BRCGS, HACCP, GMP and FSSAI gap assessments, internal audits, audit readiness and training.',
+    keywords: 'food safety audit India, food safety consultant India, food safety audit services, food safety gap assessment, internal food safety audit, supplier audit food industry, FSSC 22000 audit readiness, ISO 22000 audit consultant, BRCGS audit preparation, FSSAI consultant'
   },
   '/services': {
-    title: 'Food Safety Consulting & Audit Readiness Services in India | ESSOR',
-    description: 'Independent FSSAI, HACCP, ISO 22000, FSSC 22000, and BRCGS consulting, gap assessments, and audit readiness support for food businesses across India.',
-    keywords: 'food safety services, FSSC 22000 consulting India, ISO 22000 audit support, HACCP plan validation, GMP inspection food plant'
+    title: 'Food Safety Audit Services in India | Gap, Internal & Supplier Audits | ESSOR',
+    description: 'Food safety audit services in India for gap audits, internal audits, supplier audits and certification readiness. Expert FSSAI, HACCP, ISO 22000, FSSC 22000 and BRCGS support.',
+    keywords: 'food safety audit services India, gap audit food factory, internal food safety audit, supplier audit food industry, FSSC 22000 consulting India, ISO 22000 audit support, HACCP plan validation, GMP inspection food plant'
   },
   '/training': {
     title: 'Food Safety Academy & FoSTaC Certification Courses in India | ESSOR',
@@ -185,6 +185,28 @@ export default function App() {
     setMeta('meta[name="twitter:title"]', 'content', seo.title);
     setMeta('meta[name="twitter:description"]', 'content', seo.description);
     setMeta('link[rel="canonical"]', 'href', canonicalUrl);
+
+    // Give every public route a matching structured-data page entity. This is
+    // particularly helpful because the marketing site is client-rendered.
+    const schemaId = 'page-seo-schema';
+    let schema = document.getElementById(schemaId) as HTMLScriptElement | null;
+    if (!schema) {
+      schema = document.createElement('script');
+      schema.id = schemaId;
+      schema.type = 'application/ld+json';
+      document.head.appendChild(schema);
+    }
+    schema.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: seo.title,
+      description: seo.description,
+      inLanguage: 'en-IN',
+      isPartOf: { '@id': 'https://www.essorcompliance.com/#website' },
+      about: { '@id': 'https://www.essorcompliance.com/#organization' }
+    });
 
     // Keep authenticated workspaces out of search results even if a crawler
     // discovers a direct URL. Public marketing and certificate pages remain indexable.

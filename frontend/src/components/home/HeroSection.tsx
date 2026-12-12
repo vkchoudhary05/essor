@@ -34,7 +34,7 @@ const STANDARDS_ROW_2 = [
   'Internal Audits', 'Food Hygiene', 'Food Defense', 'Food Fraud Prevention',
   'Allergen Management', 'Traceability & Recall'
 ];
-const WORDS = ['FSSAI licensed.', 'HACCP certified.', 'Audit passed.'];
+const WORDS = ['FSSAI-ready.', 'HACCP-ready.', 'Audit-ready.'];
 
 const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reverse }) => (
   <div className="essor-marquee overflow-hidden">
@@ -184,8 +184,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
 
             {/* Headline */}
             <h1 className="text-[1.5rem] font-black leading-[1.08] tracking-tight text-[#012B53] sm:text-5xl md:text-6xl">
-              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>Food safety,</span></span>
-              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>done right.</span></span>
+              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>Food safety audit &amp;</span></span>
+              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>compliance consulting.</span></span>
               <span className="block overflow-hidden pb-2" aria-live="off">
                 <span className={`h-line ${textBg}`}>
                   <span
@@ -199,7 +199,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
             </h1>
 
             <p className="h-fade max-w-xl rounded-xl bg-white/55 px-3 py-2 text-xs font-medium leading-relaxed text-neutral-900 backdrop-blur-sm sm:bg-transparent sm:p-0 sm:text-base sm:backdrop-blur-none">
-              We help food businesses get FSSAI licences, pass HACCP and ISO 22000 audits, and train teams to run clean, compliant plants.
+              ESSOR helps Indian food businesses with food safety gap assessments, internal and supplier audits, FSSAI licensing, HACCP implementation, ISO 22000 and FSSC 22000 audit readiness, GMP/GHP systems, BRCGS preparation and practical food-safety training.
             </p>
 
             {/* CTAs */}

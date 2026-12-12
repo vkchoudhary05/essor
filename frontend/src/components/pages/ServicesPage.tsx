@@ -1,7 +1,6 @@
-import React from 'react';
-import { ArrowRight, ChevronRight, ShieldCheck, CheckCircle2, Sparkles, Layers, Award, FileSearch, GraduationCap } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, ChevronRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { ServiceItem } from '../../types';
-import { Logo } from '../common/Logo';
 
 // Direct imports for reliable Vite bundling
 import auditImg from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
@@ -17,244 +16,142 @@ interface ServicesPageProps {
   onOpenEnquiry: (service?: string) => void;
 }
 
-export const ServicesPage: React.FC<ServicesPageProps> = ({
-  services,
-  onNavigate,
-  onOpenEnquiry
-}) => {
-  const servicePhotos: Record<number, string> = {
-    0: auditImg,
-    1: packagingImg,
-    2: trainingImg,
-    3: labImg,
-    4: produceImg,
-    5: kitchenImg
+// Order matches the order of the services list
+const PHOTOS = [auditImg, packagingImg, trainingImg, labImg, produceImg, kitchenImg];
+
+const AUDITS = [
+  { name: 'Gap audit', when: 'You are preparing for a certification for the first time.', desc: 'We compare your current system with the standard and give you a clear roadmap.' },
+  { name: 'Internal audit', when: 'An external audit is coming up.', desc: 'We check that your system works and meets requirements, and show where to improve.' },
+  { name: 'Process audit', when: 'One production process needs a close look.', desc: 'We review the process from start to end, including CCPs, limits and parameters.' },
+  { name: 'Product audit', when: 'You need to confirm a product meets specification.', desc: 'We check products or components against specifications, client and regulatory requirements.' },
+  { name: 'Supplier audit', when: 'You want to verify a vendor.', desc: 'We visit the supplier and check quality, environmental, food safety and delivery criteria.' },
+];
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
+const BLUE_BUTTON = `min-h-11 px-5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${FOCUS}`;
+const WRAP = 'mx-auto max-w-7xl 2xl:max-w-[1536px] px-3 sm:px-6 lg:px-8';
+
+export const ServicesPage: React.FC<ServicesPageProps> = ({ services, onNavigate, onOpenEnquiry }) => {
+  const [auditIndex, setAuditIndex] = useState(0);
+  const audit = AUDITS[auditIndex];
+
+  const openDetails = (slug: string) => {
+    if (slug === 'training-capability') onNavigate('/training');
+    else if (slug === 'digital-compliance') onNavigate('/digital-compliance');
+    else onNavigate(`/services/${slug}`);
   };
 
-  const auditTypes = [
-    {
-      name: 'Gap Audit',
-      desc: 'Identifies gaps between existing management systems and applicable standard requirements, providing a clear roadmap for compliance and certification readiness.'
-    },
-    {
-      name: 'Internal Audit',
-      desc: 'Evaluates the effectiveness of management systems, verifies conformity with requirements, and identifies opportunities for improvement prior to external audits.'
-    },
-    {
-      name: 'Process Audit',
-      desc: 'Intense focus on selected manufacturing processes from top to bottom, reviewing all critical control points, CCP limits, and parameters.'
-    },
-    {
-      name: 'Product Audit',
-      desc: 'Evaluates actual product, parts, or food components against specifications, client requirements, and regulatory criteria.'
-    },
-    {
-      name: 'Supplier / Vendor Audit',
-      desc: 'Verifies physically on-site at supplier premises that they comply with quality, environmental, food safety, and on-time delivery criteria.'
-    }
-  ];
-
   return (
-    <div className="w-full bg-[#F8FAF9]">
-      
-      <div className="border-b border-neutral-200/80 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8">
-          <nav className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-neutral-500">
-            <button type="button" onClick={() => onNavigate('/')} className="cursor-pointer transition-colors hover:text-emerald-800">Home</button>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
-            <span className="font-extrabold text-neutral-900">Services</span>
-          </nav>
+    <div className="w-full bg-[#FAFBF9] pb-12">
+      <nav aria-label="Breadcrumb" className="border-b border-neutral-200 bg-white">
+        <div className={`${WRAP} flex items-center gap-2 py-3 text-sm text-neutral-500`}>
+          <button type="button" onClick={() => onNavigate('/')} className={`hover:text-[#012B53] ${FOCUS}`}>Home</button>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          <span aria-current="page" className="font-bold text-neutral-900">Services</span>
         </div>
-      </div>
+      </nav>
 
-      <section className="border-b border-neutral-200/80 bg-white px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
-        <div className="mx-auto max-w-6xl text-left">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-black uppercase tracking-wider text-emerald-800">ESSOR service portfolio</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-bold text-neutral-700">Food safety &amp; compliance support</span>
-          </div>
-          <h1 className="mt-2.5 text-2xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">Practical support for every stage of compliance.</h1>
-          <p className="mt-2 max-w-4xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">From audit-readiness and certification preparation to factory hygiene, team training and digital compliance management, ESSOR helps food businesses turn requirements into working systems.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3 text-xs font-semibold text-neutral-700 sm:gap-4">
-            <div className="flex items-center gap-1.5"><Award className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Certification-readiness support</span></div>
-            <span className="hidden text-neutral-300 sm:inline">|</span>
-            <div className="flex items-center gap-1.5"><FileSearch className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Practical audits &amp; gap assessments</span></div>
-            <span className="hidden text-neutral-300 sm:inline">|</span>
-            <div className="flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5 text-[#3E7D25]" /><span>Training for capable teams</span></div>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-2.5">
-            <button type="button" onClick={() => onOpenEnquiry()} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] px-5 py-2.5 text-xs font-black text-white shadow-md transition-all hover:from-[#032016] hover:to-[#2e611c]">Talk to an expert <ArrowRight className="h-3.5 w-3.5" /></button>
+      <header className={`${WRAP} pt-3 sm:pt-5`}>
+        <div className="relative overflow-hidden rounded-2xl" style={{ background: '#012B53' }}>
+          <img src={auditImg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(100deg, rgba(1,43,83,0.96) 0%, rgba(1,43,83,0.86) 55%, rgba(46,107,31,0.7) 100%)' }} />
+          <div className="relative px-4 py-5 sm:px-7 sm:py-8">
+            {/* Inline colours stop global CSS from hiding text on the photo */}
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: '#FFFFFF' }}>
+              Food safety audit services you can act on
+            </h1>
+            <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
+              Certified, experienced auditors help food businesses with gap audits, internal audits, supplier audits, certification preparation, factory hygiene and team training.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenEnquiry()}
+              className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold hover:brightness-95 ${FOCUS}`}
+              style={{ background: '#B7E56F', color: '#012B53' }}
+            >
+              Talk to an auditor <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
-      </section>
+      </header>
 
-      {/* Distinction Notice */}
-      <section className="py-4 bg-[#F8FAF9] border-b border-neutral-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-white border border-neutral-200 text-xs text-neutral-700 shadow-2xs text-left">
-            <ShieldCheck className="w-5 h-5 text-[#3E7D25] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-neutral-900 font-bold block mb-0.5">
-                Our Advisory Scope &amp; Professional Independence:
-              </strong>
-              ESSOR Compliance Solutions provides preparatory gap assessments, implementation coaching, mock audits, and managed compliance routines. Official third-party certification is awarded exclusively by independent accredited certification bodies.
+      {/* Practical chooser */}
+      <section className={`${WRAP} pt-5`}>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6">
+          <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Which audit do you need?</h2>
+          <p className="mt-1 text-sm text-neutral-600">Tap the situation that sounds like yours.</p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              {AUDITS.map((a, i) => (
+                <button
+                  key={a.name}
+                  type="button"
+                  aria-pressed={auditIndex === i}
+                  onClick={() => setAuditIndex(i)}
+                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${FOCUS} ${
+                    auditIndex === i ? 'border-[#012B53] bg-[#012B53] text-white' : 'border-neutral-200 text-neutral-700 hover:border-[#4C8E20]'
+                  }`}
+                >
+                  {a.when}
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <div aria-live="polite" className="flex flex-col items-start justify-center rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+              <p className="text-sm font-bold text-[#2E6B1F]">We suggest</p>
+              <h3 className="mt-1 text-2xl font-black text-[#012B53]">{audit.name}</h3>
+              <p className="mt-2 text-sm text-neutral-700 sm:text-base">{audit.desc}</p>
+              <button type="button" onClick={() => onOpenEnquiry(audit.name)} className={`${BLUE_BUTTON} mt-4 w-full sm:w-auto`}>
+                Ask about this audit <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Services Grid with Visual Images */}
-      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="space-y-10">
-          {services.map((srv, idx) => {
-            const photo = servicePhotos[idx] || auditImg;
-
-            return (
-              <div
-                key={srv.id}
-                className="rounded-2xl bg-white border border-neutral-200 shadow-xs hover:border-[#3E7D25] hover:shadow-xl transition-all duration-300 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch overflow-hidden group text-left"
-              >
-                {/* Visual Image Column */}
-                <div className="lg:col-span-4 relative h-64 lg:h-auto overflow-hidden bg-neutral-100">
-                  <img
-                    src={photo}
-                    alt={srv.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute top-3 left-3 flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-white px-2.5 py-0.5 rounded-md bg-[#012B53]/90 backdrop-blur-xs">
-                      0{idx + 1}.
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-900 bg-white/95 px-2 py-0.5 rounded-md shadow-xs">
-                      {srv.category.replace('_', ' ')}
-                    </span>
+      <section className={`${WRAP} pt-8`}>
+        <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Our services</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {services.map((srv, idx) => (
+            <article key={srv.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-[border-color,box-shadow] hover:border-[#4C8E20] hover:shadow-xl">
+              <div className="relative aspect-[16/9] bg-neutral-100">
+                <img src={PHOTOS[idx % PHOTOS.length]} alt={srv.title} loading="lazy" className="h-full w-full object-cover" />
+              </div>
+              <div className="flex flex-1 flex-col p-4 sm:p-5">
+                <h3 className="text-lg font-black leading-snug text-neutral-900">{srv.title}</h3>
+                <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-neutral-600">{srv.fullDescription}</p>
+                {!!srv.applicableStandards?.length && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {srv.applicableStandards.map((std) => (
+                      <span key={std} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-neutral-800">{std}</span>
+                    ))}
                   </div>
-                </div>
-
-                {/* Service Details Column */}
-                <div className="lg:col-span-8 p-6 sm:p-8 space-y-4 flex flex-col justify-between">
-                  <div className="space-y-3">
-                    <h2 className="text-2xl font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors">
-                      {srv.title}
-                    </h2>
-
-                    <p className="text-sm text-neutral-600 leading-relaxed font-normal">
-                      {srv.fullDescription}
-                    </p>
-
-                    {srv.applicableStandards && srv.applicableStandards.length > 0 && (
-                      <div className="pt-2">
-                        <span className="text-xs font-bold text-neutral-700 block mb-1.5 uppercase tracking-wider">
-                          Applicable Frameworks:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {srv.applicableStandards.map(std => (
-                            <span key={std} className="px-2.5 py-1 text-xs font-bold text-neutral-900 bg-emerald-50 border border-emerald-200 rounded-lg">
-                              {std}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-2 pt-3 border-t border-neutral-100">
-                      <span className="text-xs font-bold uppercase tracking-wider text-neutral-900 flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-[#3E7D25]" />
-                        <span>Core Deliverables:</span>
-                      </span>
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {srv.deliverables.slice(0, 4).map((item, dIdx) => (
-                          <li key={dIdx} className="text-xs text-neutral-700 flex items-start gap-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#3E7D25] shrink-0 mt-0.5" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      onClick={() => {
-                        if (srv.slug === 'training-capability') onNavigate('/training');
-                        else if (srv.slug === 'digital-compliance') onNavigate('/digital-compliance');
-                        else onNavigate(`/services/${srv.slug}`);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 hover:text-[#3E7D25] transition-colors cursor-pointer group/btn"
-                    >
-                      <span>Detailed Breakdown</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[#3E7D25] transition-transform group-hover/btn:translate-x-1" />
-                    </button>
-
-                    <button
-                      onClick={() => onOpenEnquiry(srv.slug)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] active:scale-[0.98] rounded-xl transition-all shadow-md cursor-pointer"
-                    >
-                      <span>Request Proposal</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
+                )}
+                <ul className="mt-4 space-y-2 border-t border-neutral-100 pt-4">
+                  {srv.deliverables.slice(0, 4).map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-neutral-700">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3E7D25]" aria-hidden="true" />{item}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                  <button type="button" onClick={() => onOpenEnquiry(srv.slug)} className={`${BLUE_BUTTON} flex-1`}>Request proposal</button>
+                  <button type="button" onClick={() => openDetails(srv.slug)} className={`min-h-11 flex-1 rounded-xl border border-neutral-200 px-4 text-sm font-bold text-[#012B53] hover:bg-blue-50 ${FOCUS}`}>Details</button>
                 </div>
               </div>
-            );
-          })}
+            </article>
+          ))}
         </div>
 
-        {/* 5 Auditing Types from Page 11 of Brochure */}
-        <div className="mt-16 p-8 rounded-2xl bg-white border border-neutral-200 shadow-md text-left">
-          <div className="max-w-3xl mb-6">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#3E7D25]">
-              Audit Types &amp; Scope (From Brochure Page 11)
-            </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 mt-1">
-              Structured Audit Services We Conduct
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-              ESSOR is committed to conducting audits with objectivity, impartiality, and professional integrity.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {auditTypes.map((at, aIdx) => (
-              <div key={aIdx} className="p-4 rounded-xl bg-[#F8FAF9] border border-neutral-200 space-y-2">
-                <span className="text-xs font-mono font-bold text-[#3E7D25] px-2 py-0.5 rounded bg-white border border-neutral-200 inline-block">
-                  Audit 0{aIdx + 1}
-                </span>
-                <h4 className="text-sm font-bold text-neutral-900">{at.name}</h4>
-                <p className="text-xs text-neutral-600 leading-relaxed">{at.desc}</p>
-              </div>
-            ))}
-          </div>
+        <div className="mt-8 flex items-start gap-3 rounded-2xl border border-neutral-200 bg-white p-4 text-sm text-neutral-700">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#3E7D25]" aria-hidden="true" />
+          <p>
+            <strong className="block text-neutral-900">Our advisory scope and independence</strong>
+            ESSOR Compliance Solutions provides gap assessments, implementation coaching, mock audits and managed compliance routines.
+            Official third-party certification is awarded only by independent accredited certification bodies.
+          </p>
         </div>
-
-        {/* Callout */}
-       
-<div className="mt-12 p-8 rounded-2xl bg-white text-slate-900 border border-emerald-500/30 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 text-left">
-  <div>
-    <span className="text-xs font-bold uppercase tracking-widest text-[#3E7D25]">
-      Custom Audit Readiness Assignment
-    </span>
-
-    <h3 className="text-xl sm:text-2xl font-bold tracking-tight mt-1 text-[#051F14]">
-      Need a factory floor gap audit for your upcoming inspection?
-    </h3>
-
-    <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl">
-      We visit your plant in person, inspect all lines, identify findings, and guide your team to 100% compliance.
-    </p>
-  </div>
-
-  <button
-    onClick={() => onOpenEnquiry()}
-    className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white bg-[#3E7D25] hover:bg-[#256629] active:scale-[0.98] rounded-xl transition-all shadow-md whitespace-nowrap shrink-0 cursor-pointer"
-  >
-    Speak to a Lead Specialist
-  </button>
-</div>
-
       </section>
-
     </div>
   );
 };
