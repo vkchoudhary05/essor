@@ -34,6 +34,7 @@ const STANDARDS_ROW_2 = [
   'Internal Audits', 'Food Hygiene', 'Food Defense', 'Food Fraud Prevention',
   'Allergen Management', 'Traceability & Recall'
 ];
+const WORDS = ['FSSAI licensed.', 'HACCP certified.', 'Audit passed.'];
 
 const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reverse }) => (
   <div className="essor-marquee overflow-hidden">
@@ -42,7 +43,7 @@ const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reve
         <span
           key={`${s}-${i}`}
           aria-hidden={i >= items.length}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/40 bg-white/70 px-2.5 py-1 text-[9px] font-bold tracking-wide text-[#012B53] shadow-sm backdrop-blur-md sm:px-3 sm:py-1.5 sm:text-[11px]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-700/15 bg-white/80 px-2.5 py-1 text-[9px] font-bold tracking-wide sm:px-3 sm:py-1.5 sm:text-[11px] text-[#012B53] shadow-sm backdrop-blur-md"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[#75B72B]" />
           {s}
@@ -63,16 +64,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
 
   const rootRef = useRef<HTMLElement>(null);
   const [wordIdx, setWordIdx] = useState(0);
-  const WORDS = ['FSSAI licensed.', 'HACCP certified.', 'Audit passed.'];
 
-  // Rotating outcome word: slow, in the headline, no extra overlays
+  // Rotating outcome word in the headline
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = setInterval(() => setWordIdx((i) => (i + 1) % WORDS.length), 2800);
     return () => clearInterval(id);
   }, []);
 
-  // One orchestrated entrance: badge, headline lines, then the rest.
+  // Entrance: badge, headline lines, then the rest
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = gsap.context(() => {
@@ -120,6 +120,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
     }
   };
 
+  const fieldClass =
+    'rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-[#3E7D25] sm:py-2 sm:text-xs';
+  const ctaClass =
+    'inline-flex items-center justify-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-bold sm:rounded-xl sm:py-3 sm:text-sm active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25] sm:px-6';
+  // Phone-only panel behind text, so it stays readable over the photo
+  const textBg =
+    'inline-block rounded-lg bg-white/55 px-2 backdrop-blur-sm sm:bg-transparent sm:px-0 sm:backdrop-blur-none';
+
   return (
     <section
       ref={rootRef}
@@ -156,13 +164,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
           className="h-full w-full -translate-y-8 object-contain object-top sm:translate-y-0"
         />
       </picture>
-      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/5 via-[#F8FAFC]/25 to-[#F8FAFC]/95 sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/50 md:bg-gradient-to-r md:from-[#F8FAFC]/85 md:via-[#F8FAFC]/25 md:to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/5 via-[#F8FAFC]/15 to-[#F8FAFC]/25 sm:from-[#F8FAFC]/68 sm:via-[#F8FAFC]/28 sm:to-[#F8FAFC]/50 md:bg-gradient-to-r md:from-[#F8FAFC]/85 md:via-[#F8FAFC]/25 md:to-transparent" />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid min-h-[500px] grid-cols-1 content-end sm:min-h-0 sm:content-start sm:py-2 lg:min-h-[calc(100svh-6rem)] lg:content-start lg:pt-2">
-          <div className="max-w-3xl -translate-y-16 space-y-6 text-left sm:-translate-y-2 sm:space-y-6">
+        <div className="grid min-h-[500px] grid-cols-1 content-end sm:min-h-0 sm:content-start sm:py-2 lg:min-h-[calc(100svh-6rem)] lg:pt-2">
+          <div className="max-w-3xl -translate-y-8 space-y-2 text-left sm:-translate-y-2 sm:space-y-6">
             {/* Badge */}
-            <div className="h-badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-300 bg-white/90 py-1 pl-2 pr-2.5 shadow-sm backdrop-blur sm:gap-2 sm:py-1.5 sm:pl-3 sm:pr-3.5">
+            <div className="h-badge inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-emerald-300 bg-white/90 py-1.5 pl-3 pr-3.5 shadow-sm backdrop-blur">
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#75B72B] opacity-70" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3E7D25]" />
@@ -174,15 +182,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               </span>
             </div>
 
-            {/* Headline: each line slides up from a mask */}
-            <h1 className="text-[1.7rem] font-black leading-[1.08] tracking-tight text-[#012B53] sm:text-5xl md:text-6xl">
-              <span className="block overflow-hidden pb-1"><span className="h-line block">Food safety,</span></span>
-              <span className="block overflow-hidden pb-1"><span className="h-line block">done right.</span></span>
+            {/* Headline */}
+            <h1 className="text-[1.5rem] font-black leading-[1.08] tracking-tight text-[#012B53] sm:text-5xl md:text-6xl">
+              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>Food safety,</span></span>
+              <span className="block overflow-hidden pb-1"><span className={`h-line ${textBg}`}>done right.</span></span>
               <span className="block overflow-hidden pb-2" aria-live="off">
-                <span className="h-line block">
+                <span className={`h-line ${textBg}`}>
                   <span
                     key={wordIdx}
-                    className="essor-swap bg-gradient-to-r from-[#0C5A91] via-[#3E7D25] to-[#75B72B] bg-clip-text text-transparent"
+                    className="essor-swap bg-gradient-to-r from-[#0C5A91] to-[#3E7D25] bg-clip-text text-transparent"
                   >
                     {WORDS[wordIdx]}
                   </span>
@@ -190,16 +198,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               </span>
             </h1>
 
-            <p className="h-fade hidden max-w-xl text-sm font-medium leading-relaxed text-neutral-800 sm:block sm:text-base">
+            <p className="h-fade max-w-xl rounded-xl bg-white/55 px-3 py-2 text-xs font-medium leading-relaxed text-neutral-900 backdrop-blur-sm sm:bg-transparent sm:p-0 sm:text-base sm:backdrop-blur-none">
               We help food businesses get FSSAI licences, pass HACCP and ISO 22000 audits, and train teams to run clean, compliant plants.
             </p>
 
             {/* CTAs */}
-            <div className="h-fade flex flex-wrap items-center gap-4 sm:gap-2.5">
+            <div className="h-fade flex flex-wrap items-center gap-3 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('/services')}
-                className="essor-sheen group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] px-4 py-2 text-xs sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm font-bold text-white shadow-lg shadow-[#012B53]/25 transition-transform hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]"
+                className={`essor-sheen group bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] text-white shadow-lg shadow-[#012B53]/25 transition-transform hover:-translate-y-0.5 ${ctaClass}`}
               >
                 <span>Explore our services</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -207,7 +215,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               <button
                 type="button"
                 onClick={() => onOpenEnquiry()}
-                className="essor-pulse-navy inline-flex items-center justify-center gap-2 rounded-full border border-emerald-600/30 bg-white/90 px-4 py-2 text-xs sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm font-bold text-[#012B53] shadow-sm backdrop-blur transition-colors hover:bg-emerald-50 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]"
+                className={`essor-pulse-navy border border-emerald-600/30 bg-white text-[#012B53] shadow-sm transition-colors hover:bg-emerald-50 ${ctaClass}`}
               >
                 <Phone className="essor-ring-phone h-4 w-4 text-[#3E7D25]" />
                 <span>Book a consultation</span>
@@ -215,23 +223,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               <button
                 type="button"
                 onClick={() => onNavigate('/training')}
-                className="essor-pulse inline-flex items-center justify-center gap-2 rounded-full bg-[#3E7D25] px-4 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#256629] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25] sm:rounded-xl sm:px-6 sm:py-3 sm:text-sm"
+                className={`essor-pulse bg-[#3E7D25] text-white shadow-md transition-colors hover:bg-[#256629] ${ctaClass}`}
               >
                 <GraduationCap className="essor-cap h-4 w-4" />
                 <span>Student? Book training</span>
               </button>
-              <p className="w-full text-[10px] font-semibold text-[#012B53] sm:text-xs">
+              <p className="w-fit basis-auto rounded-lg bg-white/55 px-2.5 py-1 text-[10px] font-semibold text-[#012B53] sm:w-full sm:bg-transparent sm:p-0 sm:text-xs">
                 We train students too, for professional growth.
               </p>
             </div>
 
-            {/* Quick callback (glass card) */}
+            {/* Quick callback */}
             <div className="h-fade w-full max-w-md">
               {!showCallbackForm ? (
                 <button
                   type="button"
                   onClick={() => setShowCallbackForm(true)}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/70 px-4 py-2 text-xs font-bold text-[#012B53] shadow-sm backdrop-blur-md transition-colors hover:bg-white"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-700/15 bg-white/80 px-3.5 py-2 text-[11px] font-bold text-[#012B53] sm:px-4 sm:text-xs shadow-sm backdrop-blur-md transition-colors hover:bg-white"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#3E7D25]" />
                   Request a 15-minute callback
@@ -239,7 +247,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               ) : (
                 <form
                   onSubmit={handleQuickCallback}
-                  className="space-y-3 rounded-2xl border border-white/60 bg-white/85 p-4 shadow-xl backdrop-blur-xl"
+                  className="space-y-3 rounded-2xl border border-white/60 bg-white/90 p-4 shadow-xl backdrop-blur-xl"
                 >
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold text-neutral-900">Request a callback</h2>
@@ -247,19 +255,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
                       type="button"
                       onClick={() => setShowCallbackForm(false)}
                       aria-label="Close callback form"
-                      className="rounded-full p-1 text-neutral-500 hover:bg-neutral-100"
+                      className="rounded-full p-2 text-neutral-500 hover:bg-neutral-100"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                   {submitSuccess ? (
-                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800 sm:text-xs">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                       <span>Callback requested. A specialist will call you shortly.</span>
                     </div>
                   ) : (
                     <>
-                      {submitError && <p className="text-xs text-red-600">{submitError}</p>}
+                      {submitError && <p className="text-sm text-red-600 sm:text-xs">{submitError}</p>}
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <input
                           type="text"
@@ -268,7 +276,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
                           value={cbName}
                           onChange={(e) => setCbName(e.target.value)}
                           required
-                          className="rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                          className={fieldClass}
                         />
                         <input
                           type="tel"
@@ -277,14 +285,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
                           value={cbPhone}
                           onChange={(e) => setCbPhone(e.target.value)}
                           required
-                          className="rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                          className={fieldClass}
                         />
                       </div>
                       <select
                         value={cbService}
                         aria-label="Service"
                         onChange={(e) => setCbService(e.target.value)}
-                        className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25]"
+                        className={`w-full ${fieldClass}`}
                       >
                         <option value="FSSAI & Regulatory Licensing">FSSAI &amp; Regulatory Licensing</option>
                         <option value="ISO 22000 / FSSC 22000 Readiness">ISO 22000 / FSSC 22000 Readiness</option>
@@ -296,7 +304,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#3E7D25] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#256629] disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#3E7D25] py-3 text-sm font-bold text-white transition-colors hover:bg-[#256629] disabled:opacity-50 sm:py-2.5 sm:text-xs"
                       >
                         <Send className="h-3.5 w-3.5" />
                         <span>{isSubmitting ? 'Sending…' : 'Send callback request'}</span>
@@ -326,7 +334,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
           </div>
         </div>
 
-        {/* Standards marquee: replaces the 25-pill wall. Pauses on hover. */}
+        {/* Standards marquee, pauses on hover */}
         <div className="h-marquee mt-1 space-y-6 sm:mt-25" aria-label="Standards and services we cover">
           <Marquee items={STANDARDS_ROW_1} />
           <Marquee items={STANDARDS_ROW_2} reverse />

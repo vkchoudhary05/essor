@@ -2,253 +2,190 @@ import React, { useState, useEffect } from 'react';
 import { AUDIT_STANDARDS, AuditStandard } from '../../data/standardsData';
 import { CertificationBadge } from '../home/CertificationBadge';
 import { STANDARD_LOCAL_IMAGES, DEFAULT_STANDARD_VISUAL } from '../../assets/standardImageAssets';
-import {
-  Award,
-  ShieldCheck,
-  ChevronRight,
-  Sparkles,
-  ArrowRight,
-  Layers,
-  Globe,
-  FileCheck2,
-  Building,
-  Clock,
-  MessageCircle,
-  PhoneCall
-} from 'lucide-react';
+import auditImg from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
+import { ShieldCheck, ChevronRight, ArrowRight, BadgeCheck, MessageCircle } from 'lucide-react';
+
+/* Scheme version notes, checked December 2026. Review every few months. */
+const VERSION_NOTES: { match: RegExp; note: string }[] = [
+  { match: /FSSC/i, note: 'V7 audits required from 1 May 2027' },
+  { match: /ISO\s*22000/i, note: '2018 edition + Amendment 1:2024' },
+  { match: /BRCGS.*Food/i, note: 'Issue 9 current; Issue 10 planned 2027' },
+  { match: /\bSQF\b/i, note: 'Edition 10 audits expected from 2 Jan 2027' },
+  { match: /\bIFS\b.*Food/i, note: 'Version 8 current' },
+];
+
+const getVersionNote = (std: AuditStandard) =>
+  VERSION_NOTES.find((v) => v.match.test(`${std.code} ${std.name}`))?.note;
+
+type Category = 'ALL' | 'GFSI' | 'ISO' | 'HYGIENE' | 'SPECIALIZED';
+
+const CATEGORIES: { key: Category; label: string }[] = [
+  { key: 'ALL', label: 'All' },
+  { key: 'GFSI', label: 'GFSI benchmarked' },
+  { key: 'ISO', label: 'ISO' },
+  { key: 'HYGIENE', label: 'Hygiene and statutory' },
+  { key: 'SPECIALIZED', label: 'Specialised and dietary' },
+];
+
+const BRAND_GRADIENT = 'linear-gradient(120deg, #012B53 0%, #0F4C5C 50%, #2E6B1F 100%)';
+const WHATSAPP_URL =
+  'https://wa.me/916395843850?text=Hello%20ESSOR%20Team%2C%20I%20would%20like%20guidance%20on%20which%20food%20safety%20certification%20standard%20is%20required%20for%20my%20business.';
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
+const BLUE_BUTTON = `rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white font-bold transition-colors ${FOCUS}`;
 
 interface StandardsDirectoryPageProps {
   onNavigate: (path: string) => void;
   onOpenEnquiry: (standardName?: string) => void;
 }
 
-export const StandardsDirectoryPage: React.FC<StandardsDirectoryPageProps> = ({
-  onNavigate,
-  onOpenEnquiry
-}) => {
-  const [activeCategory, setActiveCategory] = useState<'ALL' | 'GFSI' | 'ISO' | 'HYGIENE' | 'SPECIALIZED'>('ALL');
+export const StandardsDirectoryPage: React.FC<StandardsDirectoryPageProps> = ({ onNavigate, onOpenEnquiry }) => {
+  const [category, setCategory] = useState<Category>('ALL');
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, []);
 
-  const categories = [
-    { key: 'ALL', label: 'All Standards', count: AUDIT_STANDARDS.length, icon: Layers },
-    { key: 'GFSI', label: 'GFSI Benchmarked', count: AUDIT_STANDARDS.filter(s => s.category === 'GFSI').length, icon: ShieldCheck },
-    { key: 'ISO', label: 'ISO Schemes', count: AUDIT_STANDARDS.filter(s => s.category === 'ISO').length, icon: Globe },
-    { key: 'HYGIENE', label: 'Hygiene & Statutory', count: AUDIT_STANDARDS.filter(s => s.category === 'HYGIENE').length, icon: FileCheck2 },
-    { key: 'SPECIALIZED', label: 'Specialized & Dietary', count: AUDIT_STANDARDS.filter(s => s.category === 'SPECIALIZED').length, icon: Award }
-  ] as const;
-
-  const filteredStandards = AUDIT_STANDARDS.filter((std) => {
-    return activeCategory === 'ALL' || std.category === activeCategory;
-  });
+  const standards = AUDIT_STANDARDS.filter((s) => category === 'ALL' || s.category === category);
 
   return (
-    <div className="bg-[#FAFBF9] min-h-screen text-neutral-900 pb-20">
-      {/* 1. Breadcrumbs Strip */}
-      <div className="bg-white border-b border-neutral-200/80">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3">
-          <nav className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-neutral-500">
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="hover:text-emerald-800 transition-colors cursor-pointer"
-            >
-              Home
-            </button>
-            <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-neutral-400" />
-            <span className="font-extrabold text-neutral-900">Audit Standards Directory</span>
-          </nav>
+    <div className="bg-[#FAFBF9] min-h-screen text-neutral-900 pb-12 sm:pb-20">
+      <nav aria-label="Breadcrumb" className="bg-white border-b border-neutral-200">
+        <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-2 text-sm text-neutral-500">
+          <button type="button" onClick={() => onNavigate('/')} className={`hover:text-[#012B53] ${FOCUS}`}>
+            Home
+          </button>
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          <span aria-current="page" className="font-bold text-neutral-900">Audit standards</span>
         </div>
-      </div>
+      </nav>
 
-      {/* 2. Page Hero Banner: Clean, Airy & Professional */}
-      <header className="bg-white border-b border-neutral-200/80 pt-6 sm:pt-8 pb-6 sm:pb-10 px-3.5 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] sm:text-xs font-black uppercase tracking-wider mb-2 sm:mb-3">
-              <Award className="w-3.5 h-3.5 text-[#3E7D25]" />
-              <span>Official Scheme Registry · 16 Standards</span>
+      <header className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5">
+        <div className="relative overflow-hidden rounded-2xl" style={{ background: '#012B53' }}>
+          <img src={auditImg} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          {/* Dark tint keeps the text readable over the photo */}
+          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(100deg, rgba(1,43,83,0.96) 0%, rgba(1,43,83,0.86) 55%, rgba(46,107,31,0.7) 100%)' }} />
+
+          <div className="relative px-4 py-5 sm:px-7 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight" style={{ color: '#FFFFFF' }}>
+                Face your food audit with confidence
+              </h1>
+              <p className="mt-1.5 text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
+                You run your food business. Our certified auditors help you get ready.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenEnquiry('Comparative Scheme Diagnostic')}
+                  className={`min-h-11 px-5 rounded-full text-sm font-bold inline-flex items-center gap-1.5 hover:brightness-95 ${FOCUS}`}
+                  style={{ background: '#B7E56F', color: '#012B53' }}
+                >
+                  Check my readiness <ArrowRight className="w-4 h-4" />
+                </button>
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`min-h-11 px-5 rounded-full border border-white/50 text-sm font-bold inline-flex items-center gap-1.5 hover:bg-white/10 ${FOCUS}`}
+                  style={{ color: '#FFFFFF' }}
+                >
+                  <MessageCircle className="w-4 h-4" /> Chat with an auditor
+                </a>
+              </div>
             </div>
 
-            <h1 className="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight text-neutral-900 leading-tight">
-              Food Safety Standards &amp; Certification Directory
-            </h1>
-
-            <p className="mt-2 text-xs sm:text-sm text-neutral-600 font-medium leading-relaxed">
-              Explore dedicated technical roadmaps, mandatory documentation dossiers, audit syllabi, and compliance checklists for every internationally benchmarked scheme in India.
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => onOpenEnquiry('Comparative Scheme Diagnostic')}
-                className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-r from-[#042A1D] to-[#3E7D25] hover:from-[#032016] hover:to-[#2e611c] text-white font-extrabold text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#A4D65E]" />
-                <span>Request Scheme Comparison</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              <a
-                href="https://wa.me/916395843850?text=Hello%20ESSOR%20Team%2C%20I%20would%20like%20guidance%20on%20which%20food%20safety%20certification%20standard%20is%20required%20for%20my%20business."
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Talk to Lead Auditor</span>
-              </a>
-            </div>
+            {/* The audit journey, shown like a checklist */}
+            <ol className="shrink-0 rounded-xl bg-white p-4 space-y-2.5 shadow-lg lg:w-72">
+              {['We check your facility', 'We help you fix the gaps', 'You face the audit prepared'].map((step, i) => (
+                <li key={step} className="flex items-center gap-2.5 text-sm font-bold" style={{ color: '#012B53' }}>
+                  <span className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs" style={{ background: '#2E6B1F', color: '#FFFFFF' }}>
+                    {i + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </header>
 
-      {/* 3. Interactive Category Filter Bar */}
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 mt-4 sm:mt-6">
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {categories.map((cat) => {
-            const isActive = activeCategory === cat.key;
-            const Icon = cat.icon;
+      <main className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 mt-5">
+        <div className="flex gap-2 overflow-x-auto sm:flex-wrap p-1 [scrollbar-width:none]">
+          {CATEGORIES.map(({ key, label }) => {
+            const active = category === key;
+            const count = key === 'ALL' ? AUDIT_STANDARDS.length : AUDIT_STANDARDS.filter((s) => s.category === key).length;
             return (
               <button
-                key={cat.key}
+                key={key}
                 type="button"
-                onClick={() => setActiveCategory(cat.key)}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                  isActive
-                    ? 'bg-[#042A1D] text-white shadow-xs ring-1 ring-[#042A1D]'
-                    : 'bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200/90'
+                aria-pressed={active}
+                onClick={() => setCategory(key)}
+                className={`shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold whitespace-nowrap border ${FOCUS} ${
+                  active ? 'bg-[#012B53] border-[#012B53] text-white' : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#A4D65E]' : 'text-neutral-500'}`} />
-                <span>{cat.label}</span>
-                <span
-                  className={`text-[9.5px] sm:text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                    isActive ? 'bg-[#A4D65E] text-[#042A1D]' : 'bg-neutral-100 text-neutral-600'
-                  }`}
-                >
-                  {cat.count}
-                </span>
+                {label} <span className="opacity-70">{count}</span>
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* 4. Standards Grid: 2 COLUMNS ON MOBILE as requested (grid-cols-2), 3-4 on desktop */}
-      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 mt-4 sm:mt-6">
-        <div className="flex items-center justify-between mb-3 sm:mb-4">
-          <span className="text-[11px] sm:text-xs text-neutral-500 font-bold">
-            Showing {filteredStandards.length} Standards in {categories.find(c => c.key === activeCategory)?.label}
-          </span>
-          <span className="text-xs text-neutral-400 hidden sm:inline">
-            Click any card to inspect full technical syllabus &amp; checklist
-          </span>
-        </div>
+        <p aria-live="polite" className="my-3 text-sm text-neutral-500">Showing {standards.length} standards</p>
 
-        {/* 2 columns on mobile screen (grid-cols-2) */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
-          {filteredStandards.map((std) => {
+        {/* 2 columns on phones (1 on very narrow screens), up to 4 on desktop */}
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
+          {standards.map((std) => {
             const visual = STANDARD_LOCAL_IMAGES[std.slug] || DEFAULT_STANDARD_VISUAL;
+            const note = getVersionNote(std);
+            const open = () => onNavigate(`/standards/${std.slug}`);
             return (
               <article
                 key={std.id}
-                className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs hover:shadow-xl hover:border-[#3E7D25] hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between overflow-hidden group"
+                className="group min-w-0 flex flex-col overflow-hidden bg-white rounded-2xl border border-neutral-200 hover:border-[#4C8E20] hover:shadow-xl transition-[border-color,box-shadow]"
               >
-                {/* Vite-Bundled Real Facility Photo with Emblem Overlay */}
-                <div 
-                  onClick={() => onNavigate(`/standards/${std.slug}`)}
-                  className="relative h-24 xs:h-28 sm:h-36 overflow-hidden cursor-pointer bg-neutral-100"
-                >
-                  <img
-                    src={visual.hero}
-                    alt={`${std.name} certified plant operations`}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-neutral-950/25 to-transparent pointer-events-none" />
-
-                  {/* Emblem floating tag */}
-                  <div className="absolute top-2 left-2 p-1 bg-white/95 rounded-xl shadow-xs backdrop-blur-xs border border-white/40">
-                    <CertificationBadge badgeType={std.badgeType} size="sm" />
-                  </div>
-
-                  {/* Category Pill on top right */}
-                  <div className="absolute top-2 right-2">
-                    <span className="text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wider text-emerald-900 bg-white/95 px-1.5 sm:px-2 py-0.5 rounded-full shadow-xs">
-                      {std.category === 'SPECIALIZED' ? 'Special' : std.categoryLabel.split(' ')[0]}
-                    </span>
-                  </div>
-
-                  {/* Photo Caption Overlay */}
-                  <div className="absolute bottom-1.5 left-2 right-2 text-white">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-neutral-200 drop-shadow-xs line-clamp-1">
-                      {visual.caption}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Card Content */}
-                <div 
-                  onClick={() => onNavigate(`/standards/${std.slug}`)}
-                  className="p-2.5 sm:p-4 cursor-pointer flex-1 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="text-[10px] sm:text-[11px] font-black uppercase text-[#3E7D25] tracking-wider truncate">
-                      {std.code}
+                <div onClick={open} className="flex-1 flex flex-col cursor-pointer">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
+                    <img
+                      src={visual.hero}
+                      alt={`${std.name}: ${visual.caption}`}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-2 left-2 p-1 bg-white/95 rounded-xl">
+                      <CertificationBadge badgeType={std.badgeType} size="sm" />
                     </div>
+                    {std.gfsiBenchmarked && (
+                      <span className="absolute bottom-2 left-2 flex items-center gap-1 text-xs font-bold text-emerald-900 bg-white/95 rounded-full px-2 py-0.5">
+                        <ShieldCheck className="w-3.5 h-3.5" /> GFSI
+                      </span>
+                    )}
+                  </div>
 
-                    <h3 className="text-xs sm:text-base font-black text-neutral-900 group-hover:text-emerald-800 transition-colors line-clamp-1 mt-0.5 leading-snug">
-                      {std.name}
-                    </h3>
-
-                    <p className="mt-1 text-[10px] sm:text-xs text-neutral-600 line-clamp-2 leading-snug">
-                      {std.tagline}
+                  <div className="p-3 sm:p-4 flex-1 flex flex-col">
+                    <p className="text-xs font-black text-[#2E6B1F] break-words">{std.code}</p>
+                    <h2 className="mt-0.5 text-sm sm:text-base font-black leading-snug">
+                      <button type="button" className={`text-left ${FOCUS}`}>{std.name}</button>
+                    </h2>
+                    <p className="mt-1.5 text-xs sm:text-sm text-neutral-600 line-clamp-3">{std.tagline}</p>
+                    {note && <p className="mt-2 text-xs font-semibold text-amber-900 bg-amber-50 rounded-lg p-2">{note}</p>}
+                    <p className="mt-auto pt-3 text-xs text-neutral-500">
+                      Typical preparation: <strong className="text-neutral-900">{std.typicalTimeline}</strong>
                     </p>
-
-                    {/* Sectors on tablet/desktop */}
-                    <div className="mt-2 hidden sm:flex flex-wrap gap-1">
-                      {std.targetIndustries.slice(0, 2).map((ind, i) => (
-                        <span
-                          key={i}
-                          className="text-[9.5px] sm:text-[10px] px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600 truncate max-w-[120px]"
-                        >
-                          {ind}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Timeline & Pass Rate */}
-                  <div className="mt-2.5 pt-2 border-t border-neutral-100 flex items-center justify-between text-[9.5px] sm:text-[11px] text-neutral-500">
-                    <span className="truncate mr-1">
-                      Prep: <strong className="text-neutral-900 font-bold">{std.typicalTimeline.split(' ')[0]} {std.typicalTimeline.split(' ')[1] || 'Wks'}</strong>
-                    </span>
-                    <span className="text-[#3E7D25] font-black shrink-0">
-                      100% Pass
-                    </span>
                   </div>
                 </div>
 
-                {/* Card Action Footer */}
-                <div className="px-2.5 sm:px-4 py-2 sm:py-3 bg-neutral-50/70 border-t border-neutral-100 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(`/standards/${std.slug}`)}
-                    className="flex-1 py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#042A1D] hover:bg-[#3E7D25] text-white text-[10.5px] sm:text-xs font-black flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs"
-                  >
-                    <span>Read Guide</span>
-                    <ArrowRight className="w-3 h-3 text-[#A4D65E]" />
+                <div className="p-2 sm:p-3 border-t border-neutral-100 flex flex-col sm:flex-row gap-2">
+                  <button type="button" onClick={open} className={`${BLUE_BUTTON} sm:flex-1 min-h-11 text-sm`}>
+                    Read guide
                   </button>
-
                   <button
                     type="button"
                     onClick={() => onOpenEnquiry(std.name)}
-                    className="hidden sm:block py-2 px-3 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-extrabold border border-neutral-200 transition-colors cursor-pointer"
+                    aria-label={`Enquire about ${std.name}`}
+                    className={`min-h-11 px-4 rounded-xl border border-neutral-200 text-sm font-bold text-[#012B53] hover:bg-blue-50 ${FOCUS}`}
                   >
-                    Audit
+                    Enquire
                   </button>
                 </div>
               </article>
@@ -256,27 +193,25 @@ export const StandardsDirectoryPage: React.FC<StandardsDirectoryPageProps> = ({
           })}
         </div>
 
-        {/* Bottom Consultation Banner */}
-        <div className="mt-8 sm:mt-12 p-5 sm:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#042A1D] via-[#053726] to-[#042A1D] text-white flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 shadow-xl">
+        <div
+          className="mt-10 p-5 sm:p-8 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-5"
+          style={{ background: BRAND_GRADIENT }}
+        >
           <div>
-            <span className="text-[10px] sm:text-[10.5px] font-black uppercase tracking-wider text-[#A4D65E] block mb-1">
-              Multi-Scheme Advisory
-            </span>
-            <h2 className="text-base sm:text-2xl font-black text-white">
-              Unsure Which Standard Your Retailers Require?
+            <h2 className="text-lg sm:text-2xl font-black" style={{ color: '#FFFFFF' }}>
+              Unsure which standard your buyers require?
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-neutral-300 max-w-xl leading-relaxed">
-              Our lead food safety consultants evaluate your facility, buyer manuals, and export destinations to recommend the exact certification.
+            <p className="mt-2 max-w-xl text-sm" style={{ color: '#E6F4EC' }}>
+              Our auditors review your facility, buyer manuals and export destinations, then recommend the right certification.
             </p>
           </div>
-
           <button
             type="button"
             onClick={() => onOpenEnquiry('Multi-Standard Scheme Diagnostic')}
-            className="w-full sm:w-auto px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-[#A4D65E] hover:bg-[#91c54e] text-[#042A1D] font-black text-xs shadow-lg transition-all cursor-pointer shrink-0 flex items-center justify-center gap-2"
+            className={`w-full md:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-white text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-emerald-50 ${FOCUS}`}
+            style={{ color: '#012B53' }}
           >
-            <span>Book Facility Gap Audit</span>
-            <ArrowRight className="w-4 h-4 text-[#042A1D]" />
+            Book facility gap audit <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </main>

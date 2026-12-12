@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ChevronRight, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { ChevronRight, CheckCircle2, ArrowRight, BadgeCheck } from 'lucide-react';
 import { ServiceItem } from '../../types';
 
 // Direct image imports for reliable Vite bundling
@@ -14,174 +14,140 @@ import kitchenImg from '../../assets/images/kitchen_hygiene_audit_1792394924443.
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Order matches the order of the services list
+const SERVICE_IMAGES = [auditImg, packagingImg, trainingImg, labImg, produceImg, kitchenImg];
+
+// Brand gradient from the Essor logo colours
+const BRAND_GRADIENT = 'linear-gradient(120deg, #012B53 0%, #0F4C5C 50%, #2E6B1F 100%)';
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]';
+
 interface ServicesSectionProps {
   services: ServiceItem[];
   onNavigate: (path: string) => void;
   onOpenEnquiry: (service?: string) => void;
 }
 
-export const ServicesSection: React.FC<ServicesSectionProps> = ({
-  services,
-  onNavigate,
-  onOpenEnquiry
-}) => {
+export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNavigate, onOpenEnquiry }) => {
   const sectionRef = useRef<HTMLElement>(null);
-  const cardsGridRef = useRef<HTMLDivElement>(null);
-
-  // Map service index or slug to high quality contextual images
-  const serviceImages: Record<number, string> = {
-    0: auditImg,      // Audit readiness / FSSAI / ISO 22000
-    1: packagingImg,  // Managed compliance / packaging line
-    2: trainingImg,   // Training & capability
-    3: labImg,        // Laboratory & testing
-    4: produceImg,    // Quality systems & fresh produce
-    5: kitchenImg     // Kitchen & food service hygiene
-  };
+  const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     const ctx = gsap.context(() => {
-      if (cardsGridRef.current) {
-        gsap.fromTo(
-          cardsGridRef.current.children,
-          { opacity: 0, y: 25 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.6,
-            stagger: 0.08,
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: cardsGridRef.current,
-              start: 'top 90%',
-              toggleActions: 'play none none none'
-            }
-          }
-        );
-      }
+      if (!gridRef.current?.children.length) return;
+      gsap.from(gridRef.current.children, {
+        opacity: 0,
+        y: 25,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: gridRef.current, start: 'top 90%', once: true },
+      });
     }, sectionRef);
 
     return () => ctx.revert();
-  }, []);
+  }, [services.length]);
 
   return (
-    <section 
+    <section
       ref={sectionRef}
       id="services-section"
-      className="py-14 sm:py-20 bg-white border-b border-emerald-900/10 relative overflow-hidden"
+      aria-labelledby="services-title"
+      className="py-10 sm:py-14 lg:py-20 bg-white border-b border-emerald-900/10 overflow-hidden"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="max-w-3xl mb-10 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-xs font-bold uppercase tracking-wider text-[#3E7D25] border border-emerald-200 mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-            <span>Our Core Compliance Services</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-neutral-900 tracking-tight leading-tight">
-            Clear, Hands-On Food Safety Support for Your Plant
-          </h2>
-          <p className="text-base text-neutral-600 mt-2 font-normal">
-            Choose exactly what you need today—from initial FSSAI licensing and audit readiness to daily factory floor hygiene checks, microbiology testing, and certified staff training.
+      <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <header className="max-w-3xl mb-8">
+          <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[#3E7D25] mb-2">
+            <BadgeCheck className="w-4 h-4" aria-hidden="true" />
+            Certified and experienced auditors
           </p>
-        </div>
+          <h2 id="services-title" className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#012B53] tracking-tight leading-tight">
+            Hands-on audit and food safety support for your plant
+          </h2>
+          <p className="text-sm sm:text-base text-neutral-600 mt-3">
+            Essor Compliance Solutions supports you with FSSAI licensing, audit readiness, factory floor
+            hygiene checks, microbiology testing and staff training. Choose exactly what you need.
+          </p>
+        </header>
 
-        {/* 3-Column Responsive Grid with High-Impact Imagery */}
-        <div 
-          ref={cardsGridRef}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-        >
-          {services.map((srv, idx) => {
-            const cardImg = serviceImages[idx] || auditImg;
+        <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+          {services.map((srv, idx) => (
+            <article
+              key={srv.id}
+              className="group min-w-0 flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#3E7D25] hover:shadow-xl transition-[border-color,box-shadow] duration-300"
+            >
+              <div className="relative aspect-[16/9] overflow-hidden bg-neutral-100">
+                <img
+                  src={SERVICE_IMAGES[idx % SERVICE_IMAGES.length]}
+                  alt={srv.title}
+                  loading="lazy"
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <span className="absolute top-3 left-3 text-xs font-bold capitalize text-neutral-900 bg-white/95 px-2.5 py-1 rounded-md">
+                  {srv.category.replace(/_/g, ' ').toLowerCase()}
+                </span>
+              </div>
+              <div className="h-1" style={{ background: BRAND_GRADIENT }} />
 
-            return (
-              <div
-                key={srv.id}
-                className="rounded-2xl border border-neutral-200/90 bg-white hover:border-[#3E7D25] hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
-              >
-                {/* Visual Thumbnail Image */}
-                <div className="relative h-44 overflow-hidden bg-neutral-100">
-                  <img
-                    src={cardImg}
-                    alt={srv.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                  <div className="absolute top-3 left-3 flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-white px-2.5 py-0.5 rounded-md bg-[#012B53]/90 backdrop-blur-xs shadow-xs">
-                      0{idx + 1}.
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-900 bg-white/95 px-2 py-0.5 rounded-md shadow-xs">
-                      {srv.category.replace('_', ' ')}
-                    </span>
-                  </div>
-                </div>
+              <div className="p-4 sm:p-5 flex-1 flex flex-col">
+                <h3 className="text-lg font-bold text-neutral-900 leading-snug">{srv.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-neutral-600">{srv.shortDescription}</p>
 
-                <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="space-y-3">
-                    <h3 className="text-lg font-bold text-neutral-900 group-hover:text-[#3E7D25] transition-colors leading-snug">
-                      {srv.title}
-                    </h3>
+                <ul className="mt-4 pt-4 space-y-2 border-t border-neutral-100">
+                  {srv.deliverables.slice(0, 3).map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-neutral-700">
+                      <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
 
-                    <p className="text-xs leading-relaxed text-neutral-600">
-                      {srv.shortDescription}
-                    </p>
-
-                    <div className="space-y-1.5 pt-3 border-t border-neutral-100">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
-                        Key Deliverables:
-                      </span>
-                      {srv.deliverables.slice(0, 3).map((item, dIdx) => (
-                        <div key={dIdx} className="text-[12px] text-neutral-700 flex items-start gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#3E7D25] shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(`/services/${srv.slug}`)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 hover:text-[#3E7D25] transition-colors cursor-pointer"
-                    >
-                      <span>Learn Details</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[#3E7D25]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenEnquiry(srv.slug)}
-                      className="px-3.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-[#3E7D25] hover:text-white text-xs font-bold text-[#3E7D25] border border-emerald-300 hover:border-[#3E7D25] transition-all cursor-pointer shadow-2xs active:scale-95"
-                    >
-                      Enquire Now
-                    </button>
-                  </div>
+                <div className="mt-auto pt-5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`/services/${srv.slug}`)}
+                    className={`flex-1 min-w-[120px] min-h-11 rounded-xl border border-neutral-200 text-sm font-bold text-neutral-900 hover:bg-neutral-50 inline-flex items-center justify-center gap-1 ${FOCUS}`}
+                  >
+                    Learn details <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenEnquiry(srv.slug)}
+                    className={`flex-1 min-w-[120px] min-h-11 rounded-xl bg-[#012B53] hover:bg-[#2E6B1F] text-white text-sm font-bold transition-colors ${FOCUS}`}
+                  >
+                    Enquire now
+                  </button>
                 </div>
               </div>
-            );
-          })}
+            </article>
+          ))}
         </div>
 
-        {/* Bottom Banner with Brochure Promises */}
-        <div className="mt-12 p-6 rounded-2xl bg-gradient-to-r from-emerald-50 via-white to-emerald-50/60 border border-emerald-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        {/* Inline text colours stop global CSS from hiding text on the gradient */}
+        <div
+          className="mt-10 p-5 sm:p-8 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-5"
+          style={{ background: BRAND_GRADIENT }}
+        >
           <div>
-            <h4 className="text-sm font-bold text-neutral-900">
-              Need a Custom Compliance Assessment for Your Facility?
-            </h4>
-            <p className="text-xs text-neutral-600 mt-1 max-w-2xl">
-              We tailor our audit preparation and hygiene visits to your facility size, processing line, and target standard requirements (ISO 22000, FSSC 22000, BRCGS, HACCP, GMP).
+            <h3 className="text-lg sm:text-xl font-bold" style={{ color: '#FFFFFF' }}>
+              Need a custom compliance assessment for your facility?
+            </h3>
+            <p className="text-sm mt-2 max-w-2xl" style={{ color: '#E6F4EC' }}>
+              Our auditors plan preparation and hygiene visits around your facility size, processing line and
+              target standard (ISO 22000, FSSC 22000, BRCGS, HACCP, GMP).
             </p>
           </div>
           <button
             type="button"
             onClick={() => onOpenEnquiry()}
-            className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] active:scale-[0.98] rounded-xl transition-all shadow-md shrink-0 cursor-pointer"
+            className="w-full md:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-white text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            style={{ color: '#012B53' }}
           >
-            Speak to a Lead Specialist
+            Talk to an auditor <ArrowRight className="w-4 h-4" />
           </button>
         </div>
-
       </div>
     </section>
   );
