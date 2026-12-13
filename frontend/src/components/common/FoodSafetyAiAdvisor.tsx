@@ -378,7 +378,7 @@ Hello, I’m **Dr. Priya**. What is your name?`,
       {/* ========================================================================= */}
       {/* FLOATING AI ADVISOR */}
       {/* ========================================================================= */}
-      <div className="fixed bottom-5 right-4 sm:right-6 z-40 flex flex-col items-end select-none pointer-events-auto">
+      <div className="fixed bottom-4 right-3 sm:bottom-5 sm:right-6 z-40 flex flex-col items-end select-none pointer-events-auto">
         
         {/* 1. TOP: AI Assistant Button ("ai in uper of that") */}
         <div className="relative flex items-center">
@@ -386,7 +386,7 @@ Hello, I’m **Dr. Priya**. What is your name?`,
           {/* Proactive Speech Bubble (appears after 4s, dismissible) */}
           {showProactiveBubble && !isOpen && (
             <div 
-              className="absolute bottom-16 right-0 w-72 sm:w-80 bg-white/95 backdrop-blur-md border border-emerald-900/15 rounded-2xl p-3.5 shadow-2xl shadow-emerald-950/25 animate-in fade-in slide-in-from-bottom-3 duration-300 z-50 text-left"
+              className="absolute bottom-14 right-0 w-64 sm:bottom-16 sm:w-80 bg-white/95 backdrop-blur-md border border-[#0C5A91]/15 rounded-2xl p-3.5 shadow-2xl shadow-[#012B53]/25 animate-in fade-in slide-in-from-bottom-3 duration-300 z-50 text-left"
               role="alert"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-emerald-100">
@@ -440,13 +440,13 @@ Hello, I’m **Dr. Priya**. What is your name?`,
               setIsOpen(true);
               setShowProactiveBubble(false);
             }}
-            className="group relative h-[4.35rem] w-[4.35rem] overflow-visible rounded-full bg-transparent p-1 shadow-xl shadow-[#012B53]/30 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-900/40 active:scale-95 transition-all duration-300 cursor-pointer"
+            className="group relative h-14 w-14 sm:h-16 sm:w-16 overflow-visible rounded-full bg-transparent p-1 shadow-xl shadow-[#012B53]/30 hover:-translate-y-1 hover:shadow-2xl hover:shadow-[#0C5A91]/40 active:scale-95 transition-all duration-300 cursor-pointer"
             aria-label="Open Food Safety AI Advisor"
             title="Chat with Dr. Priya Sharma, Food Safety Compliance AI"
           >
-            <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_210deg,#75B72B,#0C5A91,#012B53,#75B72B)] opacity-90 animate-[spin_3.5s_linear_infinite] pointer-events-none" />
-            <span className="absolute -inset-2 rounded-full border border-[#75B72B]/60 animate-pulse pointer-events-none" />
-            <span className="relative block h-full w-full overflow-hidden rounded-full border-[3px] border-white bg-[#012B53] p-0.5">
+            <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_210deg,#3BA3E5,#0C5A91,#012B53,#3BA3E5)] opacity-90 animate-[spin_3.5s_linear_infinite] pointer-events-none" />
+            <span className="absolute -inset-2 rounded-full border border-[#0C5A91]/50 animate-pulse pointer-events-none" />
+            <span className="relative block h-full w-full overflow-hidden rounded-full border-[3px] border-white bg-[#012B53] p-0.5 ring-2 ring-[#0C5A91]/25">
               <img
                 src={youngWomanAvatar}
                 alt="Dr. Priya Sharma, ESSOR AI advisor"
@@ -454,7 +454,7 @@ Hello, I’m **Dr. Priya**. What is your name?`,
                 referrerPolicy="no-referrer"
               />
             </span>
-            <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#3E7D25] text-white shadow-md">
+            <span className="absolute -bottom-1 -right-1 grid h-5 w-5 sm:h-6 sm:w-6 place-items-center rounded-full border-2 border-white bg-[#0C5A91] text-white shadow-md">
               <Sparkles className="h-3 w-3 animate-pulse" strokeWidth={2.5} />
             </span>
             <span className="absolute right-[calc(100%+1rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl border border-white/30 bg-[#012542]/95 px-3 py-2 text-left text-white opacity-0 shadow-xl backdrop-blur-md translate-x-1 pointer-events-none group-hover:translate-x-0 group-hover:opacity-100 transition-all duration-200">

@@ -71,7 +71,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ cms, onNavigate, onOpenEnq
             <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
               We help food businesses build food safety systems that meet standards and work on the factory floor.
             </p>
-            <button type="button" onClick={onOpenEnquiry} className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold hover:brightness-95 ${FOCUS}`} style={{ background: '#B7E56F', color: '#012B53' }}>
+            <button type="button" onClick={onOpenEnquiry} className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold text-white bg-[#0C5A91] hover:bg-[#012B53] ${FOCUS}`}>
               Talk to an auditor <ArrowRight className="h-4 w-4" />
             </button>
           </div>

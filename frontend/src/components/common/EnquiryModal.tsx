@@ -160,7 +160,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
               <span className="text-white">Discuss Your Requirements</span>
             </h3>
-            <p className="text-[11px] sm:text-xs text-white mt-0.5">
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-blue-50 sm:text-sm">
               Share a few details—our specialist will return a clear next-step plan within one working day.
             </p>
           </div>

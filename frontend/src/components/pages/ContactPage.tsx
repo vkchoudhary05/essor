@@ -101,15 +101,15 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
       <header className={`${WRAP} pt-3 sm:pt-5`}>
         <div className="relative overflow-hidden rounded-2xl" style={{ background: '#012B53' }}>
           <img src={auditImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
-          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(100deg, rgba(1,43,83,0.96) 0%, rgba(1,43,83,0.86) 55%, rgba(46,107,31,0.7) 100%)' }} />
+          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(100deg, rgba(1,43,83,0.97) 0%, rgba(1,43,83,0.88) 55%, rgba(12,90,145,0.76) 100%)' }} />
           <div className="relative px-4 py-5 sm:px-7 sm:py-8">
             {/* Inline colours stop global CSS from hiding text on the photo */}
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: '#FFFFFF' }}>Let’s get you audit-ready</h1>
-            <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
-              Tell us about your audit, factory or training need. We reply within 24 hours.
+            <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#EAF4FB' }}>
+              Share a few details—our specialist will return a clear next-step plan within one working day.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold ${FOCUS}`} style={{ background: '#B7E56F', color: '#012B53' }}>
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0C5A91] px-5 text-sm font-bold text-white hover:bg-[#1373AE] ${FOCUS}`}>
                 <MessageCircle className="h-4 w-4" /> WhatsApp us
               </a>
               <a href="tel:+916395843850" className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/50 px-5 text-sm font-bold ${FOCUS}`} style={{ color: '#FFFFFF' }}>
@@ -121,11 +121,17 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
       </header>
 
       <main className={`${WRAP} grid items-start gap-4 pt-4 lg:grid-cols-[1.45fr_1fr]`}>
-        <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-7">
-          <h2 className="text-xl font-black text-[#012B53]">Send your requirement</h2>
+        <section className="overflow-hidden rounded-2xl border border-[#0C5A91]/20 bg-white shadow-[0_12px_32px_rgba(1,43,83,0.08)]">
+          <div className="border-b border-[#0C5A91]/15 bg-[#F5F9FD] p-4 sm:p-7 sm:pb-5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0C5A91]/20 bg-white px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#0C5A91]">
+              <CheckCircle className="h-3.5 w-3.5" /> Enquiry form
+            </div>
+            <h2 className="mt-3 text-xl font-black text-[#012B53]">Send your requirement</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600">Share a few details—our specialist will return a clear next-step plan within one working day.</p>
+          </div>
 
           {reference ? (
-            <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+            <div role="status" className="m-4 rounded-xl border border-[#0C5A91]/20 bg-[#EAF4FB] p-6 text-center sm:m-7">
               <CheckCircle className="mx-auto h-10 w-10 text-[#3E7D25]" />
               <h3 className="mt-3 text-lg font-black">Requirement received</h3>
               <p className="mt-2 text-sm text-neutral-700">Your reference ID: <strong className="break-all">{reference}</strong></p>
@@ -134,7 +140,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-3 space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-7">
               <fieldset>
                 <legend className={LABEL}>What do you need?</legend>
                 <div className="mt-2 flex flex-wrap gap-2">

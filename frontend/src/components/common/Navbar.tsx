@@ -433,14 +433,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     key={link.path}
                     onClick={() => handleLinkClick(link.path)}
                     className={`relative flex items-center gap-1 px-2.5 py-2 rounded-lg whitespace-nowrap transition-all duration-300 cursor-pointer 2xl:gap-1.5 2xl:px-3 2xl:py-2.5 ${
-                      isActive 
-                        ? 'bg-[#75B72B] text-[#012B53] shadow-sm' 
+                      isActive
+                        ? 'bg-[#0C5A91] text-white shadow-sm'
                         : scrolled
-                        ? 'text-white hover:bg-white/15 hover:text-white'
-                        : 'text-neutral-700 hover:bg-emerald-50 hover:text-[#012B53]'
+                        ? 'text-white hover:bg-[#0C5A91] hover:text-white'
+                        : 'text-neutral-700 hover:bg-[#0C5A91] hover:text-white'
                     }`}
                   >
-                    <Icon className={`hidden h-4 w-4 2xl:block ${isActive ? 'text-[#012B53]' : scrolled ? 'text-emerald-300' : 'text-[#3E7D25]'}`} aria-hidden="true" />
+                    <Icon className={`hidden h-4 w-4 2xl:block ${isActive ? 'text-white' : scrolled ? 'text-emerald-300' : 'text-[#0C5A91]'}`} aria-hidden="true" />
                     {isVerify && (
                       <span className="relative hidden h-2 w-2 2xl:flex">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -572,10 +572,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   mobileMenuOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
                 } ${
                   isActive
-                    ? 'bg-[#012B53] text-white shadow-xs'
+                    ? 'bg-[#0C5A91] text-white shadow-xs'
                     : isVerify
                     ? 'bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100'
-                    : 'text-neutral-800 hover:bg-white hover:shadow-xs'
+                    : 'text-neutral-800 hover:bg-[#EAF4FB] hover:text-[#0C5A91] hover:shadow-xs'
                 }`}
               >
                 <div className="flex items-center gap-3">

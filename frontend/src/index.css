@@ -58,6 +58,88 @@ a {
   color: inherit;
 }
 
+/* Shared button language: blue is the single primary action colour.
+   These selectors intentionally target only interactive controls, leaving status
+   badges, alerts, and destructive actions with their semantic colours. */
+button[class*="bg-[#3E7D25]"],
+button[class*="bg-[#4C8E20]"],
+button[class*="bg-[#042A1D]"],
+button[class*="bg-[#012B53]"],
+button[class*="bg-[#012542]"],
+button[class*="bg-[#142B3A]"],
+button[class*="bg-[#0d212e]"],
+button[class*="bg-[#1e3f54]"],
+button[class*="bg-[#1f3f54]"],
+button[class*="bg-[#547565]"],
+button[class*="bg-[#435e51]"],
+button[class*="bg-[#3B7A27]"],
+button[class*="bg-[#2E6B1F]"],
+button[class*="bg-[#256629]"],
+button[class*="bg-[#25D366]"],
+button[class*="bg-[#20ba59]"],
+button[class*="bg-[#75B72B]"],
+button[class*="bg-[#A4D65E]"],
+button[class*="bg-emerald-700"],
+button[class*="bg-emerald-800"],
+button[class*="bg-emerald-900"],
+button[class*="bg-blue-600"] {
+  background-color: #0C5A91 !important;
+  color: #FFFFFF !important;
+  border-color: #0C5A91 !important;
+}
+
+button[class*="bg-[#3E7D25]"]:hover,
+button[class*="bg-[#4C8E20]"]:hover,
+button[class*="bg-[#042A1D]"]:hover,
+button[class*="bg-[#012B53]"]:hover,
+button[class*="bg-[#012542]"]:hover,
+button[class*="bg-[#142B3A]"]:hover,
+button[class*="bg-[#0d212e]"]:hover,
+button[class*="bg-[#1e3f54]"]:hover,
+button[class*="bg-[#1f3f54]"]:hover,
+button[class*="bg-[#547565]"]:hover,
+button[class*="bg-[#435e51]"]:hover,
+button[class*="bg-[#3B7A27]"]:hover,
+button[class*="bg-[#2E6B1F]"]:hover,
+button[class*="bg-[#256629]"]:hover,
+button[class*="bg-[#25D366]"]:hover,
+button[class*="bg-[#20ba59]"]:hover,
+button[class*="bg-[#75B72B]"]:hover,
+button[class*="bg-[#A4D65E]"]:hover,
+button[class*="bg-emerald-700"]:hover,
+button[class*="bg-emerald-800"]:hover,
+button[class*="bg-emerald-900"]:hover,
+button[class*="bg-blue-600"]:hover {
+  background-color: #012B53 !important;
+  border-color: #012B53 !important;
+}
+
+button[class*="bg-gradient-to-r"][class*="to-[#3E7D25]"],
+button[class*="bg-gradient-to-r"][class*="to-[#4C8E20]"],
+button[class*="bg-gradient-to-r"][class*="to-emerald"] {
+  background-image: linear-gradient(135deg, #012B53 0%, #0C5A91 100%) !important;
+  color: #FFFFFF !important;
+}
+
+button[class*="bg-gradient-to-r"][class*="to-[#3E7D25]"]:hover,
+button[class*="bg-gradient-to-r"][class*="to-[#4C8E20]"]:hover,
+button[class*="bg-gradient-to-r"][class*="to-emerald"]:hover {
+  background-image: linear-gradient(135deg, #0C5A91 0%, #012B53 100%) !important;
+}
+
+button[class*="text-emerald-"][class*="border"],
+button[class*="bg-emerald-50"][class*="border"] {
+  color: #0C5A91 !important;
+  border-color: rgba(12, 90, 145, .28) !important;
+}
+
+button[class*="text-emerald-"][class*="border"]:hover,
+button[class*="bg-emerald-50"][class*="border"]:hover {
+  background-color: #EAF4FB !important;
+  color: #012B53 !important;
+  border-color: rgba(12, 90, 145, .45) !important;
+}
+
 /* Content cards: maintain full visibility & clean hairline borders */
 #top .home-content-grid > * {
   opacity: 1 !important;

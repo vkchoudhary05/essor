@@ -117,12 +117,12 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
     <section
       id="audit-standards"
       aria-labelledby="audit-standards-title"
-      className="py-10 sm:py-14 lg:py-20 bg-[#F8FAF9] border-b border-emerald-900/10 overflow-hidden"
+      className="py-10 sm:py-14 lg:py-20 bg-[#F5F9FD] border-b border-[#0C5A91]/10 overflow-hidden"
     >
       <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div className="max-w-2xl">
-            <h2 id="audit-standards-title" className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-neutral-900">
+            <h2 id="audit-standards-title" className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-[#012B53]">
               {BUSINESS.heading}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-neutral-600">{BUSINESS.intro}</p>
@@ -131,7 +131,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
             <button
               type="button"
               onClick={() => onNavigate('/standards')}
-              className={`self-start md:self-auto shrink-0 min-h-11 flex items-center gap-1.5 text-sm font-bold text-emerald-800 hover:underline ${FOCUS}`}
+              className={`self-start md:self-auto shrink-0 min-h-11 flex items-center gap-1.5 text-sm font-bold text-[#0C5A91] hover:text-[#012B53] hover:underline ${FOCUS}`}
             >
               View all {AUDIT_STANDARDS.length} schemes <ArrowRight className="w-4 h-4" />
             </button>
@@ -140,7 +140,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
 
         <ul
           className="mb-6 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-1 overflow-hidden rounded-2xl p-2"
-          style={{ background: 'linear-gradient(120deg, #0B2A4A 0%, #0F4C5C 50%, #2E6B1F 100%)' }}
+          style={{ background: 'linear-gradient(120deg, #012B53 0%, #0C5A91 55%, #1373AE 100%)' }}
         >
           {TRUST_POINTS.map(({ Icon, title, text }) => (
             <li key={title} className="flex gap-3 p-4">
@@ -165,7 +165,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                 aria-pressed={active}
                 onClick={() => setCategory(key)}
                 className={`shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold whitespace-nowrap border transition-colors ${FOCUS} ${
-                  active ? 'bg-[#042A1D] border-[#042A1D] text-white' : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100'
+                  active ? 'bg-[#0C5A91] border-[#0C5A91] text-white shadow-sm' : 'bg-white border-[#0C5A91]/15 text-neutral-700 hover:border-[#0C5A91]/40 hover:bg-[#EAF4FB]'
                 }`}
               >
                 {label} <span className={active ? 'text-[#A4D65E]' : 'text-neutral-500'}>{count}</span>
@@ -196,7 +196,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
             return (
               <article
                 key={std.id}
-                className="shrink-0 snap-start w-[82%] max-w-[320px] sm:max-w-none sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] flex flex-col bg-white rounded-2xl border border-neutral-200 hover:border-[#3E7D25] transition-colors"
+                className="shrink-0 snap-start w-[82%] max-w-[320px] sm:max-w-none sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] flex flex-col bg-white rounded-2xl border border-neutral-200 hover:border-[#0C5A91] transition-colors"
               >
                 <div onClick={() => openStandard(std)} className="p-4 flex-1 flex flex-col cursor-pointer">
                   <div className="flex items-start justify-between gap-2 mb-3">
@@ -208,7 +208,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                     )}
                   </div>
 
-                  <p className="text-xs font-black text-[#3E7D25] break-words">{std.code}</p>
+                  <p className="text-xs font-black text-[#0C5A91] break-words">{std.code}</p>
                   <h3 className="mt-0.5 text-base font-black text-neutral-900 leading-snug">
                     <button type="button" className={`text-left ${FOCUS}`}>{std.name}</button>
                   </h3>
@@ -235,7 +235,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                   <button
                     type="button"
                     onClick={() => openStandard(std)}
-                    className={`flex-1 min-h-11 rounded-xl bg-[#042A1D] hover:bg-[#3E7D25] text-white text-sm font-bold transition-colors ${FOCUS}`}
+                    className={`flex-1 min-h-11 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold transition-colors ${FOCUS}`}
                   >
                     Read guide
                   </button>
@@ -244,7 +244,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                       type="button"
                       onClick={() => onOpenEnquiry(std.name)}
                       aria-label={`Enquire about ${std.name}`}
-                      className={`min-h-11 px-4 rounded-xl border border-neutral-200 text-emerald-800 text-sm font-bold hover:bg-emerald-50 ${FOCUS}`}
+                      className={`min-h-11 px-4 rounded-xl border border-[#0C5A91]/20 text-[#0C5A91] text-sm font-bold hover:bg-[#EAF4FB] ${FOCUS}`}
                     >
                       {BUSINESS.enquiryLabel}
                     </button>
@@ -274,13 +274,13 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <p className="text-base font-bold text-emerald-950">{BUSINESS.footer}</p>
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#0C5A91]/20 bg-[#EAF4FB] p-5">
+          <p className="text-base font-bold text-[#012B53]">{BUSINESS.footer}</p>
           {onOpenEnquiry && (
             <button
               type="button"
               onClick={() => onOpenEnquiry()}
-              className={`w-full sm:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-[#3E7D25] hover:bg-[#042A1D] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors ${FOCUS}`}
+              className={`w-full sm:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors ${FOCUS}`}
             >
               {BUSINESS.cta} <ArrowRight className="w-4 h-4" />
             </button>
