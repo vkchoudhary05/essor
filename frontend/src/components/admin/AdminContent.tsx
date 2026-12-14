@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { FileEdit, CheckCircle, Save, ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle, Save } from 'lucide-react';
 import { CMSContent, AdminUser } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 
 interface AdminContentProps {
   cms: CMSContent;
@@ -17,22 +17,27 @@ export const AdminContent: React.FC<AdminContentProps> = ({
   const [formData, setFormData] = useState<CMSContent>({ ...cms });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    setFormData({ ...cms });
+  }, [cms]);
+
   const canEdit = ['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER'].includes(currentUser.role);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) {
-      alert('Your current role does not have permission to modify CMS configuration.');
+      setToastMessage('Your current role does not have permission to modify CMS configuration.');
       return;
     }
 
     try {
-      StorageService.saveCMSContent(formData, currentUser);
-      onRefresh();
+      await BackendApiService.saveCMSContent(formData, currentUser);
+      await onRefresh();
       setToastMessage('Global website copy and contact configuration saved');
       setTimeout(() => setToastMessage(null), 3000);
     } catch (e: any) {
-      alert(e?.message || 'Failed to update CMS content');
+      setToastMessage(e?.message || 'Failed to update CMS content');
+      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 

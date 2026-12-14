@@ -16,6 +16,7 @@ import { auditLogRouter } from './auditLog.routes';
 import { aiRouter } from './ai.routes';
 import { dbRouter } from './db.routes';
 import { guidanceRouter } from './guidance.routes';
+import { documentRouter } from './document.routes';
 
 export const apiRouter = Router();
 
@@ -50,6 +51,7 @@ apiRouter.use('/audit-logs', auditLogRouter);
 apiRouter.use('/ai', aiRouter);
 apiRouter.use('/db', dbRouter);
 apiRouter.use('/guidance', guidanceRouter);
+apiRouter.use('/documents', documentRouter);
 
 // 3. OpenAPI 3.0 Documentation Specification
 apiRouter.get('/openapi.json', (_req: Request, res: Response) => {
@@ -64,13 +66,21 @@ apiRouter.get('/openapi.json', (_req: Request, res: Response) => {
     paths: {
       '/health': { get: { summary: 'System health check & server uptime' } },
       '/stats': { get: { summary: 'Calculated operational metrics for dashboard widgets' } },
-      '/auth/me': { get: { summary: 'Retrieve active persona profile' } },
-      '/auth/switch-role': { post: { summary: 'Simulate switching between RBAC user roles' } },
-      '/auth/login': { post: { summary: 'Authenticate or initialize client user' } },
+      '/auth/setup-status': { get: { summary: 'Check whether initial admin setup is required' } },
+      '/auth/setup-admin': { post: { summary: 'Claim initial SUPER_ADMIN account credentials' } },
+      '/auth/login': { post: { summary: 'Authenticate user and issue JWT bearer token' } },
+      '/auth/logout': { post: { summary: 'Revoke active JWT bearer token' } },
+      '/auth/me': { get: { summary: 'Retrieve active authenticated user profile' } },
+      '/auth/switch-role': { post: { summary: 'Switch active role (SUPER_ADMIN only)' } },
+      '/auth/users': {
+        get: { summary: 'List registered portal users (Admin only)' },
+        post: { summary: 'Provision a new portal user account (Admin only)' }
+      },
       '/enquiries': { 
         get: { summary: 'List all inbound lead enquiries' },
-        post: { summary: 'Submit client consultation enquiry' }
+        post: { summary: 'Submit client or student enquiry with email dispatch' }
       },
+      '/enquiries/email-logs': { get: { summary: 'List outbound enquiry email dispatch logs' } },
       '/enquiries/{id}/status': { patch: { summary: 'Update enquiry status workflow' } },
       '/enquiries/{id}/notes': { post: { summary: 'Add internal consultant follow-up note' } },
       '/enquiries/export/csv': { get: { summary: 'Export enquiries as CSV' } },
@@ -101,6 +111,10 @@ apiRouter.get('/openapi.json', (_req: Request, res: Response) => {
       '/certificates': { get: { summary: 'Master registry of issued certificates' } },
       '/certificates/verify/{certNumber}': { get: { summary: 'Verify certificate authenticity and increment view count' } },
       '/certificates/{id}/revoke': { patch: { summary: 'Revoke certificate with justification' } },
+      '/documents': {
+        get: { summary: 'List compliance documents scoped by tenant' },
+        post: { summary: 'Create or update compliance document' }
+      },
       '/services': { 
         get: { summary: 'List all service categories and deliverables' },
         post: { summary: 'Create or update consulting service' }

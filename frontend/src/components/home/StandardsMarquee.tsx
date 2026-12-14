@@ -1,33 +1,47 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { AUDIT_STANDARDS, AuditStandard } from '../../data/standardsData';
 import { CertificationBadge } from './CertificationBadge';
 import { StandardDetailModal } from './StandardDetailModal';
-import { Award, ShieldCheck, ArrowRight, ChevronLeft, ChevronRight, BadgeCheck, Briefcase, ClipboardCheck, Headset } from 'lucide-react';
+import {
+  Award,
+  ShieldCheck,
+  ArrowRight,
+  BadgeCheck,
+  Briefcase,
+  ClipboardCheck,
+  Headset,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play
+} from 'lucide-react';
 
-/* ---- EDIT: your business wording ---- */
 const BUSINESS = {
   heading: 'Get audit-ready with certified, experienced auditors',
-  intro: 'Essor Compliance Solutions offers expert audit and certification support, from your first gap analysis to the final audit, across GFSI, ISO, hygiene, statutory and dietary schemes.',
+  intro: 'Essor Compliance Solutions offers expert audit and certification support, from your first gap analysis to the final audit, across all 17 GFSI, ISO, hygiene, statutory and dietary schemes.',
   footer: 'Not sure which scheme you need? Our auditors can guide you.',
   cta: 'Talk to an auditor',
   enquiryLabel: 'Enquire',
 };
 
-/* ---- EDIT: keep only the points that are true for your team ---- */
 const TRUST_POINTS = [
-  { Icon: BadgeCheck, title: 'Certified auditors', text: 'Guidance from qualified lead auditors' },
-  { Icon: Briefcase, title: 'Experienced audit team', text: 'Practical, on-site food industry know-how' },
+  { Icon: BadgeCheck, title: 'Certified auditors', text: 'IRCA & Exemplar Global certified lead auditors across GFSI, ISO, FSSAI & EIA', path: '/team' },
+  { Icon: Briefcase, title: 'Experienced audit team', text: 'Practical, on-site food industry & export inspection know-how' },
   { Icon: ClipboardCheck, title: 'Mock audits and gap analysis', text: 'Find and fix issues before audit day' },
   { Icon: Headset, title: 'End-to-end support', text: 'Documents, training and corrective actions' },
 ];
 
-/* ---- Scheme version notes, checked December 2026. Review every few months. ---- */
+/* Latest scheme version notes as of December 2026 */
 const VERSION_NOTES: { match: RegExp; note: string }[] = [
-  { match: /FSSC/i, note: 'V7 audits required from 1 May 2027' },
-  { match: /ISO\s*22000/i, note: '2018 edition + Amendment 1:2024' },
-  { match: /BRCGS.*Food/i, note: 'Issue 9 current; Issue 10 planned 2027' },
-  { match: /\bSQF\b/i, note: 'Edition 10 audits expected from 2 Jan 2027' },
-  { match: /\bIFS\b.*Food/i, note: 'Version 8 current' },
+  { match: /FSSC/i, note: 'V7 published May 2026 (upgrades May 2027–Apr 2028)' },
+  { match: /ISO\s*(22000|9001|14001|45001)/i, note: 'Current edition + Amendment 1:2024 (Climate Action)' },
+  { match: /BRCGS.*Food/i, note: 'Issue 9 active; Issue 10 technical prep' },
+  { match: /\bSQF\b/i, note: 'Edition 10 audits start 1 Jan 2027' },
+  { match: /\bIFS\b.*Food/i, note: 'Version 8 (Doctrine V5 — Apr 2026)' },
+  { match: /\bEIA\b/i, note: 'EIC / IDP export unit approval & health certificates' },
+  { match: /\bFSSAI\b/i, note: 'FoSCoS Schedule 4, Hygiene Rating & FoSTaC' },
+  { match: /HACCP/i, note: 'Codex Alimentarius CXC 1-1969 (Rev. 2023)' },
+  { match: /USDA.*ORGANIC/i, note: 'USDA NOP SOE & India NPOP compliance' },
 ];
 
 const getVersionNote = (std: AuditStandard) =>
@@ -36,7 +50,7 @@ const getVersionNote = (std: AuditStandard) =>
 type Category = 'ALL' | 'GFSI' | 'ISO' | 'HYGIENE' | 'SPECIALIZED';
 
 const CATEGORIES: { key: Category; label: string }[] = [
-  { key: 'ALL', label: 'All' },
+  { key: 'ALL', label: 'All schemes' },
   { key: 'GFSI', label: 'GFSI benchmarked' },
   { key: 'ISO', label: 'ISO' },
   { key: 'HYGIENE', label: 'Hygiene and statutory' },
@@ -44,6 +58,7 @@ const CATEGORIES: { key: Category; label: string }[] = [
 ];
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]';
+const CARD_STEP_PX = 310;
 
 interface StandardsMarqueeProps {
   onNavigate?: (path: string) => void;
@@ -53,59 +68,108 @@ interface StandardsMarqueeProps {
 export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, onOpenEnquiry }) => {
   const [selected, setSelected] = useState<AuditStandard | null>(null);
   const [category, setCategory] = useState<Category>('ALL');
-  const [edges, setEdges] = useState({ left: false, right: false });
-  const [dragging, setDragging] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [isUserInteracting, setIsUserInteracting] = useState(false);
 
-  const trackRef = useRef<HTMLDivElement>(null);
-  const drag = useRef({ active: false, moved: false, x: 0, scroll: 0 });
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const resumeTimerRef = useRef<number | null>(null);
 
   const standards = useMemo(
     () => AUDIT_STANDARDS.filter((s) => category === 'ALL' || s.category === category),
     [category]
   );
 
-  const updateEdges = useCallback(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    setEdges({
-      left: el.scrollLeft > 10,
-      right: el.scrollLeft < el.scrollWidth - el.clientWidth - 10,
-    });
+  // Duplicate track so right-to-left auto-scroll wraps seamlessly without jumps, starting with #1 at the left.
+  const carouselItems = useMemo(() => {
+    const base = standards.length < 5 ? [...standards, ...standards] : standards;
+    return [...base, ...base];
+  }, [standards]);
+
+  const pauseBrieflyAfterManualControl = useCallback(() => {
+    setIsUserInteracting(true);
+    if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = window.setTimeout(() => {
+      setIsUserInteracting(false);
+    }, 3200);
   }, []);
 
+  // Reset scroll to the first scheme cleanly when switching category tabs
   useEffect(() => {
-    trackRef.current?.scrollTo({ left: 0 });
-    updateEdges();
-    window.addEventListener('resize', updateEdges);
-    return () => window.removeEventListener('resize', updateEdges);
-  }, [standards, updateEdges]);
-
-  const scrollByPage = (dir: 1 | -1) => {
-    const el = trackRef.current;
-    el?.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
-  };
-
-  /* Mouse drag only. Touch screens use native swiping. */
-  const onPointerDown = (e: React.PointerEvent) => {
-    drag.current.moved = false;
-    if (e.pointerType !== 'mouse' || e.button !== 0 || !trackRef.current) return;
-    drag.current = { active: true, moved: false, x: e.clientX, scroll: trackRef.current.scrollLeft };
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d.active || !trackRef.current) return;
-    const walk = e.clientX - d.x;
-    if (Math.abs(walk) > 5 && !d.moved) {
-      d.moved = true;
-      setDragging(true);
+    const el = scrollerRef.current;
+    if (el) {
+      el.scrollLeft = 0;
     }
-    if (d.moved) trackRef.current.scrollLeft = d.scroll - walk;
+    setActiveIndex(0);
+  }, [category]);
+
+  // Continuous right-to-left automatic scroll (glides right -> left smoothly via native scrollLeft)
+  useEffect(() => {
+    if (!isAutoPlaying || isUserInteracting) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let rafId = 0;
+    const step = () => {
+      const el = scrollerRef.current;
+      if (el) {
+        const halfWidth = el.scrollWidth / 2;
+        if (halfWidth > 0) {
+          el.scrollLeft += 0.65;
+          if (el.scrollLeft >= halfWidth) {
+            el.scrollLeft -= halfWidth;
+          }
+          const idx = Math.round((el.scrollLeft % halfWidth) / CARD_STEP_PX) % standards.length;
+          setActiveIndex((prev) => (prev === idx ? prev : idx));
+        }
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isAutoPlaying, isUserInteracting, standards.length]);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
+
+  const handleManualScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || standards.length === 0) return;
+    const halfWidth = el.scrollWidth / 2;
+    if (halfWidth > 0) {
+      const idx = Math.round((el.scrollLeft % halfWidth) / CARD_STEP_PX) % standards.length;
+      setActiveIndex(idx);
+    }
   };
 
-  const endDrag = () => {
-    drag.current.active = false;
-    setDragging(false);
+  const scrollByDirection = (direction: 'left' | 'right') => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    pauseBrieflyAfterManualControl();
+    const halfWidth = el.scrollWidth / 2;
+    if (direction === 'left' && el.scrollLeft < CARD_STEP_PX && halfWidth > 0) {
+      el.scrollLeft += halfWidth;
+    } else if (direction === 'right' && halfWidth > 0 && el.scrollLeft >= halfWidth) {
+      el.scrollLeft -= halfWidth;
+    }
+    el.scrollBy({
+      left: direction === 'right' ? CARD_STEP_PX : -CARD_STEP_PX,
+      behavior: 'smooth',
+    });
+  };
+
+  const jumpToIndex = (idx: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    pauseBrieflyAfterManualControl();
+    setActiveIndex(idx);
+    el.scrollTo({
+      left: idx * CARD_STEP_PX,
+      behavior: 'smooth',
+    });
   };
 
   const openStandard = (std: AuditStandard) => {
@@ -131,7 +195,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
             <button
               type="button"
               onClick={() => onNavigate('/standards')}
-              className={`self-start md:self-auto shrink-0 min-h-11 flex items-center gap-1.5 text-sm font-bold text-[#0C5A91] hover:text-[#012B53] hover:underline ${FOCUS}`}
+              className={`self-start md:self-auto shrink-0 min-h-11 flex items-center gap-1.5 text-sm font-bold text-[#0C5A91] hover:text-[#012B53] hover:underline whitespace-nowrap ${FOCUS}`}
             >
               View all {AUDIT_STANDARDS.length} schemes <ArrowRight className="w-4 h-4" />
             </button>
@@ -142,19 +206,30 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
           className="mb-6 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-1 overflow-hidden rounded-2xl p-2"
           style={{ background: 'linear-gradient(120deg, #012B53 0%, #0C5A91 55%, #1373AE 100%)' }}
         >
-          {TRUST_POINTS.map(({ Icon, title, text }) => (
+          {TRUST_POINTS.map(({ Icon, title, text, path }) => (
             <li key={title} className="flex gap-3 p-4">
               <Icon className="w-6 h-6 shrink-0" style={{ color: '#B7E56F' }} aria-hidden="true" />
               <div>
-                <p className="text-sm font-black" style={{ color: '#FFFFFF' }}>{title}</p>
+                {path && onNavigate ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(path)}
+                    className={`text-left text-sm font-black hover:underline cursor-pointer ${FOCUS}`}
+                    style={{ color: '#FFFFFF' }}
+                  >
+                    {title}
+                  </button>
+                ) : (
+                  <p className="text-sm font-black" style={{ color: '#FFFFFF' }}>{title}</p>
+                )}
                 <p className="mt-0.5 text-sm" style={{ color: '#E6F4EC' }}>{text}</p>
               </div>
             </li>
           ))}
         </ul>
 
-        {/* Filters: scroll on phones, wrap on larger screens */}
-        <div className="mb-5 flex gap-2 overflow-x-auto sm:flex-wrap p-1 [scrollbar-width:none]">
+        {/* Category Filter Tabs */}
+        <div className="mb-4 flex gap-2 overflow-x-auto sm:flex-wrap p-1 [scrollbar-width:none]">
           {CATEGORIES.map(({ key, label }) => {
             const active = category === key;
             const count = key === 'ALL' ? AUDIT_STANDARDS.length : AUDIT_STANDARDS.filter((s) => s.category === key).length;
@@ -168,110 +243,180 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                   active ? 'bg-[#0C5A91] border-[#0C5A91] text-white shadow-sm' : 'bg-white border-[#0C5A91]/15 text-neutral-700 hover:border-[#0C5A91]/40 hover:bg-[#EAF4FB]'
                 }`}
               >
-                {label} <span className={active ? 'text-[#A4D65E]' : 'text-neutral-500'}>{count}</span>
+                {label} <span className={`tabular-nums ${active ? 'text-[#A4D65E]' : 'text-neutral-500'}`}>{count}</span>
               </button>
             );
           })}
         </div>
 
+        {/* Status Bar above Carousel */}
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs text-neutral-500">
+          <span className="inline-flex items-center gap-2 font-semibold text-[#012B53]">
+            <span className="relative flex h-2 w-2">
+              <span className={`absolute inline-flex h-full w-full rounded-full bg-[#3E7D25] ${isAutoPlaying ? 'animate-ping opacity-75' : 'opacity-0'}`} />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3E7D25]" />
+            </span>
+            <span>{standards.length} schemes · Scroll, swipe, or use arrows</span>
+          </span>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/standards')}
+              className="font-bold text-[#0C5A91] hover:underline cursor-pointer"
+            >
+              Open full directory →
+            </button>
+          )}
+        </div>
+
+        {/* Auto-Scrolling + User-Scrollable Carousel with Edge Arrows */}
         <div
-          ref={trackRef}
-          onScroll={updateEdges}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerLeave={endDrag}
-          onClickCapture={(e) => {
-            if (drag.current.moved) {
-              e.stopPropagation();
-              drag.current.moved = false;
-            }
-          }}
-          className={`flex gap-3 sm:gap-4 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-            dragging ? 'cursor-grabbing select-none' : 'snap-x snap-mandatory md:cursor-grab'
-          }`}
+          className="relative group"
+          onMouseEnter={() => setIsUserInteracting(true)}
+          onMouseLeave={() => setIsUserInteracting(false)}
+          onTouchStart={() => setIsUserInteracting(true)}
+          onTouchEnd={pauseBrieflyAfterManualControl}
         >
-          {standards.map((std) => {
-            const note = getVersionNote(std);
-            return (
-              <article
-                key={std.id}
-                className="shrink-0 snap-start w-[82%] max-w-[320px] sm:max-w-none sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] flex flex-col bg-white rounded-2xl border border-neutral-200 hover:border-[#0C5A91] transition-colors"
-              >
-                <div onClick={() => openStandard(std)} className="p-4 flex-1 flex flex-col cursor-pointer">
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <CertificationBadge badgeType={std.badgeType} size="md" />
-                    {std.gfsiBenchmarked && (
-                      <span className="flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-1">
-                        <ShieldCheck className="w-3.5 h-3.5" /> GFSI
-                      </span>
+          {/* Left Edge Arrow */}
+          <button
+            type="button"
+            onClick={() => scrollByDirection('left')}
+            aria-label="Scroll schemes left"
+            className="hidden sm:flex items-center justify-center absolute -left-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-white/95 border border-neutral-200 text-[#012B53] shadow-lg hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-all cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          {/* Horizontal Scroll Track */}
+          <div
+            ref={scrollerRef}
+            onScroll={handleManualScroll}
+            className="flex gap-4 overflow-x-auto scroll-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {carouselItems.map((std, idx) => {
+              const note = getVersionNote(std);
+              const isClone = idx >= standards.length;
+              return (
+                <article
+                  key={`${std.id}-${idx}`}
+                  aria-hidden={isClone}
+                  className="w-[270px] sm:w-[294px] shrink-0 flex flex-col bg-white rounded-2xl border border-neutral-200 hover:border-[#0C5A91] hover:shadow-lg transition-all shadow-2xs"
+                >
+                  <div onClick={() => openStandard(std)} className="p-4 flex-1 flex flex-col cursor-pointer">
+                    <div className="flex items-start justify-between gap-2 mb-2.5">
+                      <CertificationBadge badgeType={std.badgeType} size="md" />
+                      <div className="text-right text-[11px] text-neutral-500 font-semibold">
+                        <span>{std.categoryLabel}</span>
+                        {std.gfsiBenchmarked && (
+                          <span className="mt-1 flex items-center justify-end gap-1 font-bold text-emerald-800">
+                            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> GFSI
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] font-black text-[#0C5A91] break-words">{std.code}</p>
+                    <h3 className="mt-0.5 text-sm font-black text-neutral-900 leading-snug line-clamp-1">
+                      {std.name}
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-600 line-clamp-2">{std.tagline}</p>
+
+                    {note && (
+                      <p className="mt-2.5 flex gap-1.5 text-[11px] font-semibold text-amber-900 bg-amber-50 rounded-lg p-2 line-clamp-2">
+                        <Award className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
+                        <span>{note}</span>
+                      </p>
                     )}
                   </div>
 
-                  <p className="text-xs font-black text-[#0C5A91] break-words">{std.code}</p>
-                  <h3 className="mt-0.5 text-base font-black text-neutral-900 leading-snug">
-                    <button type="button" className={`text-left ${FOCUS}`}>{std.name}</button>
-                  </h3>
-                  <p className="mt-1.5 text-sm text-neutral-600 line-clamp-3">{std.tagline}</p>
-
-                  {note && (
-                    <p className="mt-3 flex gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 rounded-lg p-2">
-                      <Award className="w-3.5 h-3.5 shrink-0 mt-px" /> {note}
-                    </p>
-                  )}
-
-                  <ul className="mt-3 flex flex-wrap gap-1.5">
-                    {std.targetIndustries.slice(0, 2).map((ind) => (
-                      <li key={ind} className="text-xs px-2 py-1 rounded-md bg-neutral-100 text-neutral-600">{ind}</li>
-                    ))}
-                  </ul>
-
-                  <p className="mt-auto pt-3 text-xs text-neutral-500">
-                    Typical preparation: <strong className="text-neutral-900">{std.typicalTimeline}</strong>
-                  </p>
-                </div>
-
-                <div className="p-3 border-t border-neutral-100 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openStandard(std)}
-                    className={`flex-1 min-h-11 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold transition-colors ${FOCUS}`}
-                  >
-                    Read guide
-                  </button>
-                  {onOpenEnquiry && (
+                  <div className="px-3 py-2.5 border-t border-neutral-100 flex gap-2">
                     <button
                       type="button"
-                      onClick={() => onOpenEnquiry(std.name)}
-                      aria-label={`Enquire about ${std.name}`}
-                      className={`min-h-11 px-4 rounded-xl border border-[#0C5A91]/20 text-[#0C5A91] text-sm font-bold hover:bg-[#EAF4FB] ${FOCUS}`}
+                      tabIndex={isClone ? -1 : 0}
+                      onClick={() => openStandard(std)}
+                      className={`flex-1 min-h-9 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-xs font-bold transition-colors whitespace-nowrap ${FOCUS}`}
                     >
-                      {BUSINESS.enquiryLabel}
+                      Read guide
                     </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                    {onOpenEnquiry && (
+                      <button
+                        type="button"
+                        tabIndex={isClone ? -1 : 0}
+                        onClick={() => onOpenEnquiry(std.name)}
+                        aria-label={`Enquire about ${std.name}`}
+                        className={`min-h-9 px-3 rounded-xl border border-[#0C5A91]/20 text-[#0C5A91] text-xs font-bold hover:bg-[#EAF4FB] whitespace-nowrap ${FOCUS}`}
+                      >
+                        {BUSINESS.enquiryLabel}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Right Edge Arrow */}
+          <button
+            type="button"
+            onClick={() => scrollByDirection('right')}
+            aria-label="Scroll schemes right"
+            className="hidden sm:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-white/95 border border-neutral-200 text-[#012B53] shadow-lg hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-all cursor-pointer"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
         </div>
 
-        <div className="mt-4 flex justify-end">
-          <div className="flex gap-2">
-            {([[-1, ChevronLeft, edges.left, 'Previous schemes'], [1, ChevronRight, edges.right, 'Next schemes']] as const).map(
-              ([dir, Icon, enabled, label]) => (
+        {/* Bottom Arrow + Small Indicator Buttons Control Bar */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => scrollByDirection('left')}
+            aria-label="Previous scheme"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="flex flex-wrap items-center justify-center gap-1.5" role="tablist" aria-label="Scheme carousel slides">
+            {standards.map((std, idx) => {
+              const isActive = idx === activeIndex;
+              return (
                 <button
-                  key={label}
+                  key={std.id}
                   type="button"
-                  aria-label={label}
-                  disabled={!enabled}
-                  onClick={() => scrollByPage(dir)}
-                  className={`w-11 h-11 rounded-full border border-neutral-300 bg-white flex items-center justify-center disabled:opacity-35 ${FOCUS}`}
-                >
-                  <Icon className="w-5 h-5" />
-                </button>
-              )
-            )}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Jump to ${std.name}`}
+                  title={std.name}
+                  onClick={() => jumpToIndex(idx)}
+                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                    isActive
+                      ? 'w-6 bg-[#0C5A91]'
+                      : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                />
+              );
+            })}
           </div>
+
+          <button
+            type="button"
+            onClick={() => scrollByDirection('right')}
+            aria-label="Next scheme"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAutoPlaying((p) => !p)}
+            aria-label={isAutoPlaying ? 'Pause automatic scrolling' : 'Resume automatic scrolling'}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 text-[11px] font-bold text-[#012B53] hover:bg-[#EAF4FB] transition-colors cursor-pointer"
+          >
+            {isAutoPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            <span>{isAutoPlaying ? 'Pause' : 'Auto'}</span>
+          </button>
         </div>
 
         <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#0C5A91]/20 bg-[#EAF4FB] p-5">
@@ -280,7 +425,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
             <button
               type="button"
               onClick={() => onOpenEnquiry()}
-              className={`w-full sm:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors ${FOCUS}`}
+              className={`w-full sm:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${FOCUS}`}
             >
               {BUSINESS.cta} <ArrowRight className="w-4 h-4" />
             </button>

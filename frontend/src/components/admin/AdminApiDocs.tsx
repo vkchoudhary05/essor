@@ -42,9 +42,11 @@ export const AdminApiDocs: React.FC = () => {
 
   const endpoints = [
     {
-      group: 'Core & Health',
+      group: 'Core, Auth & Health',
       items: [
         { method: 'GET', path: '/api/v1/health', desc: 'System health check and live server uptime', body: null },
+        { method: 'GET', path: '/api/v1/auth/setup-status', desc: 'Check initial admin credential setup status', body: null },
+        { method: 'GET', path: '/api/v1/auth/me', desc: 'Retrieve active authenticated JWT user profile', body: null },
         { method: 'GET', path: '/api/v1/stats', desc: 'Calculated operational metrics for dashboard widgets', body: null },
         { method: 'GET', path: '/api/v1/openapi.json', desc: 'OpenAPI 3.0 specification contract', body: null }
       ]
@@ -57,17 +59,18 @@ export const AdminApiDocs: React.FC = () => {
       ]
     },
     {
-      group: 'Audits & Company Visits',
+      group: 'Audits, Visits & Documents',
       items: [
         { method: 'GET', path: '/api/v1/visits', desc: 'List company visits and audit records', body: null },
-        { method: 'POST', path: '/api/v1/visits', desc: 'Schedule a facility gap assessment or mock audit', body: { organizationId: 'org-1', organizationName: 'AgroNutri Global Exports', scheduledDate: new Date().toISOString(), visitType: 'MOCK_AUDIT' } }
+        { method: 'GET', path: '/api/v1/documents', desc: 'List tenant-scoped compliance documents and reports', body: null },
+        { method: 'POST', path: '/api/v1/visits', desc: 'Schedule a facility gap assessment or mock audit', body: { id: 'vst-demo-1', visitReference: 'ECS-VST-DEMO-1', organizationId: 'org-1', organizationName: 'AgroNutri Global Exports', siteId: 'site-1', scheduledDate: new Date().toISOString(), visitType: 'MOCK_AUDIT' } }
       ]
     },
     {
       group: 'Corrective Actions (CAPA)',
       items: [
         { method: 'GET', path: '/api/v1/capa', desc: 'Query open, in-progress, and overdue CAPAs', body: null },
-        { method: 'POST', path: '/api/v1/capa', desc: 'Log non-conformance action requirement', body: { organizationId: 'org-1', findingTitle: 'CCP-2 Calibration Variance', severity: 'MAJOR', dueDate: new Date(Date.now() + 86400000 * 7).toISOString() } }
+        { method: 'POST', path: '/api/v1/capa', desc: 'Log non-conformance action requirement', body: { id: 'capa-demo-1', organizationId: 'org-1', siteId: 'site-1', findingTitle: 'CCP-2 Calibration Variance', severity: 'MAJOR', dueDate: new Date(Date.now() + 86400000 * 7).toISOString() } }
       ]
     },
     {
@@ -79,11 +82,11 @@ export const AdminApiDocs: React.FC = () => {
       ]
     },
     {
-      group: 'Inbound Lead Pipeline & Enquiries',
+      group: 'Inbound Lead Pipeline & Email Dispatch',
       items: [
         { method: 'GET', path: '/api/v1/enquiries', desc: 'Inbound lead pipeline with filter states', body: null },
-        { method: 'POST', path: '/api/v1/enquiries', desc: 'Ingest new consultation request with auto ECS reference', body: { name: 'Gaurav K.', email: 'gaurav@example.com', companyName: 'SpiceCraft India', message: 'Requesting FSSC 22000 readiness review.' } },
-        { method: 'GET', path: '/api/v1/enquiries/export/csv', desc: 'Export inbound leads in standardized CSV format', body: null }
+        { method: 'GET', path: '/api/v1/enquiries/email-logs', desc: 'Automated outbound email dispatch audit logs', body: null },
+        { method: 'POST', path: '/api/v1/enquiries', desc: 'Ingest new consultation request with auto ECS reference and email dispatch', body: { name: 'Gaurav K.', email: 'gaurav@example.com', companyName: 'SpiceCraft India', privacyAcknowledged: true, message: 'Requesting FSSC 22000 readiness review.' } }
       ]
     }
   ];
@@ -92,9 +95,13 @@ export const AdminApiDocs: React.FC = () => {
     setIsLoading(true);
     setTestResult(null);
     try {
+      const token = BackendApiService.getToken();
       const res = await fetch(getApiUrl(item.path), {
         method: item.method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: item.body ? JSON.stringify(item.body) : undefined
       });
       const data = await res.json();
@@ -108,7 +115,7 @@ export const AdminApiDocs: React.FC = () => {
 
   const handleCopyCurl = (item: { method: string; path: string; body: any }) => {
     const origin = API_ROOT_URL || window.location.origin;
-    let curl = `curl -X ${item.method} "${origin}${item.path}"`;
+    let curl = `curl -X ${item.method} "${origin}${item.path}" \\\n  -H "Authorization: Bearer $JWT_TOKEN"`;
     if (item.body) {
       curl += ` \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(item.body)}'`;
     }

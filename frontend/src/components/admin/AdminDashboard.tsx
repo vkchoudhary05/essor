@@ -1,22 +1,19 @@
-import React, { useMemo } from 'react';
-import { 
-  Inbox, 
-  TrendingUp, 
-  Users, 
-  Layers, 
-  GraduationCap, 
-  Clock, 
-  ArrowRight, 
-  CheckCircle,
-  FileText,
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Inbox,
+  TrendingUp,
+  Users,
+  GraduationCap,
+  Clock,
+  ArrowRight,
   AlertCircle,
   Building2,
   FileCheck,
   AlertTriangle,
   Award
 } from 'lucide-react';
-import { Enquiry, ServiceItem, TrainingCourse, EnquiryStatus, Organization, CompanyVisit, TrainingSession, Certificate, CorrectiveAction } from '../../types';
-import { StorageService } from '../../services/storage';
+import { Enquiry, ServiceItem, TrainingCourse, EnquiryStatus } from '../../types';
+import { BackendApiService } from '../../services/api';
 
 interface AdminDashboardProps {
   enquiries: Enquiry[];
@@ -28,34 +25,50 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   enquiries,
-  services,
-  courses,
   onSelectEnquiry,
   onNavigateToSection
 }) => {
-  // Real database calculations
-  const orgs = StorageService.getOrganizations();
-  const visits = StorageService.getVisits();
-  const sessions = StorageService.getSessions();
-  const certificates = StorageService.getCertificates();
-  const capas = StorageService.getCAPAs();
+  const [stats, setStats] = useState({
+    totalOrgs: 0,
+    totalSites: 0,
+    upcomingVisits: 0,
+    visitsAwaitingReview: 0,
+    scheduledSessions: 0,
+    pendingApprovals: 0,
+    issuedCerts: 0,
+    openCapas: 0,
+    overdueCapas: 0,
+    newEnquiries: 0,
+    totalEnquiries: enquiries.length
+  });
 
-  const totalOrgs = orgs.length;
-  const totalSites = orgs.reduce((acc, o) => acc + o.sites.length, 0);
+  useEffect(() => {
+    let active = true;
+    BackendApiService.getStats()
+      .then((data) => {
+        if (active) setStats(data);
+      })
+      .catch(() => {
+        /* Keep zeroed metrics if stats endpoint unavailable */
+      });
+    return () => {
+      active = false;
+    };
+  }, [enquiries.length]);
 
-  const upcomingVisits = visits.filter(v => ['PLANNED', 'CONFIRMED'].includes(v.status)).length;
-  const visitsAwaitingReview = visits.filter(v => v.status === 'SUBMITTED_FOR_REVIEW').length;
-
-  const scheduledSessions = sessions.filter(s => ['PUBLISHED', 'IN_PROGRESS'].includes(s.status)).length;
-  const pendingApprovals = sessions.reduce((acc, s) => 
-    acc + s.enrollments.filter(e => e.completionStatus === 'SUBMITTED_FOR_APPROVAL').length, 0
-  );
-
-  const issuedCerts = certificates.filter(c => c.status === 'ISSUED').length;
-  const openCapas = capas.filter(c => c.status !== 'CLOSED').length;
-  const overdueCapas = capas.filter(c => c.isOverdue || (c.status !== 'CLOSED' && new Date(c.dueDate) < new Date())).length;
-  const newEnquiries = enquiries.filter(e => e.status === 'NEW').length;
-  const totalEnquiries = enquiries.length;
+  const {
+    totalOrgs,
+    totalSites,
+    upcomingVisits,
+    visitsAwaitingReview,
+    scheduledSessions,
+    pendingApprovals,
+    issuedCerts,
+    openCapas,
+    overdueCapas
+  } = stats;
+  const newEnquiries = enquiries.filter(e => e.status === 'NEW').length || stats.newEnquiries;
+  const totalEnquiries = enquiries.length || stats.totalEnquiries;
 
   const statusBreakdown = useMemo(() => {
     const counts: Record<EnquiryStatus, number> = {

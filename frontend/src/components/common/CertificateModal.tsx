@@ -17,7 +17,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const sampleCertNumber = 'ECSFSM-LA241116';
+  const sampleCertNumber = 'ECS/2026/TR-1022';
 
   return (
     <div 
@@ -54,33 +54,27 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         <div className="p-6 space-y-6">
           
           {/* Certificate Image Preview */}
-          <div className="relative rounded-xl overflow-hidden border-2 border-emerald-900/20 shadow-md bg-stone-50">
+          <div className="relative rounded-xl overflow-hidden border-2 border-[#C59B43]/60 shadow-md bg-[#0B2C52]">
             <CertificatePreview />
-            
-            {/* Live Verification Watermark Badge */}
-            <div className="absolute top-4 right-4 bg-emerald-900/90 text-white backdrop-blur-md px-3.5 py-1.5 rounded-full border border-emerald-400/50 text-xs font-bold flex items-center gap-1.5 shadow-lg">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Accredited & Verifiable</span>
-            </div>
           </div>
 
           {/* Certificate Details Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 bg-neutral-50 p-4 rounded-xl border border-neutral-200 text-xs">
             <div>
               <span className="text-neutral-500 block font-medium">Recipient Name:</span>
-              <span className="font-bold text-neutral-900 text-sm">Aarav Sharma</span>
+              <span className="font-bold text-neutral-900 text-sm">Swati Kulkarni</span>
             </div>
             <div>
               <span className="text-neutral-500 block font-medium">Training Program:</span>
-              <span className="font-bold text-neutral-900">FSMS Lead Auditor & HACCP</span>
+              <span className="font-bold text-neutral-900">Traceability &amp; Product Recall</span>
             </div>
             <div>
-              <span className="text-neutral-500 block font-medium">Accredited Standard:</span>
-              <span className="font-bold text-neutral-900">ISO 22000:2018 / Codex</span>
+              <span className="text-neutral-500 block font-medium">Delivery Mode:</span>
+              <span className="font-bold text-neutral-900">2 Days Virtual (VILT)</span>
             </div>
             <div>
-              <span className="text-neutral-500 block font-medium">CEU Credit Hours:</span>
-              <span className="font-bold text-neutral-900">40 Hours (Distinction)</span>
+              <span className="text-neutral-500 block font-medium">Authorized Signatory:</span>
+              <span className="font-bold text-neutral-900">Gourav Sharma</span>
             </div>
           </div>
 

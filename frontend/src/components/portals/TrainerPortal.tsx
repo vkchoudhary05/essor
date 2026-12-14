@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   GraduationCap, 
   Calendar, 
@@ -12,42 +12,69 @@ import {
   ChevronRight,
   Award,
   ArrowRight,
-  ShieldCheck
+  ShieldCheck,
+  Loader2,
+  LogOut
 } from 'lucide-react';
-import { User, TrainingSession, ParticipantEnrollment, AttendanceStatus } from '../../types';
-import { StorageService } from '../../services/storage';
+import { User, TrainingSession, AttendanceStatus } from '../../types';
+import { BackendApiService } from '../../services/api';
 
 interface TrainerPortalProps {
   currentUser: User;
   onNavigate: (path: string) => void;
+  onLogout?: () => void;
 }
 
-export const TrainerPortal: React.FC<TrainerPortalProps> = ({ currentUser, onNavigate }) => {
-  const [sessions, setSessions] = useState<TrainingSession[]>(StorageService.getSessions());
-  const [activeSessionId, setActiveSessionId] = useState<string>(sessions[0]?.id || '');
+export const TrainerPortal: React.FC<TrainerPortalProps> = ({ currentUser, onNavigate, onLogout }) => {
+  const [sessions, setSessions] = useState<TrainingSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadSessions = async () => {
+      setIsLoading(true);
+      try {
+        const data = await BackendApiService.getSessions();
+        if (!mounted) return;
+        setSessions(data);
+        if (data.length > 0) {
+          setActiveSessionId(prev => prev || data[0].id);
+        }
+      } catch (e: any) {
+        if (mounted) showToast(e?.message || 'Failed to load training sessions');
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    loadSessions();
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser.id]);
 
   const activeSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
 
-  const handleAttendance = (enrollmentId: string, status: AttendanceStatus) => {
+  const handleAttendance = async (enrollmentId: string, status: AttendanceStatus) => {
     if (!activeSession) return;
     try {
-      const updated = StorageService.recordAttendance(activeSession.id, enrollmentId, status, currentUser);
-      setSessions(StorageService.getSessions());
+      const updated = await BackendApiService.recordAttendance(activeSession.id, enrollmentId, status, currentUser);
+      setSessions(prev => prev.map(s => (s.id === updated.id ? updated : s)));
       showToast(`Marked ${status} for participant`);
     } catch (e: any) {
-      alert(e?.message || 'Failed to update attendance');
+      showToast(e?.message || 'Failed to update attendance');
     }
   };
 
-  const handleAssessment = (enrollmentId: string, score: number, remarks: string) => {
+  const handleAssessment = async (enrollmentId: string, score: number, remarks: string) => {
     if (!activeSession) return;
     try {
-      StorageService.recordAssessment(activeSession.id, enrollmentId, score, remarks, currentUser);
-      setSessions(StorageService.getSessions());
+      const updated = await BackendApiService.recordAssessment(activeSession.id, enrollmentId, score, remarks, currentUser);
+      setSessions(prev => prev.map(s => (s.id === updated.id ? updated : s)));
       showToast(`Recorded score ${score}% (Passing: ${activeSession.passingAssessmentScore}%)`);
     } catch (e: any) {
-      alert(e?.message || 'Failed to update assessment');
+      showToast(e?.message || 'Failed to update assessment');
     }
   };
 
@@ -55,6 +82,17 @@ export const TrainerPortal: React.FC<TrainerPortalProps> = ({ currentUser, onNav
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  if (isLoading) {
+    return (
+      <div className="w-full bg-[#F8FAFC] py-20 min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#012B53]">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading trainer sessions roster...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full bg-[#F8FAFC] py-10 min-h-screen">
@@ -93,7 +131,7 @@ export const TrainerPortal: React.FC<TrainerPortalProps> = ({ currentUser, onNav
             </div>
           </div>
 
-          <div className="flex items-center gap-4 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
+          <div className="flex flex-wrap items-center gap-4 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
             <div>
               <span className="text-[10px] text-neutral-400 block uppercase font-bold">Active Sessions</span>
               <strong className="text-lg font-mono text-white">{sessions.length}</strong>
@@ -104,6 +142,15 @@ export const TrainerPortal: React.FC<TrainerPortalProps> = ({ currentUser, onNav
                 {sessions.reduce((acc, s) => acc + s.enrollments.length, 0)}
               </strong>
             </div>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
 

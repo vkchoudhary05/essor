@@ -42,6 +42,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
   const [need, setNeed] = useState('');
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
+  const [emailFrom, setEmailFrom] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const update = (key: keyof typeof EMPTY_FORM, value: string | boolean) => setForm((f) => ({ ...f, [key]: value }));
@@ -66,7 +67,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
     setSending(true);
     try {
       const matched = services.find((s) => s.id === form.serviceId);
-      const { referenceNumber } = await BackendApiService.createEnquiry({
+      const isTrainingNeed = need === 'Student course' || need === 'Team training' || matched?.category === 'TRAINING';
+      const result = await BackendApiService.createEnquiry({
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone.trim() || undefined,
@@ -75,12 +77,15 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
         serviceId: form.serviceId || undefined,
         serviceTitle: matched?.title,
         auditStandard: form.auditStandard.trim() || undefined,
+        category: isTrainingNeed ? 'STUDENT_TRAINING' : 'BUSINESS',
+        enquiryType: need || undefined,
         preferredContactMethod: form.preferredContactMethod,
         message: [need && `Need: ${need}`, form.message.trim()].filter(Boolean).join('\n'),
         sourcePage: '/contact',
         privacyAcknowledged: form.privacyAcknowledged,
       });
-      setReference(referenceNumber);
+      setReference(result.referenceNumber);
+      setEmailFrom(result.emailFrom || (isTrainingNeed ? 'training@essorcompliance.com' : 'business@essorcompliance.com'));
     } catch {
       setError('We could not send your request. Please call +91 6395843850.');
     } finally {
@@ -135,7 +140,10 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
               <CheckCircle className="mx-auto h-10 w-10 text-[#3E7D25]" />
               <h3 className="mt-3 text-lg font-black">Requirement received</h3>
               <p className="mt-2 text-sm text-neutral-700">Your reference ID: <strong className="break-all">{reference}</strong></p>
-              <button type="button" onClick={() => { setForm(EMPTY_FORM); setNeed(''); setReference(null); }} className={`mt-3 min-h-11 text-sm font-bold text-[#012B53] underline ${FOCUS}`}>
+              {emailFrom && (
+                <p className="mt-1 text-xs text-neutral-600">Acknowledgement routed via <strong>{emailFrom}</strong></p>
+              )}
+              <button type="button" onClick={() => { setForm(EMPTY_FORM); setNeed(''); setReference(null); setEmailFrom(null); }} className={`mt-3 min-h-11 text-sm font-bold text-[#012B53] underline ${FOCUS}`}>
                 Send another requirement
               </button>
             </div>

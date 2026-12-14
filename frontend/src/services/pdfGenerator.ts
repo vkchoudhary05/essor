@@ -17,166 +17,196 @@ export class PDFGeneratorService {
     const pageWidth = 297;
     const pageHeight = 210;
 
-    // 1. Background wash & borders
-    doc.setFillColor(248, 250, 252);
+    // 1. Navy outer frame & warm parchment face
+    doc.setFillColor(11, 44, 82); // #0B2C52
     doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-    // Outer Forest Pine border
-    doc.setDrawColor(6, 46, 33); // #012B53
-    doc.setLineWidth(3);
-    doc.rect(10, 10, pageWidth - 20, pageHeight - 20, 'D');
+    doc.setFillColor(250, 246, 234); // #FAF6EA parchment
+    doc.rect(9, 9, pageWidth - 18, pageHeight - 18, 'F');
 
-    // Inner Metallic Emerald hairline border
-    doc.setDrawColor(16, 185, 129); // #10B981
-    doc.setLineWidth(0.8);
-    doc.rect(13, 13, pageWidth - 26, pageHeight - 26, 'D');
+    // Outer double gold filigree borders
+    doc.setDrawColor(197, 155, 67); // #C59B43
+    doc.setLineWidth(1.6);
+    doc.rect(10.5, 10.5, pageWidth - 21, pageHeight - 21, 'D');
 
-    // Decorative corner flourishes
-    doc.setFillColor(6, 46, 33);
-    const cornerSize = 4;
-    doc.rect(13, 13, cornerSize, cornerSize, 'F');
-    doc.rect(pageWidth - 13 - cornerSize, 13, cornerSize, cornerSize, 'F');
-    doc.rect(13, pageHeight - 13 - cornerSize, cornerSize, cornerSize, 'F');
-    doc.rect(pageWidth - 13 - cornerSize, pageHeight - 13 - cornerSize, cornerSize, cornerSize, 'F');
-
-    // 2. Header: ESSOR COMPLIANCE SOLUTIONS
-    doc.setTextColor(6, 46, 33);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(18);
-    doc.text('ESSOR COMPLIANCE SOLUTIONS', pageWidth / 2, 28, { align: 'center' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(5, 150, 105); // #059669
-    doc.text('FOOD SAFETY CONSULTING · MANAGED COMPLIANCE · AUDIT READINESS · TRAINING', pageWidth / 2, 33, { align: 'center' });
-
-    // Decorative line
-    doc.setDrawColor(16, 185, 129);
+    doc.setDrawColor(197, 155, 67);
     doc.setLineWidth(0.5);
-    doc.line(60, 36, pageWidth - 60, 36);
+    doc.rect(13.5, 13.5, pageWidth - 27, pageHeight - 27, 'D');
+
+    doc.setDrawColor(11, 44, 82);
+    doc.setLineWidth(0.3);
+    doc.rect(15, 15, pageWidth - 30, pageHeight - 30, 'D');
+
+    // Decorative gold corner accents
+    doc.setFillColor(197, 155, 67);
+    const cornerSize = 3.5;
+    doc.rect(12, 12, cornerSize, cornerSize, 'F');
+    doc.rect(pageWidth - 12 - cornerSize, 12, cornerSize, cornerSize, 'F');
+    doc.rect(12, pageHeight - 12 - cornerSize, cornerSize, cornerSize, 'F');
+    doc.rect(pageWidth - 12 - cornerSize, pageHeight - 12 - cornerSize, cornerSize, cornerSize, 'F');
+
+    // 2. Header: ECS · ESSOR COMPLIANCE SOLUTIONS
+    doc.setTextColor(11, 44, 82);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(17);
+    doc.text('ECS · ESSOR COMPLIANCE SOLUTIONS', pageWidth / 2, 27, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(145, 108, 30);
+    doc.text('COMPLIANCE FOR A SAFER TOMORROW', pageWidth / 2, 32.5, { align: 'center' });
+
+    // Gold divider line
+    doc.setDrawColor(197, 155, 67);
+    doc.setLineWidth(0.6);
+    doc.line(70, 36, pageWidth - 70, 36);
 
     // 3. Certificate Title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.setTextColor(6, 46, 33);
-    doc.text('CERTIFICATE OF TRAINING COMPLETION', pageWidth / 2, 48, { align: 'center' });
+    doc.setFont('times', 'bold');
+    doc.setFontSize(28);
+    doc.setTextColor(11, 44, 82);
+    doc.text('CERTIFICATE', pageWidth / 2, 47, { align: 'center' });
 
-    doc.setFont('helvetica', 'italic');
+    doc.setFont('times', 'bold');
+    doc.setFontSize(12.5);
+    doc.text('OF TRAINING & PARTICIPATION', pageWidth / 2, 54, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.setTextColor(110, 110, 110);
-    doc.text('This is to officially certify that', pageWidth / 2, 56, { align: 'center' });
+    doc.setTextColor(80, 80, 80);
+    doc.text('This is to proudly certify that', pageWidth / 2, 64, { align: 'center' });
 
     // 4. Participant Name
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(24);
-    doc.setTextColor(6, 46, 33);
-    doc.text(cert.participantName.toUpperCase(), pageWidth / 2, 69, { align: 'center' });
+    doc.setFont('times', 'bolditalic');
+    doc.setFontSize(26);
+    doc.setTextColor(11, 44, 82);
+    doc.text(cert.participantName, pageWidth / 2, 75, { align: 'center' });
 
-    // Organization mention
+    doc.setDrawColor(197, 155, 67);
+    doc.setLineWidth(0.5);
+    doc.line(82, 78, pageWidth - 82, 78);
+
+    // Organization mention if present
     if (cert.organizationName) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(5, 150, 105);
-      doc.text(`of ${cert.organizationName}`, pageWidth / 2, 75, { align: 'center' });
+      doc.setFontSize(9.5);
+      doc.setTextColor(80, 90, 100);
+      doc.text(`${cert.organizationName}`, pageWidth / 2, 83.5, { align: 'center' });
     }
 
-    // 5. Completion Narrative
+    // 5. Completion Narrative & Course Title
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10.5);
     doc.setTextColor(80, 80, 80);
-    doc.text('has successfully completed the authorized professional training curriculum and demonstrated verified competency in', pageWidth / 2, 85, { align: 'center' });
+    doc.text('has successfully completed the training program on', pageWidth / 2, 91, { align: 'center' });
 
-    // 6. Course Title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(6, 46, 33);
-    doc.text(`"${cert.courseTitle}"`, pageWidth / 2, 95, { align: 'center' });
-
-    // 7. Course metadata pill / box
-    doc.setFillColor(236, 253, 245);
-    doc.setDrawColor(167, 243, 208);
-    doc.setLineWidth(0.4);
-    doc.roundedRect(65, 103, pageWidth - 130, 14, 2, 2, 'FD');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(6, 46, 33);
-    doc.text(`CURRICULUM DURATION: ${cert.durationHours} HOURS`, 75, 111.5);
-    doc.text(`ASSESSMENT SCORE: ${cert.gradeScore ? `${cert.gradeScore}%` : 'COMPETENT / PASS'}`, pageWidth / 2, 111.5, { align: 'center' });
-    doc.text(`COMPLETION: ${new Date(cert.completionDate).toLocaleDateString()}`, pageWidth - 75, 111.5, { align: 'right' });
-
-    // 8. Signatory & Security Block
-    const bottomY = 138;
-
-    // Left: Authorized Signatory
-    doc.setDrawColor(6, 46, 33);
-    doc.setLineWidth(0.5);
-    doc.line(35, bottomY + 22, 100, bottomY + 22);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(6, 46, 33);
-    doc.text(cert.issuedByName, 67.5, bottomY + 28, { align: 'center' });
+    doc.setFont('times', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(166, 124, 46); // Rich Gold #A67C2E
+    doc.text(cert.courseTitle, pageWidth / 2, 100, { align: 'center', maxWidth: pageWidth - 50 });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 100, 100);
-    doc.text(cert.issuedByRole, 67.5, bottomY + 33, { align: 'center' });
-    doc.text('ESSOR Compliance Solutions', 67.5, bottomY + 37, { align: 'center' });
+    doc.setFontSize(9.5);
+    doc.setTextColor(65, 65, 65);
+    doc.text(
+      'Demonstrating thorough understanding of technical food safety systems, regulatory controls, and industry compliance conducted by Essor Compliance Solutions.',
+      pageWidth / 2,
+      110,
+      { align: 'center', maxWidth: pageWidth - 76, lineHeightFactor: 1.4 }
+    );
 
-    // Middle: Security Seal Crest
-    doc.setDrawColor(16, 185, 129);
-    doc.setLineWidth(1);
-    doc.circle(pageWidth / 2, bottomY + 20, 14, 'D');
-    doc.setLineWidth(0.4);
-    doc.circle(pageWidth / 2, bottomY + 20, 12, 'D');
+    // 6. Signatory, Gold Seal & QR Block
+    const bottomY = 135;
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    doc.setTextColor(6, 46, 33);
-    doc.text('OFFICIAL', pageWidth / 2, bottomY + 16, { align: 'center' });
-    doc.setFontSize(9);
-    doc.text('ECS', pageWidth / 2, bottomY + 21, { align: 'center' });
-    doc.setFontSize(6.5);
-    doc.text('VERIFIED', pageWidth / 2, bottomY + 25, { align: 'center' });
-
-    // Right: Generate Real Scannable QR Code
+    // Left: Generate Real Scannable QR Code + Details
     try {
       const verifyUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(cert.certificateNumber)}`;
       const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
         width: 120,
         margin: 1,
         color: {
-          dark: '#012B53',
-          light: '#F8FAFC'
+          dark: '#0B2C52',
+          light: '#FFFFFF'
         }
       });
 
-      const qrSize = 28;
-      const qrX = pageWidth - 40 - qrSize;
+      const qrSize = 24;
+      const qrX = 24;
       const qrY = bottomY + 6;
 
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.8);
+      doc.setTextColor(70, 70, 70);
+      doc.text('SCAN TO VERIFY', qrX + qrSize / 2, qrY - 2, { align: 'center' });
+
+      doc.setDrawColor(197, 155, 67);
+      doc.setLineWidth(0.5);
+      doc.rect(qrX - 1, qrY - 1, qrSize + 2, qrSize + 2, 'D');
       doc.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
 
+      const metaX = qrX + qrSize + 5;
+      doc.setFontSize(8);
+      doc.setTextColor(11, 44, 82);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(6, 46, 33);
-      doc.text('SCAN TO VERIFY', qrX + qrSize / 2, qrY + qrSize + 4.5, { align: 'center' });
-
+      doc.text(`Certificate No.: ${cert.certificateNumber}`, metaX, qrY + 6);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.5);
-      doc.setTextColor(120, 120, 120);
-      doc.text(`REF: ${cert.certificateNumber}`, qrX + qrSize / 2, qrY + qrSize + 8, { align: 'center' });
+      doc.setTextColor(55, 55, 55);
+      doc.text(`Date of Issue: ${new Date(cert.issueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}`, metaX, qrY + 12);
+      doc.text(`Duration / Credit: ${cert.durationHours} Hours · Score: ${cert.gradeScore ? `${cert.gradeScore}%` : 'Competent'}`, metaX, qrY + 18);
     } catch (e) {
       console.warn('QR Code rendering failed in PDF generator', e);
     }
 
-    // 9. Footer Security Metadata
+    // Center: Gold Seal Crest
+    doc.setFillColor(225, 184, 87);
+    doc.setDrawColor(138, 97, 20);
+    doc.setLineWidth(1.1);
+    doc.circle(pageWidth / 2, bottomY + 18, 13.5, 'FD');
+    doc.setLineWidth(0.4);
+    doc.circle(pageWidth / 2, bottomY + 18, 11, 'D');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(61, 38, 2);
+    doc.text('VERIFIED', pageWidth / 2, bottomY + 16, { align: 'center' });
+    doc.setFontSize(6.2);
+    doc.text('TRAINING', pageWidth / 2, bottomY + 20.5, { align: 'center' });
+    doc.setFontSize(5);
+    doc.text('ESSOR QUALITY', pageWidth / 2, bottomY + 24.5, { align: 'center' });
+
+    // Right: Authorized Signatory
+    doc.setDrawColor(100, 100, 100);
+    doc.setLineWidth(0.5);
+    doc.line(pageWidth - 95, bottomY + 22, pageWidth - 26, bottomY + 22);
+
+    doc.setFont('times', 'bolditalic');
+    doc.setFontSize(14);
+    doc.setTextColor(22, 63, 122);
+    doc.text(cert.issuedByName, pageWidth - 60.5, bottomY + 19, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(11, 44, 82);
+    doc.text(cert.issuedByName, pageWidth - 60.5, bottomY + 27.5, { align: 'center' });
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(140, 140, 140);
-    const dateIssuedStr = new Date(cert.issueDate).toISOString().split('T')[0];
-    doc.text(`Official Document ID: ${cert.id} · Issued on: ${dateIssuedStr} · Security Verification Hash: ${cert.verificationToken.slice(0, 16)}...`, pageWidth / 2, 196, { align: 'center' });
+    doc.setFontSize(8);
+    doc.setTextColor(80, 80, 80);
+    doc.text(cert.issuedByRole, pageWidth - 60.5, bottomY + 32, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(11, 44, 82);
+    doc.text('ESSOR COMPLIANCE SOLUTIONS', pageWidth - 60.5, bottomY + 36.5, { align: 'center' });
+
+    // 7. Footer Address & Security Line
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(95, 95, 95);
+    doc.text(
+      `ESSOR Compliance Solutions | Doon IT Park, Sahastradhara Road, Dehradun, Uttarakhand, India · Verification ID: ${cert.verificationToken.slice(0, 16)}`,
+      pageWidth / 2,
+      190,
+      { align: 'center' }
+    );
 
     return doc;
   }

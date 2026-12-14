@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Search, Filter, Clock } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { AuditLog, AdminUser } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 
 interface AdminAuditLogsProps {
   currentUser: AdminUser;
 }
 
-export const AdminAuditLogs: React.FC<AdminAuditLogsProps> = ({ currentUser }) => {
-  const [logs, setLogs] = useState<AuditLog[]>(StorageService.getAuditLogs());
+export const AdminAuditLogs: React.FC<AdminAuditLogsProps> = () => {
+  const [logs, setLogs] = useState<AuditLog[]>([]);
   const [filterType, setFilterType] = useState<string>('ALL');
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    BackendApiService.getAuditLogs()
+      .then(setLogs)
+      .catch(() => setLogs([]));
+  }, []);
 
   const filtered = logs.filter(l => {
     const matchesSearch = 

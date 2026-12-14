@@ -29,7 +29,7 @@ export const CertificateSampleSection: React.FC<CertificateSampleSectionProps> =
   const certContainerRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
 
-  const sampleCertNumber = 'ECSFSM-LA241116';
+  const sampleCertNumber = 'ECS/2026/TR-1022';
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -83,7 +83,7 @@ export const CertificateSampleSection: React.FC<CertificateSampleSectionProps> =
             Accredited Training Certificate &amp; Instant Verification
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600 leading-relaxed font-normal">
-            Every staff member, student, and early-career professional completing an ESSOR program receives an official Certificate of Completion with instant QR verification for employers and auditors.
+            Every staff member, student, and early-career professional completing an ESSOR program receives an official Certificate of Training &amp; Participation with instant QR verification for employers and auditors.
           </p>
         </div>
 
@@ -95,24 +95,24 @@ export const CertificateSampleSection: React.FC<CertificateSampleSectionProps> =
             <div className="relative group rounded-2xl overflow-hidden border border-neutral-300 shadow-xl bg-white transition-all hover:shadow-2xl">
               
               {/* Top Banner Tag */}
-              <div className="bg-[#012B53] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#A4D65E]" />
-                  <span>Official Certificate Sample · Ref: {sampleCertNumber}</span>
+              <div className="bg-[#012B53] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-4 h-4 text-[#A4D65E] shrink-0" />
+                  <span className="truncate">Sample Credential · Ref: {sampleCertNumber}</span>
                 </div>
                 <button
                   type="button"
                   onClick={onOpenCertModal}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#A4D65E] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#A4D65E] hover:text-white transition-colors cursor-pointer shrink-0"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
-                  <span>Click to Enlarge</span>
+                  <span>Enlarge Certificate</span>
                 </button>
               </div>
 
               {/* Certificate Image */}
               <div 
-                className="relative cursor-pointer bg-stone-50 overflow-hidden"
+                className="relative cursor-pointer bg-[#0B2C52] overflow-hidden"
                 onClick={onOpenCertModal}
                 title="Click to inspect sample certificate"
               >
@@ -131,11 +131,11 @@ export const CertificateSampleSection: React.FC<CertificateSampleSectionProps> =
               <div className="p-3.5 bg-neutral-50 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-neutral-900 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#3E7D25]" />
-                  Graduate: Aarav Sharma (ISO 22000 &amp; HACCP)
+                  Graduate: Swati Kulkarni (Traceability &amp; Product Recall)
                 </span>
                 <button
                   type="button"
-                  onClick={() => onNavigate(`/verify-certificate?cert=${sampleCertNumber}`)}
+                  onClick={() => onNavigate(`/verify-certificate?cert=${encodeURIComponent(sampleCertNumber)}`)}
                   className="font-bold text-[#3E7D25] hover:text-neutral-900 underline underline-offset-2 cursor-pointer flex items-center gap-1"
                 >
                   <span>Test Verify This ID</span>

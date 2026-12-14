@@ -1,22 +1,15 @@
-import React, { useState } from 'react';
-import { 
-  AlertTriangle, 
-  Search, 
-  CheckCircle, 
-  Clock, 
-  Calendar, 
-  Building2, 
-  FileText, 
-  ChevronRight, 
-  X, 
-  Check, 
-  Paperclip,
-  Download,
-  AlertCircle,
-  ShieldAlert
+import React, { useEffect, useState } from 'react';
+import {
+  Search,
+  CheckCircle,
+  Clock,
+  Building2,
+  X,
+  Check,
+  Paperclip
 } from 'lucide-react';
 import { CorrectiveAction, User, FindingSeverity, CAPALifecycle } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 
 interface AdminCAPAProps {
   currentUser: User;
@@ -24,16 +17,31 @@ interface AdminCAPAProps {
 }
 
 export const AdminCAPA: React.FC<AdminCAPAProps> = ({ currentUser, onRefresh }) => {
-  const [capas, setCapas] = useState<CorrectiveAction[]>(StorageService.getCAPAs());
-  const [selectedCapaId, setSelectedCapaId] = useState<string>(capas[0]?.id || '');
+  const [capas, setCapas] = useState<CorrectiveAction[]>([]);
+  const [selectedCapaId, setSelectedCapaId] = useState<string>('');
   const [severityFilter, setSeverityFilter] = useState<'ALL' | FindingSeverity>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | CAPALifecycle>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Review modal state
   const [reviewAction, setReviewAction] = useState<'CLOSE' | 'REJECT' | null>(null);
   const [reviewComments, setReviewComments] = useState('');
+
+  const loadCAPAs = async () => {
+    try {
+      const list = await BackendApiService.getCAPAs();
+      setCapas(list);
+      if (list.length > 0 && !selectedCapaId) {
+        setSelectedCapaId(list[0].id);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  useEffect(() => {
+    loadCAPAs();
+  }, []);
 
   const selectedCapa = capas.find(c => c.id === selectedCapaId) || capas[0];
 
@@ -42,24 +50,24 @@ export const AdminCAPA: React.FC<AdminCAPAProps> = ({ currentUser, onRefresh }) 
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCapa || !reviewAction) return;
 
     try {
-      StorageService.reviewCAPA(
+      await BackendApiService.reviewCAPA(
         selectedCapa.id,
         reviewAction === 'CLOSE' ? 'APPROVED' : 'REJECTED',
         reviewComments.trim() || (reviewAction === 'CLOSE' ? 'Verified corrective action implementation and closed finding.' : 'Evidence insufficient; rework required.'),
         currentUser
       );
-      setCapas(StorageService.getCAPAs());
+      await loadCAPAs();
       setReviewAction(null);
       setReviewComments('');
       showToast(reviewAction === 'CLOSE' ? 'CAPA finding closed and approved' : 'CAPA rejected for client rework');
       onRefresh();
     } catch (e: any) {
-      alert(e?.message || 'Failed to review CAPA');
+      showToast(e?.message || 'Failed to review CAPA');
     }
   };
 

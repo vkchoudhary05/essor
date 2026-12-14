@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Building2, MapPin, Plus, CheckCircle, X, Mail, Phone, ShieldCheck } from 'lucide-react';
-import { Organization, ClientSite, User } from '../../types';
-import { StorageService } from '../../services/storage';
+import React, { useEffect, useState } from 'react';
+import { MapPin, Plus, CheckCircle, X, UserPlus } from 'lucide-react';
+import { Organization, ClientSite, User, UserRole } from '../../types';
+import { BackendApiService } from '../../services/api';
 
 interface AdminOrganizationsProps {
   currentUser: User;
@@ -9,27 +9,59 @@ interface AdminOrganizationsProps {
 }
 
 export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentUser, onRefresh }) => {
-  const [orgs, setOrgs] = useState<Organization[]>(StorageService.getOrganizations());
-  const [selectedOrg, setSelectedOrg] = useState<Organization | null>(orgs[0] || null);
+  const [orgs, setOrgs] = useState<Organization[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
   const [isAddingOrg, setIsAddingOrg] = useState(false);
   const [isAddingSite, setIsAddingSite] = useState(false);
+  const [isAddingUser, setIsAddingUser] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // New org form
   const [newOrgName, setNewOrgName] = useState('');
   const [newOrgCode, setNewOrgCode] = useState('');
   const [newOrgIndustry, setNewOrgIndustry] = useState('');
   const [newOrgEmail, setNewOrgEmail] = useState('');
   const [newOrgAddress, setNewOrgAddress] = useState('');
 
-  // New site form
   const [siteName, setSiteName] = useState('');
   const [siteCode, setSiteCode] = useState('');
   const [siteAddress, setSiteAddress] = useState('');
   const [siteCity, setSiteCity] = useState('');
   const [siteStandards, setSiteStandards] = useState('FSSC 22000, HACCP, FSSAI');
 
-  const handleCreateOrg = (e: React.FormEvent) => {
+  const [userName, setUserName] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userPassword, setUserPassword] = useState('');
+  const [userRole, setUserRole] = useState<UserRole>('CLIENT_ADMIN');
+  const [userOrgId, setUserOrgId] = useState('');
+
+  const loadData = async () => {
+    try {
+      const [loadedOrgs, loadedUsers] = await Promise.all([
+        BackendApiService.getOrganizations(),
+        BackendApiService.getUsers().catch(() => [])
+      ]);
+      setOrgs(loadedOrgs);
+      setUsers(loadedUsers);
+      if (loadedOrgs.length > 0) {
+        setSelectedOrg(prev => loadedOrgs.find(o => o.id === prev?.id) || loadedOrgs[0]);
+        setUserOrgId(prev => prev || loadedOrgs[0].id);
+      }
+    } catch {
+      /* handled cleanly */
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleCreateOrg = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newOrgName || !newOrgCode) return;
 
@@ -50,15 +82,21 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
       updatedAt: new Date().toISOString()
     };
 
-    StorageService.saveOrganization(created, currentUser);
-    setOrgs(StorageService.getOrganizations());
-    setSelectedOrg(created);
-    setIsAddingOrg(false);
-    showToast(`Created organization ${created.legalName}`);
-    onRefresh();
+    try {
+      const saved = await BackendApiService.saveOrganization(created);
+      await loadData();
+      setSelectedOrg(saved);
+      setIsAddingOrg(false);
+      setNewOrgName('');
+      setNewOrgCode('');
+      showToast(`Created organization ${saved.legalName}`);
+      onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save organization');
+    }
   };
 
-  const handleAddSite = (e: React.FormEvent) => {
+  const handleAddSite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedOrg || !siteName) return;
 
@@ -79,29 +117,48 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
       createdAt: new Date().toISOString()
     };
 
-    const updated = {
+    const updated: Organization = {
       ...selectedOrg,
       sites: [...selectedOrg.sites, newSite]
     };
 
-    StorageService.saveOrganization(updated, currentUser);
-    setOrgs(StorageService.getOrganizations());
-    setSelectedOrg(updated);
-    setIsAddingSite(false);
-    setSiteName('');
-    setSiteCode('');
-    showToast(`Added operational site ${newSite.name}`);
-    onRefresh();
+    try {
+      const saved = await BackendApiService.saveOrganization(updated);
+      await loadData();
+      setSelectedOrg(saved);
+      setIsAddingSite(false);
+      setSiteName('');
+      setSiteCode('');
+      showToast(`Added operational site ${newSite.name}`);
+      onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to add site');
+    }
   };
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const created = await BackendApiService.createUser({
+        name: userName.trim(),
+        email: userEmail.trim(),
+        password: userPassword,
+        role: userRole,
+        organizationId: ['CLIENT_ADMIN', 'CLIENT_STAFF'].includes(userRole) ? userOrgId : undefined
+      });
+      await loadData();
+      setIsAddingUser(false);
+      setUserName('');
+      setUserEmail('');
+      setUserPassword('');
+      showToast(`Provisioned ${created.role} login for ${created.email}`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to provision user account');
+    }
   };
 
   return (
     <div className="space-y-6">
-      
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 p-4 rounded-lg bg-[#142B3A] text-white text-xs font-semibold shadow-xl border border-[#234257] flex items-center gap-2">
           <CheckCircle className="w-4 h-4 text-[#F5E4B5]" />
@@ -112,25 +169,33 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#142B3A] tracking-tight">
-            Client Organizations & Physical Facilities
+            Client Organizations &amp; Portal Users
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Manage multi-tenant client companies, manufacturing sites, and applicable audit benchmarks.
+            Manage multi-tenant client companies, manufacturing sites, and JWT portal user accounts.
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAddingOrg(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#142B3A] hover:bg-[#1e3f54] rounded-lg transition-colors shadow-xs"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Onboard Client Org</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsAddingUser(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#012B53] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors shadow-xs cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Provision Portal User</span>
+          </button>
+
+          <button
+            onClick={() => setIsAddingOrg(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#142B3A] hover:bg-[#1e3f54] rounded-lg transition-colors shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Onboard Client Org</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* Left: Organization list */}
         <div className="lg:col-span-5 bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
           <div className="p-4 bg-[#F8F8F5] border-b border-neutral-200 text-xs font-bold text-neutral-700 uppercase tracking-wider">
             Organizations Registry ({orgs.length})
@@ -165,7 +230,6 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
           </div>
         </div>
 
-        {/* Right: Selected Org Details & Sites */}
         {selectedOrg && (
           <div className="lg:col-span-7 bg-white rounded-xl border border-neutral-200 shadow-sm p-6 space-y-6">
             <div className="flex items-start justify-between border-b border-neutral-100 pb-4">
@@ -183,14 +247,13 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
 
               <button
                 onClick={() => setIsAddingSite(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white bg-[#547565] hover:bg-[#435e51] rounded-lg"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white bg-[#547565] hover:bg-[#435e51] rounded-lg cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Site</span>
               </button>
             </div>
 
-            {/* General Info */}
             <div className="grid grid-cols-2 gap-4 text-xs bg-neutral-50 p-4 rounded-lg">
               <div>
                 <span className="text-neutral-400 font-semibold uppercase text-[10px] block">Corporate Email</span>
@@ -206,10 +269,9 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
               </div>
             </div>
 
-            {/* Sites list */}
             <div className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
-                Operating Sites & Plants ({selectedOrg.sites.length})
+                Operating Sites &amp; Plants ({selectedOrg.sites.length})
               </h3>
 
               <div className="space-y-3">
@@ -234,11 +296,46 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
                 ))}
               </div>
             </div>
-
           </div>
         )}
-
       </div>
+
+      {/* Portal Users List */}
+      {users.length > 0 && (
+        <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
+          <div className="p-4 bg-[#F8F8F5] border-b border-neutral-200 text-xs font-bold text-neutral-700 uppercase tracking-wider">
+            Registered Platform Users ({users.length})
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50 text-[10px] uppercase text-neutral-500 border-b">
+                <tr>
+                  <th className="px-4 py-2.5">Name</th>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Role</th>
+                  <th className="px-4 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="px-4 py-2.5 font-semibold text-neutral-900">{u.name}</td>
+                    <td className="px-4 py-2.5 font-mono text-neutral-600">{u.email}</td>
+                    <td className="px-4 py-2.5">
+                      <span className="px-2 py-0.5 rounded bg-blue-50 text-[#012B53] text-[10px] font-bold">{u.role}</span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${u.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-neutral-100 text-neutral-500'}`}>
+                        {u.isActive ? 'ACTIVE' : 'DISABLED'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Add Org Modal */}
       {isAddingOrg && (
@@ -396,6 +493,93 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
         </div>
       )}
 
+      {/* Provision Portal User Modal */}
+      {isAddingUser && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white max-w-lg w-full rounded-xl shadow-2xl p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-base font-bold text-[#142B3A]">Provision JWT Portal User Account</h3>
+              <button onClick={() => setIsAddingUser(false)} className="text-neutral-400 hover:text-neutral-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateUser} className="space-y-3">
+              <div>
+                <label className="block font-semibold mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={userName}
+                  onChange={e => setUserName(e.target.value)}
+                  placeholder="e.g. Sunil Mehta"
+                  className="w-full px-3 py-2 border rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={userEmail}
+                  onChange={e => setUserEmail(e.target.value)}
+                  placeholder="user@company.com"
+                  className="w-full px-3 py-2 border rounded-lg"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Role</label>
+                  <select
+                    value={userRole}
+                    onChange={e => setUserRole(e.target.value as UserRole)}
+                    className="w-full px-3 py-2 border rounded-lg bg-white"
+                  >
+                    <option value="CLIENT_ADMIN">CLIENT_ADMIN</option>
+                    <option value="CLIENT_STAFF">CLIENT_STAFF</option>
+                    <option value="AUDITOR_CONSULTANT">AUDITOR_CONSULTANT</option>
+                    <option value="TRAINER">TRAINER</option>
+                    <option value="PARTICIPANT">PARTICIPANT</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Initial Password (min 8 chars)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={userPassword}
+                    onChange={e => setUserPassword(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg"
+                  />
+                </div>
+              </div>
+              {['CLIENT_ADMIN', 'CLIENT_STAFF'].includes(userRole) && (
+                <div>
+                  <label className="block font-semibold mb-1">Client Organization Scope</label>
+                  <select
+                    value={userOrgId}
+                    onChange={e => setUserOrgId(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg bg-white"
+                  >
+                    {orgs.map(o => (
+                      <option key={o.id} value={o.id}>{o.legalName}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="pt-3 border-t flex justify-end gap-2">
+                <button type="button" onClick={() => setIsAddingUser(false)} className="px-4 py-2 font-semibold text-neutral-600">
+                  Cancel
+                </button>
+                <button type="submit" className="px-5 py-2 font-semibold text-white bg-[#142B3A] rounded-lg">
+                  Create Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

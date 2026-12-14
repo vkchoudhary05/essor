@@ -61,7 +61,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ services, onNavigate
               Food safety audit services you can act on
             </h1>
             <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
-              Certified, experienced auditors help food businesses with gap audits, internal audits, supplier audits, certification preparation, factory hygiene and team training.
+              IRCA &amp; Exemplar Global certified lead auditors help food businesses with gap audits, internal audits, supplier audits, EIA export readiness, certification preparation, factory hygiene and team training.
             </p>
             <button
               type="button"

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Search, CheckCircle, AlertCircle, Download, Loader2, ChevronRight } from 'lucide-react';
-import { StorageService } from '../../services/storage';
 import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 import { Certificate } from '../../types';
@@ -11,7 +10,7 @@ interface CertificateVerifyPageProps {
   onNavigate: (path: string) => void;
 }
 
-const SAMPLE = 'ECS-CERT-2026-0089';
+const SAMPLE = 'ECS/2026/TR-1022';
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
 const BLUE_BUTTON = `min-h-12 px-5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${FOCUS}`;
 const WRAP = 'mx-auto max-w-3xl px-3 sm:px-6';
@@ -41,7 +40,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
       const response = await BackendApiService.verifyCertificate(number);
       setCert(response.certificate || null);
     } catch {
-      setCert(StorageService.verifyCertificate(number) || null);
+      setCert(null);
     } finally {
       setVerifying(false);
     }
@@ -128,9 +127,18 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
               </button>
             </div>
           </form>
-          <button type="button" onClick={() => search(SAMPLE)} className={`mt-2 min-h-11 text-sm text-neutral-600 ${FOCUS}`}>
-            Try a sample: <span className="font-bold text-[#2E6B1F] underline">{SAMPLE}</span>
-          </button>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button type="button" onClick={() => search(SAMPLE)} className={`min-h-11 text-sm text-neutral-600 ${FOCUS}`}>
+              Try a sample: <span className="font-bold text-[#2E6B1F] underline">{SAMPLE}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search')}
+              className={`min-h-11 text-sm font-semibold text-[#0C5A91] hover:underline cursor-pointer ${FOCUS}`}
+            >
+              Search by participant name or topic →
+            </button>
+          </div>
         </section>
 
         <section aria-live="polite">

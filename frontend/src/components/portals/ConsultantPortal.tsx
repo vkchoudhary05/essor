@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
   MapPin, 
@@ -14,28 +14,32 @@ import {
   X, 
   ShieldAlert, 
   FileText,
-  Loader2
+  Loader2,
+  LogOut
 } from 'lucide-react';
 import { User, CompanyVisit, InspectionCheckItem, ComplianceAnswer, FindingSeverity } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface ConsultantPortalProps {
   currentUser: User;
   onNavigate: (path: string) => void;
+  onLogout?: () => void;
 }
 
-export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser, onNavigate }) => {
-  const [visits, setVisits] = useState<CompanyVisit[]>(StorageService.getVisits());
-  const [selectedVisitId, setSelectedVisitId] = useState<string>(visits[0]?.id || '');
+export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser, onNavigate, onLogout }) => {
+  const [visits, setVisits] = useState<CompanyVisit[]>([]);
+  const [selectedVisitId, setSelectedVisitId] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states for inspection
   const selectedVisit = visits.find(v => v.id === selectedVisitId) || visits[0];
-  const [checklist, setChecklist] = useState<InspectionCheckItem[]>(selectedVisit?.checklistResponses || []);
-  const [summaryNotes, setSummaryNotes] = useState(selectedVisit?.consultantSummaryNotes || '');
-  const [clientRep, setClientRep] = useState(selectedVisit?.clientRepPresent || '');
+  const [checklist, setChecklist] = useState<InspectionCheckItem[]>([]);
+  const [summaryNotes, setSummaryNotes] = useState('');
+  const [clientRep, setClientRep] = useState('');
 
   // Default inspection template questions if empty
   const defaultQuestions: InspectionCheckItem[] = [
@@ -80,8 +84,31 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
     }
   ];
 
+  useEffect(() => {
+    let mounted = true;
+    const loadVisits = async () => {
+      setIsLoading(true);
+      try {
+        const data = await BackendApiService.getVisits();
+        if (!mounted) return;
+        setVisits(data);
+        if (data.length > 0) {
+          setSelectedVisitId(prev => prev || data[0].id);
+        }
+      } catch (err: any) {
+        if (mounted) showToast(err?.message || 'Failed to load assigned visits');
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    loadVisits();
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser.id]);
+
   // Load checklist on visit switch
-  React.useEffect(() => {
+  useEffect(() => {
     if (selectedVisit) {
       if (selectedVisit.checklistResponses && selectedVisit.checklistResponses.length > 0) {
         setChecklist(selectedVisit.checklistResponses);
@@ -91,7 +118,7 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
       setSummaryNotes(selectedVisit.consultantSummaryNotes || '');
       setClientRep(selectedVisit.clientRepPresent || '');
     }
-  }, [selectedVisitId]);
+  }, [selectedVisitId, selectedVisit?.id]);
 
   const updateQuestionResponse = (id: string, response: ComplianceAnswer, severity?: FindingSeverity, notes?: string) => {
     setChecklist(prev => prev.map(q => {
@@ -108,22 +135,27 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
     }));
   };
 
-  const handleSubmitInspection = (e: React.FormEvent) => {
+  const handleSubmitInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedVisit) return;
 
+    setIsSubmitting(true);
     try {
-      const updated = StorageService.submitVisitInspection(
-        selectedVisit.id,
-        checklist,
-        summaryNotes,
-        clientRep,
+      const updated = await BackendApiService.submitVisitInspection(
+        {
+          ...selectedVisit,
+          checklistResponses: checklist,
+          consultantSummaryNotes: summaryNotes,
+          clientRepPresent: clientRep
+        },
         currentUser
       );
-      setVisits(StorageService.getVisits());
-      showToast(`Inspection submitted for official Lead Auditor approval`);
+      setVisits(prev => prev.map(v => (v.id === updated.id ? updated : v)));
+      showToast('Inspection submitted for official Lead Auditor approval');
     } catch (err: any) {
-      alert(err?.message || 'Failed to submit inspection');
+      showToast(err?.message || 'Failed to submit inspection');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -142,7 +174,7 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
       showToast('Official Audit Report PDF downloaded');
     } catch (e) {
       console.error(e);
-      alert('Failed to generate report PDF');
+      showToast('Failed to generate report PDF');
     } finally {
       setIsGeneratingPDF(false);
     }
@@ -152,6 +184,17 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  if (isLoading) {
+    return (
+      <div className="w-full bg-[#F8FAFC] py-20 min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#012B53]">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading consultant inspection workspace...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full bg-[#F8FAFC] py-10 min-h-screen">
@@ -189,7 +232,7 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
             </div>
           </div>
 
-          <div className="flex items-center gap-4 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
+          <div className="flex flex-wrap items-center gap-4 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
             <div>
               <span className="text-[10px] text-neutral-400 block uppercase font-bold">Assigned Visits</span>
               <strong className="text-lg font-mono text-white">{visits.length}</strong>
@@ -198,6 +241,15 @@ export const ConsultantPortal: React.FC<ConsultantPortalProps> = ({ currentUser,
               <span className="text-[10px] text-neutral-400 block uppercase font-bold">Active Checklist Items</span>
               <strong className="text-lg font-mono text-emerald-300">{checklist.length}</strong>
             </div>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -1,9 +1,13 @@
 import { Router } from 'express';
 import { CertificateController } from '../controllers/certificate.controller';
 import { requireRoles, roleGroups } from '../middlewares/authorization.middleware';
+import { asyncHandler } from './async-handler';
 
 export const certificateRouter = Router();
 
-certificateRouter.get('/', CertificateController.getAll);
-certificateRouter.get('/verify/:certNumber', CertificateController.verify);
-certificateRouter.patch('/:id/revoke', requireRoles(...roleGroups.OPERATIONS), CertificateController.revoke);
+certificateRouter.get('/', asyncHandler(CertificateController.getAll));
+certificateRouter.get('/search', asyncHandler(CertificateController.search));
+certificateRouter.get('/verify', asyncHandler(CertificateController.verify));
+certificateRouter.get('/verify/:certNumber', asyncHandler(CertificateController.verify));
+certificateRouter.patch('/:id/revoke', requireRoles(...roleGroups.OPERATIONS), asyncHandler(CertificateController.revoke));
+

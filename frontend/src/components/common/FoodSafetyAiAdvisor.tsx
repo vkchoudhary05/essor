@@ -140,6 +140,12 @@ What is your name?`,
     };
   }, [isOpen]);
 
+  const visitorNameRef = useRef(visitorName);
+  visitorNameRef.current = visitorName;
+
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -151,9 +157,18 @@ What is your name?`,
     }
   }, [isOpen, activeTab, messages, isLoading]);
 
-  const handleSendQuery = async (queryText?: string) => {
+  const handleSendQuery = async (queryText?: string, forceQuestionIntent = false) => {
     const textToSend = (queryText || inputQuery).trim();
-    if (!textToSend || isLoading) return;
+    if (!textToSend || isLoadingRef.current) return;
+
+    const currentVisitorName = visitorNameRef.current;
+    const isNameStep = !currentVisitorName && !forceQuestionIntent;
+    const effectiveVisitorName = isNameStep ? textToSend : currentVisitorName || 'Visitor';
+
+    if (forceQuestionIntent && !currentVisitorName) {
+      setVisitorName('Visitor');
+      visitorNameRef.current = 'Visitor';
+    }
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -163,19 +178,19 @@ What is your name?`,
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInputQuery('');
+    if (!queryText) setInputQuery('');
     setIsLoading(true);
+    isLoadingRef.current = true;
     setBufferingStep(0);
 
     try {
-      const isNameStep = !visitorName;
       const response = await fetch(getApiUrl('/api/ai/query'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           query: textToSend,
           conversationId,
-          visitorName: isNameStep ? textToSend : visitorName,
+          visitorName: effectiveVisitorName,
           intent: isNameStep ? 'name' : 'question'
         })
       });
@@ -186,7 +201,10 @@ What is your name?`,
         answer = data.answer || '';
       }
 
-      if (isNameStep) setVisitorName(textToSend);
+      if (isNameStep) {
+        setVisitorName(textToSend);
+        visitorNameRef.current = textToSend;
+      }
 
       if (!answer) {
         // High quality contextual fallback answer based on query
@@ -215,8 +233,30 @@ What is your name?`,
       setMessages((prev) => [...prev, fallbackAnswer]);
     } finally {
       setIsLoading(false);
+      isLoadingRef.current = false;
     }
   };
+
+  const handleSendQueryRef = useRef(handleSendQuery);
+  handleSendQueryRef.current = handleSendQuery;
+
+  // Open advisor and run query when triggered from UniversalSearchBar or SearchResultsPage
+  useEffect(() => {
+    const onAskAi = (event: Event) => {
+      const customEvent = event as CustomEvent<{ query?: string }>;
+      const q = customEvent.detail?.query?.trim();
+      setIsOpen(true);
+      setActiveTab('CHAT');
+      setShowProactiveBubble(false);
+      if (q) {
+        setTimeout(() => {
+          handleSendQueryRef.current(q, true);
+        }, 60);
+      }
+    };
+    window.addEventListener('essor:ask-ai', onAskAi);
+    return () => window.removeEventListener('essor:ask-ai', onAskAi);
+  }, []);
 
   const handleCopyText = (id: string, text: string) => {
     navigator.clipboard.writeText(text);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Award, 
   Download, 
@@ -10,28 +10,67 @@ import {
   ChevronRight,
   ShieldCheck,
   Loader2,
-  ExternalLink
+  ExternalLink,
+  LogOut
 } from 'lucide-react';
 import { User, Certificate, TrainingSession } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface ParticipantPortalProps {
   currentUser: User;
   onNavigate: (path: string) => void;
+  onLogout?: () => void;
 }
 
-export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUser, onNavigate }) => {
+export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUser, onNavigate, onLogout }) => {
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [allCertificates, setAllCertificates] = useState<Certificate[]>([]);
+  const [allSessions, setAllSessions] = useState<TrainingSession[]>([]);
+  const [myBookings, setMyBookings] = useState<Array<{
+    id: string;
+    registrationNumber: string;
+    courseTitle: string;
+    status: string;
+    emailStatus?: string;
+    createdAt: string;
+    message: string;
+  }>>([]);
 
-  // Retrieve participant certificates and sessions
-  const certificates = StorageService.getCertificates().filter(c => 
+  useEffect(() => {
+    let mounted = true;
+    const loadData = async () => {
+      setIsLoading(true);
+      try {
+        const [certsData, sessionsData, bookingsData] = await Promise.all([
+          BackendApiService.getCertificates(),
+          BackendApiService.getSessions(),
+          BackendApiService.getMyTrainingBookings().catch(() => [])
+        ]);
+        if (!mounted) return;
+        setAllCertificates(certsData);
+        setAllSessions(sessionsData);
+        setMyBookings(bookingsData);
+      } catch (e: any) {
+        if (mounted) showToast(e?.message || 'Failed to load participant records');
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    loadData();
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser.id, currentUser.email]);
+
+  const certificates = allCertificates.filter(c =>
     c.participantEmail.toLowerCase() === currentUser.email.toLowerCase() ||
     c.participantName.toLowerCase().includes(currentUser.name.toLowerCase().slice(0, 4))
   );
 
-  const sessions = StorageService.getSessions().filter(s => 
+  const sessions = allSessions.filter(s =>
     s.enrollments.some(e => e.participantEmail.toLowerCase() === currentUser.email.toLowerCase())
   );
 
@@ -42,7 +81,7 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
       pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
       showToast('Official Certificate PDF generated and downloaded');
     } catch (e) {
-      alert('Failed to generate certificate');
+      showToast('Failed to generate certificate');
     } finally {
       setIsDownloading(false);
     }
@@ -52,6 +91,17 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  if (isLoading) {
+    return (
+      <div className="w-full bg-[#F8FAFC] py-20 min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#012B53]">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading your training records and certificates...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full bg-[#F8FAFC] py-10 min-h-screen">
@@ -89,10 +139,73 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
             </div>
           </div>
 
-          <div className="text-right">
-            <span className="text-[10px] text-neutral-400 block uppercase font-bold">Earned Credentials</span>
-            <strong className="text-2xl font-mono text-emerald-300">{certificates.length}</strong>
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <span className="text-[10px] text-neutral-400 block uppercase font-bold">Earned Credentials</span>
+              <strong className="text-2xl font-mono text-emerald-300">{certificates.length}</strong>
+            </div>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
+        </div>
+
+        {/* Booked Courses & Registrations */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#012B53] uppercase tracking-wider">
+              My Booked Courses &amp; Registrations
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('/training')}
+              className="text-xs font-bold text-[#0C5A91] hover:underline cursor-pointer"
+            >
+              Browse Training Catalogue
+            </button>
+          </div>
+          {myBookings.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3">
+              {myBookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-5 rounded-2xl bg-white border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="font-mono font-bold text-[#012B53]">{b.registrationNumber}</span>
+                      <span>·</span>
+                      <span>{new Date(b.createdAt).toLocaleDateString()}</span>
+                      <span>·</span>
+                      <span>{b.emailStatus === 'SENT' ? 'Confirmation emailed' : 'Receipt logged'}</span>
+                    </div>
+                    <h3 className="text-sm font-bold text-[#012B53]">{b.courseTitle}</h3>
+                    <p className="text-xs text-slate-600">{b.message}</p>
+                  </div>
+                  <span className="shrink-0 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
+                    {b.status === 'PAID' ? 'Confirmed (Paid)' : 'Seat Reserved'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-6 rounded-xl bg-white border border-neutral-200 text-xs text-neutral-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span>No course reservations matched {currentUser.email}. Book a course to see your registration ID and confirmation here.</span>
+              <button
+                type="button"
+                onClick={() => onNavigate('/training')}
+                className="shrink-0 px-4 py-2 rounded-lg bg-[#012B53] text-white font-bold text-xs cursor-pointer"
+              >
+                Explore Courses
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Certificates Showcase */}

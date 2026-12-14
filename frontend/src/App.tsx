@@ -19,6 +19,7 @@ import { LoginPage } from './components/pages/LoginPage';
 import { CertificateVerifyPage } from './components/pages/CertificateVerifyPage';
 import { StandardDetailPage } from './components/pages/StandardDetailPage';
 import { StandardsDirectoryPage } from './components/pages/StandardsDirectoryPage';
+import { SearchResultsPage } from './components/pages/SearchResultsPage';
 import { getStandardBySlug } from './data/standardsData';
 
 // Portals
@@ -95,8 +96,13 @@ const INDIA_SEO: Record<string, { title: string; description: string; keywords?:
   },
   '/standards': {
     title: 'Food Safety Audit Standards & Certification Directory India | ESSOR',
-    description: 'Explore all 16 supported food safety audit schemes: FSSC 22000, ISO 22000, BRCGS, HACCP, GMP, SQF, Halal, Kosher, and US FDA FSMA with full audit roadmaps.',
-    keywords: 'food safety audit standards, FSSC 22000 India, ISO 22000, BRCGS certification, GFSI benchmarked schemes India, food compliance certification'
+    description: 'Explore all 17 supported food safety audit schemes: FSSC 22000, ISO 22000, BRCGS, HACCP, GMP, SQF, FSSAI, EIA / EIC, Halal, Kosher, and US FDA FSMA with full audit roadmaps.',
+    keywords: 'food safety audit standards, FSSC 22000 India, ISO 22000, BRCGS certification, EIA export certificate, EIC unit approval, GFSI benchmarked schemes India, food compliance certification'
+  },
+  '/search': {
+    title: 'Search Certificates, Food Safety Standards & Guidance | ESSOR India',
+    description: 'Search ESSOR training certificates, all 17 food safety audit schemes (FSSC 22000, ISO 22000, BRCGS, EIA, FSSAI), training courses, and food safety compliance guidance.',
+    keywords: 'search ESSOR certificate, verify training certificate, EIA certificate search, FSSC 22000 India, food safety search'
   }
 };
 
@@ -107,6 +113,7 @@ export default function App() {
   useSmoothScroll();
 
   const [currentPath, setCurrentPath] = useState<string>(window.location.pathname || '/');
+  const [currentSearch, setCurrentSearch] = useState<string>(window.location.search || '');
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [courses, setCourses] = useState<TrainingCourse[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
@@ -125,6 +132,7 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       setCurrentPath(window.location.pathname || '/');
+      setCurrentSearch(window.location.search || '');
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -152,6 +160,16 @@ export default function App() {
         };
       } else {
         seo = defaultSeo;
+      }
+    }
+
+    if (currentPath === '/search') {
+      const qParam = new URLSearchParams(currentSearch).get('q')?.trim();
+      if (qParam) {
+        seo = {
+          ...seo,
+          title: `Search: ${qParam} | ESSOR Compliance Solutions`,
+        };
       }
     }
 
@@ -218,13 +236,17 @@ export default function App() {
         ? 'noindex, nofollow, noarchive'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     );
-  }, [currentPath, services]);
+  }, [currentPath, currentSearch, services]);
 
   const navigateTo = (path: string) => {
     scrollToElement('body', 0);
-    setCurrentPath(path);
-    if (window.location.pathname !== path) {
-      window.history.pushState(null, '', path);
+    const parsedUrl = new URL(path, window.location.origin);
+    const nextPathname = parsedUrl.pathname || '/';
+    const nextSearch = parsedUrl.search || '';
+    setCurrentPath(nextPathname);
+    setCurrentSearch(nextSearch);
+    if (window.location.pathname + window.location.search !== nextPathname + nextSearch) {
+      window.history.pushState(null, '', nextPathname + nextSearch);
     }
   };
 
@@ -239,17 +261,35 @@ export default function App() {
       setCourses(crs);
       setCms(cmsData);
     } catch { /* Public pages render an explicit empty/loading state if unavailable. */ }
-    if (sessionStorage.getItem('essor_access_token')) {
+    if (BackendApiService.getToken()) {
       try {
-        const [user, enq] = await Promise.all([BackendApiService.getMe(), BackendApiService.getEnquiries()]);
-        setCurrentUser(user); setEnquiries(enq);
-      } catch { sessionStorage.removeItem('essor_access_token'); setCurrentUser(ANONYMOUS_USER); }
+        const user = await BackendApiService.getMe();
+        setCurrentUser(user);
+        if (['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'SALES', 'CONTENT_MANAGER'].includes(user.role)) {
+          const enq = await BackendApiService.getEnquiries().catch(() => []);
+          setEnquiries(enq);
+        } else {
+          setEnquiries([]);
+        }
+      } catch {
+        BackendApiService.clearToken();
+        setCurrentUser(ANONYMOUS_USER);
+      }
     }
   };
 
   useEffect(() => {
     loadData();
   }, []);
+
+  const isAuthenticated = Boolean(currentUser.id && BackendApiService.getToken());
+
+  const handleLogout = async () => {
+    await BackendApiService.logout();
+    setCurrentUser(ANONYMOUS_USER);
+    setEnquiries([]);
+    navigateTo('/login');
+  };
 
   const handleOpenEnquiryModal = (service?: string) => {
     setModalPreselectedService(service);
@@ -267,6 +307,34 @@ export default function App() {
 
   // Render Admin View
   if (currentPath === '/admin' || currentPath.startsWith('/admin/')) {
+    if (!isAuthenticated) {
+      return (
+        <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A1A14]">
+          <Navbar
+            currentPath={currentPath}
+            onNavigate={navigateTo}
+            onOpenEnquiry={handleOpenEnquiryModal}
+          />
+          <main className="flex-1">
+            <LoginPage
+              currentUser={currentUser}
+              requestedPath={currentPath}
+              onLoginSuccess={async (u) => {
+                setCurrentUser(u);
+                await loadData();
+              }}
+              onNavigate={navigateTo}
+            />
+          </main>
+          <Footer
+            cms={cms}
+            onNavigate={navigateTo}
+            onOpenEnquiry={handleOpenEnquiryModal}
+          />
+        </div>
+      );
+    }
+
     return (
       <AdminLayout
         currentUser={currentUser}
@@ -277,6 +345,7 @@ export default function App() {
         }}
         onRoleChange={handleRoleChange}
         onExitAdmin={() => navigateTo('/')}
+        onLogout={handleLogout}
         unreadCount={unreadEnquiriesCount}
       >
         {adminSection === 'DASHBOARD' && (
@@ -501,8 +570,20 @@ export default function App() {
         onNavigate={navigateTo}
       />
     );
+  } else if (currentPath === '/search') {
+    const params = new URLSearchParams(currentSearch);
+    const initialQuery = params.get('q') || '';
+    pageContent = (
+      <SearchResultsPage
+        initialQuery={initialQuery}
+        services={services}
+        courses={courses}
+        onNavigate={navigateTo}
+        onOpenEnquiry={handleOpenEnquiryModal}
+      />
+    );
   } else if (currentPath === '/verify-certificate' || currentPath.startsWith('/verify')) {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(currentSearch);
     const initialCert = params.get('cert') || params.get('id') || '';
     pageContent = (
       <CertificateVerifyPage
@@ -511,30 +592,74 @@ export default function App() {
       />
     );
   } else if (currentPath === '/client') {
-    pageContent = (
+    pageContent = isAuthenticated ? (
       <ClientPortal
         currentUser={currentUser}
+        onNavigate={navigateTo}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <LoginPage
+        currentUser={currentUser}
+        requestedPath={currentPath}
+        onLoginSuccess={async (u) => {
+          setCurrentUser(u);
+          await loadData();
+        }}
         onNavigate={navigateTo}
       />
     );
   } else if (currentPath === '/consultant') {
-    pageContent = (
+    pageContent = isAuthenticated ? (
       <ConsultantPortal
         currentUser={currentUser}
+        onNavigate={navigateTo}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <LoginPage
+        currentUser={currentUser}
+        requestedPath={currentPath}
+        onLoginSuccess={async (u) => {
+          setCurrentUser(u);
+          await loadData();
+        }}
         onNavigate={navigateTo}
       />
     );
   } else if (currentPath === '/trainer') {
-    pageContent = (
+    pageContent = isAuthenticated ? (
       <TrainerPortal
         currentUser={currentUser}
+        onNavigate={navigateTo}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <LoginPage
+        currentUser={currentUser}
+        requestedPath={currentPath}
+        onLoginSuccess={async (u) => {
+          setCurrentUser(u);
+          await loadData();
+        }}
         onNavigate={navigateTo}
       />
     );
   } else if (currentPath === '/participant') {
-    pageContent = (
+    pageContent = isAuthenticated ? (
       <ParticipantPortal
         currentUser={currentUser}
+        onNavigate={navigateTo}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <LoginPage
+        currentUser={currentUser}
+        requestedPath={currentPath}
+        onLoginSuccess={async (u) => {
+          setCurrentUser(u);
+          await loadData();
+        }}
         onNavigate={navigateTo}
       />
     );

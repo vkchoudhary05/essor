@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
   MapPin, 
@@ -14,56 +14,97 @@ import {
   FolderCheck,
   ChevronRight,
   Plus,
-  Loader2
+  Loader2,
+  LogOut
 } from 'lucide-react';
 import { User, Organization, CompanyVisit, CorrectiveAction, Certificate, ComplianceDocument } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface ClientPortalProps {
   currentUser: User;
   onNavigate: (path: string) => void;
+  onLogout?: () => void;
 }
 
-export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavigate }) => {
+export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavigate, onLogout }) => {
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'VISITS' | 'CAPA' | 'TRAINING' | 'DOCUMENTS'>('OVERVIEW');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Live backend state
+  const [allOrgs, setAllOrgs] = useState<Organization[]>([]);
+  const [allVisits, setAllVisits] = useState<CompanyVisit[]>([]);
+  const [allCapas, setAllCapas] = useState<CorrectiveAction[]>([]);
+  const [allCertificates, setAllCertificates] = useState<Certificate[]>([]);
+  const [allDocuments, setAllDocuments] = useState<ComplianceDocument[]>([]);
 
   // Evidence submission state
   const [selectedCapaId, setSelectedCapaId] = useState<string | null>(null);
   const [evidenceFileName, setEvidenceFileName] = useState('');
   const [evidenceNotes, setEvidenceNotes] = useState('');
 
-  // Retrieve client-isolated records
-  const allOrgs = StorageService.getOrganizations();
+  const loadPortalData = async () => {
+    setIsLoading(true);
+    try {
+      const [orgsData, visitsData, capasData, certsData, docsData] = await Promise.all([
+        BackendApiService.getOrganizations(),
+        BackendApiService.getVisits(),
+        BackendApiService.getCAPAs(),
+        BackendApiService.getCertificates(),
+        BackendApiService.getDocuments()
+      ]);
+      setAllOrgs(orgsData);
+      setAllVisits(visitsData);
+      setAllCapas(capasData);
+      setAllCertificates(certsData);
+      setAllDocuments(docsData);
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to load client compliance records');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPortalData();
+  }, [currentUser.id, currentUser.organizationId]);
+
   const org = allOrgs.find(o => o.id === currentUser.organizationId) || allOrgs[0];
-  
-  const visits = StorageService.getVisits().filter(v => v.organizationId === org.id);
-  const capas = StorageService.getCAPAs().filter(c => c.organizationId === org.id);
-  const certificates = StorageService.getCertificates().filter(c => c.organizationName?.toLowerCase().includes(org.legalName.toLowerCase().slice(0, 8)));
-  const documents = StorageService.getDocuments().filter(d => d.organizationId === org.id);
+  const visits = org ? allVisits.filter(v => v.organizationId === org.id) : [];
+  const capas = org ? allCapas.filter(c => c.organizationId === org.id) : [];
+  const certificates = org
+    ? allCertificates.filter(c =>
+        c.organizationName?.toLowerCase().includes(org.legalName.toLowerCase().slice(0, 8))
+      )
+    : [];
+  const documents = org ? allDocuments.filter(d => d.organizationId === org.id) : [];
 
   const openCapasCount = capas.filter(c => c.status !== 'CLOSED').length;
 
-  const handleSubmitEvidence = (e: React.FormEvent) => {
+  const handleSubmitEvidence = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCapaId || !evidenceFileName.trim()) return;
 
+    setIsSubmitting(true);
     try {
-      StorageService.submitCAPAEvidence(selectedCapaId, {
-        uploadedBy: currentUser.name,
-        uploadedByRole: currentUser.role,
-        filename: evidenceFileName.trim(),
-        notes: evidenceNotes.trim() || 'Attached corrective evidence file for Lead Auditor verification.'
-      }, currentUser);
-
+      const updated = await BackendApiService.submitCAPAEvidence(
+        selectedCapaId,
+        evidenceFileName.trim(),
+        evidenceNotes.trim() || 'Attached corrective evidence file for Lead Auditor verification.',
+        currentUser
+      );
+      setAllCapas(prev => prev.map(c => (c.id === updated.id ? updated : c)));
       setSelectedCapaId(null);
       setEvidenceFileName('');
       setEvidenceNotes('');
       showToast('Corrective action evidence submitted for review');
     } catch (err: any) {
-      alert(err?.message || 'Failed to submit evidence');
+      showToast(err?.message || 'Failed to submit evidence');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -74,7 +115,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
       pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
       showToast('Certificate downloaded successfully');
     } catch (e) {
-      alert('Failed to download certificate');
+      showToast('Failed to download certificate');
     } finally {
       setIsDownloading(false);
     }
@@ -87,7 +128,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
       pdf.save(`${visit.visitReference}_Audit_Report.pdf`);
       showToast('Audit report downloaded successfully');
     } catch (e) {
-      alert('Failed to download report');
+      showToast('Failed to download report');
     } finally {
       setIsDownloading(false);
     }
@@ -97,6 +138,40 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  if (isLoading) {
+    return (
+      <div className="w-full bg-[#F8FAFC] py-20 min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#012B53]">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading client compliance workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!org) {
+    return (
+      <div className="w-full bg-[#F8FAFC] py-20 min-h-screen px-4">
+        <div className="max-w-xl mx-auto p-8 bg-white rounded-2xl border border-neutral-200 text-center space-y-4">
+          <Building2 className="w-10 h-10 text-neutral-400 mx-auto" />
+          <h2 className="text-lg font-bold text-[#012B53]">No Organization Assigned</h2>
+          <p className="text-xs text-neutral-500">
+            Your account ({currentUser.email}) is authenticated, but no organization profile is linked yet. Contact an ESSOR administrator.
+          </p>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#012B53] rounded-lg"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full bg-[#F8FAFC] py-10 min-h-screen">
@@ -134,7 +209,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
             </div>
           </div>
 
-          <div className="flex items-center gap-6 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
+          <div className="flex flex-wrap items-center gap-6 border-t md:border-t-0 md:border-l border-emerald-500/20 pt-4 md:pt-0 md:pl-6 text-xs text-neutral-300">
             <div>
               <span className="text-[10px] text-neutral-400 block uppercase font-bold">Active Sites</span>
               <strong className="text-lg font-mono text-white">{org.sites.length}</strong>
@@ -149,6 +224,15 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
               <span className="text-[10px] text-neutral-400 block uppercase font-bold">Certified Staff</span>
               <strong className="text-lg font-mono text-emerald-300">{certificates.length}</strong>
             </div>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
 

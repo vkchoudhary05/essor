@@ -9,8 +9,16 @@ export class CertificateController {
     res.json(list);
   }
 
+  static async search(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const results = await CertificateService.searchPublicCertificates(q);
+    res.json({ query: q, results });
+  }
+
   static async verify(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const { certNumber } = req.params;
+    const certNumber =
+      req.params.certNumber ||
+      (typeof req.query.cert === 'string' ? req.query.cert : '');
     const result = await CertificateService.verifyCertificate(certNumber);
     if (!result.certificate) {
       res.status(404).json({ error: 'Certificate not found', valid: false });

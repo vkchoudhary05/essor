@@ -6,7 +6,7 @@
   <!-- Primary Homepage -->
   <url>
     <loc>https://www.essorcompliance.com/</loc>
-    <lastmod>2026-10-20</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
@@ -14,12 +14,12 @@
   <!-- Audit Standards & Schemes Main Directory -->
   <url>
     <loc>https://www.essorcompliance.com/standards</loc>
-    <lastmod>2026-10-20</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
-  <!-- 16 Dedicated Audit Standards & Certification Pages -->
+  <!-- 17 Dedicated Audit Standards & Certification Pages -->
   <url>
     <loc>https://www.essorcompliance.com/standards/fssc-22000</loc>
     <lastmod>2026-10-20</lastmod>
@@ -77,6 +77,12 @@
   <url>
     <loc>https://www.essorcompliance.com/standards/fssai</loc>
     <lastmod>2026-10-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.essorcompliance.com/standards/eia</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>

@@ -1,6 +1,7 @@
-
 import 'dotenv/config';
 import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 import { config } from './config/server.config';
 import { apiRouter } from './routes';
@@ -10,6 +11,10 @@ import { testDatabase } from './config/database';
 import { apiRateLimit } from './middlewares/rateLimit.middleware';
 import { securityHeaders } from './middlewares/security.middleware';
 import { runMigrations } from './db/migrate';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const frontendRoot = path.resolve(rootDir, 'frontend');
 
 async function startServer() {
   const app = express();
@@ -58,25 +63,6 @@ async function startServer() {
   app.use(requestLogger);
   app.use(config.apiPrefix, apiRateLimit);
 
-  // Root Info Route
-  app.get('/', (_req, res) => {
-    res.json({
-      status: 'online',
-      service: config.serviceName,
-      version: config.apiVersion,
-      environment: config.env,
-      timestamp: new Date().toISOString(),
-      endpoints: {
-        health: '/health',
-        apiHealth: `${config.apiPrefix}/health`,
-        stats: `${config.apiPrefix}/stats`,
-        authMe: `${config.apiPrefix}/auth/me`,
-        catalogServices: `${config.apiPrefix}/services`,
-        catalogCourses: `${config.apiPrefix}/courses`
-      }
-    });
-  });
-
   // Top-level Health Check
   app.get('/health', (_req, res) => {
     res.json({
@@ -91,8 +77,8 @@ async function startServer() {
   app.use(config.apiPrefix, apiRouter);
   app.use('/api', apiRouter);
 
-  // 404 Handler
-  app.use((req, res) => {
+  // API 404 Handler (keep non-API routes falling through to SPA)
+  app.use('/api', (req, res) => {
     res.status(404).json({
       success: false,
       error: 'Endpoint not found',
@@ -101,12 +87,28 @@ async function startServer() {
     });
   });
 
+  // Serve Frontend (Vite middleware in dev, static build in production)
+  if (!config.isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      configFile: path.resolve(frontendRoot, 'vite.config.ts'),
+      root: frontendRoot,
+      server: { middlewareMode: true, hmr: false },
+      appType: 'spa'
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(frontendRoot, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.resolve(distDir, 'index.html'));
+    });
+  }
+
   // Centralized Error Handler
   app.use(errorHandler);
 
-  // Verify MySQL and apply only additive, versioned migrations before routes
-  // are exposed. This prevents a partially provisioned database from causing
-  // unhandled request failures after the server has announced readiness.
+  // Verify MySQL when configured; otherwise fall back to local store
   await testDatabase();
   await runMigrations();
 
@@ -114,12 +116,7 @@ async function startServer() {
   app.listen(config.port, config.host, () => {
     console.log('====================================================');
     console.log(
-      `[ESSOR Platform] Backend API listening on port ${config.port}`
-    );
-    console.log(
-      `[Backend URL] http://${
-        config.host === '0.0.0.0' ? 'localhost' : config.host
-      }:${config.port}`
+      `[ESSOR Platform] Unified server listening on http://${config.host}:${config.port}`
     );
     console.log(
       `[API v1 Base] http://${

@@ -159,7 +159,19 @@ Resolving audit non-conformances requires demonstrating verified root causes rat
    Re-audit the critical control after 30 to 60 days to verify zero recurrence.
 
 • **ESSOR Digital CAPA System**:
-  Our platform tracks non-conformances with automated due-date reminders, evidence photo uploads, and auditor sign-off.`
+  Our platform tracks non-conformances with automated due-date reminders, evidence photo uploads, and auditor sign-off.`,
+
+  eia: `### EIA / EIC Export Unit Approval & Health Certification
+
+Exporting marine, dairy, honey, egg, poultry, meat, or processed food consignments from India requires statutory Export Inspection Council (EIC) / Export Inspection Agency (EIA) compliance:
+
+• **Unit Approval & RMP**:
+  - Facility registration under the Export of Food Products Rules with validated HACCP/GMP Residue Monitoring Plans (RMP).
+  - Potable water (IS 10500), ice, and environmental microbiological monitoring.
+• **Consignment-Wise & IPQC Certification**:
+  - Issuance of Export Health Certificates (EU, Russia, Middle East, Southeast Asia) and In-Process Quality Control (IPQC) verification.
+• **ESSOR EIA Export Desk**:
+  We prepare your RMP documentation, conduct pre-IDP (Inter-Departmental Panel) mock inspections, and align lab & traceability records for fast unit approval.`
 };
 
 export async function askFoodSafetyAdvisor(query: string, visitorName?: string): Promise<string> {
@@ -180,6 +192,7 @@ You provide authoritative, clear, and reassuring guidance on global food safety 
 - HACCP & Codex Alimentarius
 - US FDA FSMA (PCQI, HARPC, FSVP)
 - Halal, Kosher, SQF, and Hygiene Swabbing (ATP, EMP, Listeria)
+- EIA / EIC Export Unit Approval & Health Certification
 - FoSTaC Training & Workforce Certification
 
 ${visitorName ? `The visitor's name is ${visitorName}.` : ''}
@@ -225,6 +238,9 @@ Give a concise, warm answer in under 80 words. Use at most 3 bullets, avoid unsu
   }
   if (normalized.includes('halal') || normalized.includes('kosher')) {
     return DOMAIN_KNOWLEDGE_BASE.halal_kosher;
+  }
+  if (normalized.includes('eia') || normalized.includes('eic') || normalized.includes('health certificate') || normalized.includes('idp') || normalized.includes('unit approval')) {
+    return DOMAIN_KNOWLEDGE_BASE.eia;
   }
   if (normalized.includes('capa') || normalized.includes('corrective') || normalized.includes('root cause') || normalized.includes('non-conformance')) {
     return DOMAIN_KNOWLEDGE_BASE.capa;

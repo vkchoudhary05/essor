@@ -66,6 +66,11 @@ export const STANDARD_LOCAL_IMAGES: Record<string, StandardVisual> = {
     caption: 'FSSAI Hygiene Rating Audit & FoSTaC Food Safety Supervisor Check',
     sector: 'Mandatory for All Food Operators in India'
   },
+  'eia': {
+    hero: packagingLineImage,
+    caption: 'Export Inspection Agency (EIA) Unit Approval & Export Health Certificate Readiness',
+    sector: 'Seafood, Dairy, Honey, Egg, Rice & Spice Exporters'
+  },
   'iso-9001': {
     hero: labTestingImage,
     caption: 'Statistical Quality Control & Industrial Standardization',

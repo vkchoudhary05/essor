@@ -1,12 +1,31 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { EnquiryService } from '../services/enquiry.service';
+import { EmailService } from '../services/email.service';
 import { getActor } from '../middlewares/auth.middleware';
 
 export class EnquiryController {
   static async getAll(_req: AuthenticatedRequest, res: Response): Promise<void> {
     const list = await EnquiryService.getAllEnquiries();
     res.json(list);
+  }
+
+  static async getEmailLogs(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.json(EmailService.getEmailLogs());
+  }
+
+  static async getSmtpStatus(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.json(EmailService.getSmtpStatus());
+  }
+
+  static async retryEmailLog(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const updated = await EmailService.retryEmailLog(req.params.id);
+    res.json(updated);
+  }
+
+  static async retryQueuedEmails(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const summary = await EmailService.retryQueuedEmails();
+    res.json(summary);
   }
 
   static async create(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -18,36 +37,24 @@ export class EnquiryController {
     const actor = getActor(req);
     const { id } = req.params;
     const { status, reason } = req.body;
-    try {
-      const updated = await EnquiryService.updateStatus(id, status, reason, actor);
-      res.json(updated);
-    } catch (err: any) {
-      res.status(err.status || 404).json({ error: err.message || 'Enquiry not found' });
-    }
+    const updated = await EnquiryService.updateStatus(id, status, reason, actor);
+    res.json(updated);
   }
 
   static async addNote(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     const { note } = req.body;
-    try {
-      const updated = await EnquiryService.addNote(id, note, actor);
-      res.json(updated);
-    } catch (err: any) {
-      res.status(err.status || 404).json({ error: err.message || 'Enquiry not found' });
-    }
+    const updated = await EnquiryService.addNote(id, note, actor);
+    res.json(updated);
   }
 
   static async assign(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;
     const { assignedTo } = req.body;
-    try {
-      const updated = await EnquiryService.assignEnquiry(id, assignedTo, actor);
-      res.json(updated);
-    } catch (err: any) {
-      res.status(err.status || 404).json({ error: err.message || 'Enquiry not found' });
-    }
+    const updated = await EnquiryService.assignEnquiry(id, assignedTo, actor);
+    res.json(updated);
   }
 
   static async exportCsv(_req: AuthenticatedRequest, res: Response): Promise<void> {

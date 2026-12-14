@@ -61,7 +61,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
         <header className="max-w-3xl mb-8">
           <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[#3E7D25] mb-2">
             <BadgeCheck className="w-4 h-4" aria-hidden="true" />
-            Certified and experienced auditors
+            IRCA &amp; Exemplar Global certified lead auditors
           </p>
           <h2 id="services-title" className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#012B53] tracking-tight leading-tight">
             Hands-on audit and food safety support for your plant

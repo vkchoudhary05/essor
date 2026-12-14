@@ -33,6 +33,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [submittedFrom, setSubmittedFrom] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
         })
         .catch(() => setServices([]));
       setSubmittedRef(null);
+      setSubmittedFrom(null);
       setErrorMsg(null);
     }
   }, [isOpen, preselectedService]);
@@ -110,7 +112,8 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
     try {
       const matchedService = services.find(s => s.id === formData.serviceId);
-      const { referenceNumber } = await BackendApiService.createEnquiry({
+      const isTraining = matchedService?.category === 'TRAINING' || sourcePage.includes('training');
+      const result = await BackendApiService.createEnquiry({
         name: formData.name.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim() || undefined,
@@ -119,13 +122,15 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
         serviceId: formData.serviceId || undefined,
         serviceTitle: matchedService?.title,
         auditStandard: formData.auditStandard.trim() || undefined,
+        category: isTraining ? 'STUDENT_TRAINING' : 'BUSINESS',
         preferredContactMethod: formData.preferredContactMethod,
         message: formData.message.trim(),
         sourcePage,
         privacyAcknowledged: formData.privacyAcknowledged
       });
 
-      setSubmittedRef(referenceNumber);
+      setSubmittedRef(result.referenceNumber);
+      setSubmittedFrom(result.emailFrom || (isTraining ? 'training@essorcompliance.com' : 'business@essorcompliance.com'));
     } catch (err: any) {
       setErrorMsg(err?.message || 'An error occurred while submitting your enquiry. Please try again.');
     } finally {
@@ -183,7 +188,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
               Enquiry Successfully Registered
             </h4>
             <p className="text-xs sm:text-sm text-neutral-600 max-w-md mx-auto leading-relaxed">
-              Thank you for reaching out to ESSOR Compliance Solutions. Our lead auditor has received your submission and will review your facility requirements.
+              Thank you for reaching out to ESSOR Compliance Solutions. Our lead specialist has received your submission and routed confirmation via <strong>{submittedFrom}</strong>.
             </p>
             
             <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 max-w-sm mx-auto text-center space-y-1">

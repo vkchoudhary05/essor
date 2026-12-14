@@ -1,9 +1,12 @@
 import 'dotenv/config';
 import fs from 'fs/promises';
 import path from 'path';
-import { db } from '../config/database';
+import { db, isMySqlConnected } from '../config/database';
 
 export async function runMigrations(): Promise<void> {
+  if (!isMySqlConnected()) {
+    return;
+  }
   await db.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version VARCHAR(128) NOT NULL PRIMARY KEY,
     applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

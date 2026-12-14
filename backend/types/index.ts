@@ -306,6 +306,11 @@ export interface TrainingCourse {
   keyTopics: string[];
   deliveryModes: TrainingDeliveryMode[];
   duration?: string;
+  accreditation?: string;
+  trainingDate?: string;
+  originalPrice?: number;
+  price?: number;
+  offerLabel?: string;
   status: 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
   displayOrder: number;
   updatedAt: string;
@@ -340,6 +345,8 @@ export interface EnquiryStatusHistory {
   createdAt: string;
 }
 
+export type EnquiryCategory = 'STUDENT_TRAINING' | 'BUSINESS';
+
 export interface Enquiry {
   id: string;
   referenceNumber: string;
@@ -351,6 +358,9 @@ export interface Enquiry {
   serviceId?: string;
   serviceTitle?: string;
   auditStandard?: string;
+  category?: EnquiryCategory;
+  emailStatus?: 'SENT' | 'QUEUED_NO_SMTP' | 'FAILED';
+  emailFrom?: string;
   preferredContactMethod: 'EMAIL' | 'PHONE' | 'EITHER';
   message: string;
   status: EnquiryStatus;
@@ -360,6 +370,31 @@ export interface Enquiry {
   notes: EnquiryNote[];
   statusHistory: EnquiryStatusHistory[];
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailLogEntry {
+  id: string;
+  enquiryId?: string;
+  referenceNumber?: string;
+  category: EnquiryCategory;
+  fromAddress: string;
+  toAddress: string;
+  notifyAddress: string;
+  subject: string;
+  textBody?: string;
+  htmlBody?: string;
+  status: 'SENT' | 'QUEUED_NO_SMTP' | 'FAILED';
+  error?: string;
+  messageId?: string;
+  createdAt: string;
+}
+
+export interface AuthCredentialRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  isActive: boolean;
   updatedAt: string;
 }
 

@@ -15,7 +15,8 @@ import {
   X,
   Award,
   ArrowUp,
-  MapPin
+  MapPin,
+  Search
 } from 'lucide-react';
 import { scrollToElement } from '../../hooks/useSmoothScroll';
 
@@ -460,6 +461,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Desktop Quick Action Buttons */}
             <div className="hidden xl:flex items-center gap-2 shrink-0 ml-1">
+              <button
+                type="button"
+                onClick={() => handleLinkClick('/search')}
+                className="inline-flex items-center justify-center rounded-full border border-[#0C5A91]/20 bg-white p-2.5 text-[#012B53] hover:bg-[#EAF4FB] hover:text-[#0C5A91] transition-colors shadow-xs cursor-pointer"
+                aria-label="Search certificates, standards, and food safety queries"
+                title="Search certificates, standards & food queries"
+              >
+                <Search className="w-4 h-4" />
+              </button>
               {/* Secure client, trainer and consultant workspace */}
               <button
                 onClick={() => handleLinkClick('/login')}
@@ -471,8 +481,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </div>
 
-            {/* Mobile Animated Hamburger Button */}
+            {/* Mobile Search + Animated Hamburger Button */}
             <div className="flex items-center gap-2 xl:hidden">
+              <button
+                type="button"
+                onClick={() => handleLinkClick('/search')}
+                className="inline-flex items-center justify-center p-2.5 rounded-xl bg-white hover:bg-[#EAF4FB] text-[#012B53] border border-[#012B53]/20 shadow-xs transition-colors cursor-pointer"
+                aria-label="Search certificates and food safety queries"
+                title="Search"
+              >
+                <Search className="w-5 h-5" />
+              </button>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="relative inline-flex items-center justify-center p-2.5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white border border-[#012B53] shadow-md shadow-[#012B53]/20 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B] cursor-pointer"

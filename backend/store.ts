@@ -15,7 +15,9 @@ import {
   AuditLog, 
   ComplianceDocument,
   InAppNotification,
-  UserRole
+  UserRole,
+  EmailLogEntry,
+  AuthCredentialRecord
 } from './types';
 import { 
   INITIAL_SERVICES, 
@@ -46,6 +48,8 @@ export interface ServerState {
   documents: ComplianceDocument[];
   notifications: InAppNotification[];
   auditLogs: AuditLog[];
+  emailLogs: EmailLogEntry[];
+  authCredentials: AuthCredentialRecord[];
 }
 
 const DEFAULT_USERS: User[] = [
@@ -253,6 +257,28 @@ const DEFAULT_SESSIONS: TrainingSession[] = [
 
 const DEFAULT_CERTIFICATES: Certificate[] = [
   {
+    id: 'cert-sample-swati',
+    certificateNumber: 'ECS/2026/TR-1022',
+    verificationToken: 'vtf-2026-tr1022-traceability',
+    participantId: 'usr-swati',
+    participantName: 'Swati Kulkarni',
+    participantEmail: 'swati.kulkarni@essorcompliance.com',
+    organizationName: 'ESSOR Compliance Solutions Alumni',
+    courseId: 'crs-12',
+    courseTitle: 'Industry-Oriented Traceability & Product Recall',
+    sessionId: 'sess-101',
+    completionDate: '2026-11-05T17:00:00Z',
+    durationHours: 16,
+    gradeScore: 98,
+    issueDate: '2026-11-05T10:00:00Z',
+    issuedByName: 'Gourav Sharma',
+    issuedByRole: 'Head - Training Academy',
+    status: 'ISSUED',
+    verificationCount: 142,
+    createdAt: '2026-11-05T10:00:00Z',
+    updatedAt: '2026-11-05T10:00:00Z'
+  },
+  {
     id: 'cert-sample-aarav',
     certificateNumber: 'ECSFSM-LA241116',
     verificationToken: 'vtf-la241116-fsm-iso22000',
@@ -444,7 +470,9 @@ export class ServerStore {
           summary: 'Backend server initialized with operational data',
           timestamp: new Date().toISOString()
         }
-      ]
+      ],
+      emailLogs: [],
+      authCredentials: []
     };
   }
 
@@ -454,7 +482,32 @@ export class ServerStore {
     try {
       if (fs.existsSync(STORE_FILE)) {
         const raw = fs.readFileSync(STORE_FILE, 'utf-8');
-        this.state = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as Partial<ServerState>;
+        const defaults = this.getInitialState();
+        const hasUpdatedCourseCatalog =
+          Array.isArray(parsed.courses) &&
+          parsed.courses.length > 0 &&
+          parsed.courses.every((c) => typeof c.price === 'number' && Boolean(c.trainingDate));
+        const existingCerts = Array.isArray(parsed.certificates) ? (parsed.certificates as Certificate[]) : defaults.certificates;
+        const missingSampleCerts = defaults.certificates.filter(
+          (dc) => !existingCerts.some((ec) => ec.id === dc.id || ec.certificateNumber === dc.certificateNumber)
+        );
+        const mergedCertificates = [...missingSampleCerts, ...existingCerts];
+
+        this.state = {
+          ...defaults,
+          ...parsed,
+          courses: hasUpdatedCourseCatalog ? (parsed.courses as TrainingCourse[]) : defaults.courses,
+          certificates: mergedCertificates,
+          emailLogs: Array.isArray(parsed.emailLogs) ? parsed.emailLogs : [],
+          authCredentials: Array.isArray(parsed.authCredentials) ? parsed.authCredentials : [],
+          documents: Array.isArray(parsed.documents) ? parsed.documents : defaults.documents,
+          notifications: Array.isArray(parsed.notifications) ? parsed.notifications : defaults.notifications,
+          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : defaults.auditLogs
+        };
+        if (!hasUpdatedCourseCatalog || missingSampleCerts.length > 0) {
+          this.saveState();
+        }
         return this.state!;
       }
     } catch (e) {

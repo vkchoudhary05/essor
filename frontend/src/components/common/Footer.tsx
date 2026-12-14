@@ -13,6 +13,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { CMSContent } from '../../types';
+import { AUDIT_STANDARDS } from '../../data/standardsData';
 
 interface FooterProps {
   cms: CMSContent;
@@ -75,7 +76,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
                 <span>Compliance For A Safer Tomorrow</span>
               </div>
               <p className="text-[12px] !text-white leading-normal">
-                FSSC 22000 · ISO 22000 · BRCGS · HACCP · GMP · ISO 9001 · Halal · Kosher · Non-GMO
+                FSSC 22000 · ISO 22000 · BRCGS · HACCP · GMP · ISO 9001 · EIA · Halal · Kosher · Non-GMO
               </p>
             </div>
 
@@ -164,16 +165,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
             </h4>
             <ul className="space-y-2 text-xs text-white font-medium">
               {[
-                { name: 'FSSC 22000 Version 6', slug: 'fssc-22000' },
-                { name: 'ISO 22000 Food Safety', slug: 'iso-22000' },
-                { name: 'BRCGS Food Safety Issue 9', slug: 'brcgs' },
-                { name: 'HACCP Principles & CCP', slug: 'haccp' },
+                { name: 'FSSC 22000 V6 & V7', slug: 'fssc-22000' },
+                { name: 'ISO 22000 + Amd 1:2024', slug: 'iso-22000' },
+                { name: 'BRCGS Food Issue 9', slug: 'brcgs' },
+                { name: 'HACCP Codex Rev. 2023', slug: 'haccp' },
                 { name: 'GMP & GHP Hygiene Code', slug: 'gmp-ghp' },
-                { name: 'SQF Food Safety Code', slug: 'sqf' },
+                { name: 'SQF Edition 9 & Ed. 10', slug: 'sqf' },
                 { name: 'US FDA FSMA & PCQI', slug: 'us-fda-fsma' },
                 { name: 'Halal Certification', slug: 'halal' },
                 { name: 'Kosher Certification', slug: 'kosher' },
-                { name: 'FSSAI Licensing & FoSTaC', slug: 'fssai' }
+                { name: 'FSSAI Licensing & FoSTaC', slug: 'fssai' },
+                { name: 'EIA / EIC Export Approval', slug: 'eia' }
               ].map((scheme) => (
                 <li key={scheme.slug}>
                   <button
@@ -192,7 +194,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
                   onClick={() => onNavigate('/standards')}
                   className="text-[11px] font-black text-[#A4D65E] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <span>View All 16 Standards →</span>
+                  <span>View All {AUDIT_STANDARDS.length} Standards →</span>
                 </button>
               </li>
             </ul>
@@ -276,6 +278,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
             © {new Date().getFullYear()} ESSOR Compliance Solutions. All rights reserved.
           </div>
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <button 
+              onClick={() => onNavigate('/search')} 
+              className="text-white hover:text-[#A4D65E] hover:underline transition-colors cursor-pointer font-bold"
+            >
+              Search Site &amp; Certificates
+            </button>
+            <span className="text-white/40">·</span>
             <button 
               onClick={() => onNavigate('/verify-certificate')} 
               className="text-[#A4D65E] hover:underline transition-colors cursor-pointer font-bold"

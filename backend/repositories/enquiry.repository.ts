@@ -1,5 +1,6 @@
 import { Pool, RowDataPacket } from 'mysql2/promise';
-import { db } from '../config/database';
+import { db, isMySqlConnected } from '../config/database';
+import { ServerStore } from '../store';
 import { Enquiry, EnquiryNote, EnquiryStatusHistory } from '../types';
 
 type EnquiryRow = RowDataPacket & {
@@ -18,21 +19,43 @@ export class EnquiryRepository {
   constructor(private readonly pool: Pool = db) {}
 
   async list(): Promise<Enquiry[]> {
+    if (!isMySqlConnected()) {
+      return JSON.parse(JSON.stringify(ServerStore.getState().enquiries)) as Enquiry[];
+    }
     const [rows] = await this.pool.query<EnquiryRow[]>('SELECT * FROM enquiries ORDER BY updated_at DESC');
     return Promise.all(rows.map((row) => this.hydrate(row)));
   }
 
   async find(id: string): Promise<Enquiry | undefined> {
+    if (!isMySqlConnected()) {
+      const found = ServerStore.getState().enquiries.find((e) => e.id === id);
+      return found ? (JSON.parse(JSON.stringify(found)) as Enquiry) : undefined;
+    }
     const [rows] = await this.pool.execute<EnquiryRow[]>('SELECT * FROM enquiries WHERE id = ?', [id]);
     return rows[0] ? this.hydrate(rows[0]) : undefined;
   }
 
   async count(): Promise<number> {
+    if (!isMySqlConnected()) {
+      return ServerStore.getState().enquiries.length;
+    }
     const [rows] = await this.pool.query<(RowDataPacket & { total: number })[]>('SELECT COUNT(*) AS total FROM enquiries');
     return rows[0]?.total || 0;
   }
 
   async save(enquiry: Enquiry): Promise<Enquiry> {
+    if (!isMySqlConnected()) {
+      const list = ServerStore.getState().enquiries;
+      const idx = list.findIndex((e) => e.id === enquiry.id);
+      const copy = JSON.parse(JSON.stringify(enquiry)) as Enquiry;
+      if (idx >= 0) {
+        list[idx] = copy;
+      } else {
+        list.unshift(copy);
+      }
+      ServerStore.saveState();
+      return copy;
+    }
     await this.pool.execute(`INSERT INTO enquiries (
       id, reference_number, name, company_name, email, phone, service_type, industry,
       service_id, audit_standard, preferred_contact_method, message, status, assigned_to,

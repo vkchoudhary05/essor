@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Layers, Plus, Edit2, Trash2, CheckCircle, X, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Plus, Edit2, CheckCircle, X } from 'lucide-react';
 import { ServiceItem, ServiceCategory, AdminUser } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 
 interface AdminServicesProps {
   services: ServiceItem[];
@@ -19,17 +19,17 @@ export const AdminServices: React.FC<AdminServicesProps> = ({
 
   const canEdit = ['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER'].includes(currentUser.role);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingService) return;
 
     try {
-      StorageService.saveService(editingService, currentUser);
+      await BackendApiService.saveService(editingService, currentUser);
       setEditingService(null);
-      onRefresh();
+      await onRefresh();
       showToast(`Service "${editingService.title}" successfully updated`);
     } catch (e: any) {
-      alert(e?.message || 'Failed to save service');
+      showToast(e?.message || 'Failed to save service');
     }
   };
 

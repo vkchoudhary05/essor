@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { FileCheck, Building2, Calendar, Plus, CheckCircle, Download, X, Eye, ShieldCheck, Loader2 } from 'lucide-react';
-import { CompanyVisit, VisitLifecycle, User, Organization } from '../../types';
-import { StorageService } from '../../services/storage';
+import React, { useEffect, useState } from 'react';
+import { Plus, CheckCircle, X } from 'lucide-react';
+import { CompanyVisit, User, Organization } from '../../types';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface AdminVisitsProps {
@@ -10,31 +10,49 @@ interface AdminVisitsProps {
 }
 
 export const AdminVisits: React.FC<AdminVisitsProps> = ({ currentUser, onRefresh }) => {
-  const [visits, setVisits] = useState<CompanyVisit[]>(StorageService.getVisits());
-  const [orgs] = useState<Organization[]>(StorageService.getOrganizations());
+  const [visits, setVisits] = useState<CompanyVisit[]>([]);
+  const [orgs, setOrgs] = useState<Organization[]>([]);
   const [selectedVisit, setSelectedVisit] = useState<CompanyVisit | null>(null);
   const [isScheduling, setIsScheduling] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // New visit state
-  const [targetOrgId, setTargetOrgId] = useState(orgs[0]?.id || '');
+  const [targetOrgId, setTargetOrgId] = useState('');
   const [targetSiteId, setTargetSiteId] = useState('');
   const [consultantName, setConsultantName] = useState('Rajesh Verma');
   const [visitType, setVisitType] = useState<CompanyVisit['visitType']>('AUDIT_GAP_ASSESSMENT');
   const [scheduledDate, setScheduledDate] = useState('');
   const [standardsScope, setStandardsScope] = useState('BRCGS, FSSC 22000');
-
-  // Approval review notes
   const [reviewNotes, setReviewNotes] = useState('');
+
+  const loadData = async () => {
+    try {
+      const [loadedVisits, loadedOrgs] = await Promise.all([
+        BackendApiService.getVisits(),
+        BackendApiService.getOrganizations()
+      ]);
+      setVisits(loadedVisits);
+      setOrgs(loadedOrgs);
+      if (loadedOrgs.length > 0 && !targetOrgId) {
+        setTargetOrgId(loadedOrgs[0].id);
+        setTargetSiteId(loadedOrgs[0].sites?.[0]?.id || '');
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const currentOrg = orgs.find(o => o.id === targetOrgId) || orgs[0];
 
-  const handleScheduleVisit = (e: React.FormEvent) => {
+  const handleScheduleVisit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentOrg || !scheduledDate) return;
 
-    const matchedSite = currentOrg.sites.find(s => s.id === targetSiteId) || currentOrg.sites[0];
+    const matchedSite = currentOrg.sites?.find(s => s.id === targetSiteId) || currentOrg.sites?.[0];
     const visitRef = `ECS-VST-${new Date().getFullYear()}-${(visits.length + 13).toString().padStart(3, '0')}`;
 
     const newVisit: CompanyVisit = {
@@ -49,7 +67,7 @@ export const AdminVisits: React.FC<AdminVisitsProps> = ({ currentUser, onRefresh
       consultantName,
       scheduledDate,
       visitType,
-      standardsScope: standardsScope.split(',').map(s => s.trim()),
+      standardsScope: standardsScope.split(',').map(s => s.trim()).filter(Boolean),
       status: 'CONFIRMED',
       checklistResponses: [],
       findingsCount: { critical: 0, major: 0, minor: 0, observations: 0 },
@@ -57,23 +75,32 @@ export const AdminVisits: React.FC<AdminVisitsProps> = ({ currentUser, onRefresh
       updatedAt: new Date().toISOString()
     };
 
-    StorageService.saveVisit(newVisit, currentUser);
-    setVisits(StorageService.getVisits());
-    setIsScheduling(false);
-    showToast(`Scheduled visit ${visitRef} for ${currentOrg.legalName}`);
-    onRefresh();
+    try {
+      await BackendApiService.saveVisit(newVisit, currentUser);
+      await loadData();
+      setIsScheduling(false);
+      showToast(`Scheduled visit ${visitRef} for ${currentOrg.legalName}`);
+      onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to schedule visit');
+    }
   };
 
-  const handleApproveReport = (visitId: string) => {
+  const handleApproveReport = async (visitId: string) => {
     try {
-      StorageService.approveVisitReport(visitId, reviewNotes || 'Approved by Lead Auditor after technical verification.', currentUser);
-      setVisits(StorageService.getVisits());
+      await BackendApiService.reviewVisit(
+        visitId,
+        'APPROVED',
+        reviewNotes || 'Approved by Lead Auditor after technical verification.',
+        currentUser
+      );
+      await loadData();
       setSelectedVisit(null);
       setReviewNotes('');
       showToast('Official Visit Report approved and issued to client portal');
       onRefresh();
     } catch (e: any) {
-      alert(e?.message || 'Failed to approve report');
+      showToast(e?.message || 'Failed to approve report');
     }
   };
 
@@ -313,7 +340,7 @@ export const AdminVisits: React.FC<AdminVisitsProps> = ({ currentUser, onRefresh
                   onChange={e => setTargetSiteId(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg bg-white"
                 >
-                  {currentOrg.sites.map(s => (
+                  {(currentOrg?.sites || []).map(s => (
                     <option key={s.id} value={s.id}>{s.name} ({s.siteCode})</option>
                   ))}
                 </select>

@@ -5,13 +5,17 @@ import { STANDARD_LOCAL_IMAGES, DEFAULT_STANDARD_VISUAL } from '../../assets/sta
 import auditImg from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
 import { ShieldCheck, ChevronRight, ArrowRight, BadgeCheck, MessageCircle } from 'lucide-react';
 
-/* Scheme version notes, checked December 2026. Review every few months. */
+/* Scheme version notes, updated December 2026. */
 const VERSION_NOTES: { match: RegExp; note: string }[] = [
-  { match: /FSSC/i, note: 'V7 audits required from 1 May 2027' },
-  { match: /ISO\s*22000/i, note: '2018 edition + Amendment 1:2024' },
-  { match: /BRCGS.*Food/i, note: 'Issue 9 current; Issue 10 planned 2027' },
-  { match: /\bSQF\b/i, note: 'Edition 10 audits expected from 2 Jan 2027' },
-  { match: /\bIFS\b.*Food/i, note: 'Version 8 current' },
+  { match: /FSSC/i, note: 'V7 published May 2026 (upgrades May 2027–Apr 2028)' },
+  { match: /ISO\s*(22000|9001|14001|45001)/i, note: 'Current edition + Amendment 1:2024 (Climate Action)' },
+  { match: /BRCGS.*Food/i, note: 'Issue 9 active; Issue 10 technical prep' },
+  { match: /\bSQF\b/i, note: 'Edition 10 audits begin 1 Jan 2027' },
+  { match: /\bIFS\b.*Food/i, note: 'Version 8 (Doctrine V5 — Apr 2026)' },
+  { match: /\bEIA\b/i, note: 'EIC / IDP export unit approval & health certificates' },
+  { match: /\bFSSAI\b/i, note: 'FoSCoS Schedule 4, Hygiene Rating & FoSTaC' },
+  { match: /HACCP/i, note: 'Codex Alimentarius CXC 1-1969 (Rev. 2023)' },
+  { match: /USDA.*ORGANIC/i, note: 'USDA NOP SOE & India NPOP traceability' },
 ];
 
 const getVersionNote = (std: AuditStandard) =>
@@ -72,7 +76,7 @@ export const StandardsDirectoryPage: React.FC<StandardsDirectoryPageProps> = ({ 
                 Food safety audit standards &amp; certification support
               </h1>
               <p className="mt-1.5 text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
-                Find the right food safety audit standard. Our certified auditors help food businesses prepare with gap assessments, implementation support and mock audits.
+                Find the right GFSI, ISO, statutory (FSSAI, EIA, US FDA) or dietary scheme. Our IRCA &amp; Exemplar Global certified lead auditors help prepare your facility with gap assessments, implementation and mock audits.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button

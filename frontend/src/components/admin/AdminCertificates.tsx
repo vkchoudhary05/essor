@@ -1,21 +1,17 @@
-import React, { useState } from 'react';
-import { 
-  Award, 
-  Search, 
-  Download, 
-  CheckCircle, 
-  AlertTriangle, 
-  ShieldCheck, 
-  ExternalLink, 
-  X, 
-  RotateCcw, 
+import React, { useEffect, useState } from 'react';
+import {
+  Award,
+  Search,
+  Download,
+  CheckCircle,
+  AlertTriangle,
+  ShieldCheck,
+  X,
   Loader2,
-  Calendar,
-  Building2,
-  Eye
+  Building2
 } from 'lucide-react';
 import { Certificate, User } from '../../types';
-import { StorageService } from '../../services/storage';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface AdminCertificatesProps {
@@ -29,13 +25,26 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
   onRefresh,
   onNavigateToVerify
 }) => {
-  const [certs, setCerts] = useState<Certificate[]>(StorageService.getCertificates());
+  const [certs, setCerts] = useState<Certificate[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVOKED' | 'REISSUED'>('ALL');
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
   const [revokingCert, setRevokingCert] = useState<Certificate | null>(null);
   const [revocationReason, setRevocationReason] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const loadCertificates = async () => {
+    try {
+      const list = await BackendApiService.getCertificates();
+      setCerts(list);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  useEffect(() => {
+    loadCertificates();
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -48,26 +57,26 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
       const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
       pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
       showToast(`Downloaded Certificate ${cert.certificateNumber}`);
-    } catch (e) {
-      alert('Failed to generate PDF');
+    } catch {
+      showToast('Failed to generate PDF');
     } finally {
       setIsDownloading(null);
     }
   };
 
-  const handleConfirmRevoke = (e: React.FormEvent) => {
+  const handleConfirmRevoke = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!revokingCert || !revocationReason.trim()) return;
 
     try {
-      StorageService.revokeCertificate(revokingCert.id, revocationReason.trim(), currentUser);
-      setCerts(StorageService.getCertificates());
+      await BackendApiService.revokeCertificate(revokingCert.id, revocationReason.trim(), currentUser);
+      await loadCertificates();
       setRevokingCert(null);
       setRevocationReason('');
       showToast(`Revoked certificate ${revokingCert.certificateNumber}`);
       onRefresh();
     } catch (e: any) {
-      alert(e?.message || 'Failed to revoke certificate');
+      showToast(e?.message || 'Failed to revoke certificate');
     }
   };
 

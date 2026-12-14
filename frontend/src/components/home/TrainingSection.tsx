@@ -1,8 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Award, Microscope, Sparkles, BookOpen, CheckCircle2, Users } from 'lucide-react';
+import { ArrowRight, Award, Calendar, Clock3, Flame, Microscope, Sparkles, BookOpen, CheckCircle2, Tag, Timer, Users } from 'lucide-react';
 import { TrainingCourse } from '../../types';
+import { INITIAL_COURSES } from '../../data/initialData';
+import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { Logo } from '../common/Logo';
 
 // Direct imports for reliable Vite bundling
@@ -17,24 +19,47 @@ interface TrainingSectionProps {
   onOpenEnquiry: (courseTitle?: string) => void;
 }
 
-const BROCHURE_MODULES = [
-  'Food Safety & Hygiene Fundamentals',
-  'Good Manufacturing Practices (GMP) / GHP',
-  'FSSC 22000 Awareness & Internal Auditor',
-  'ISO 22000 FSMS Awareness & Auditor',
-  'HACCP Implementation & Team Training',
-  'FSSAI Food Safety Laws & Regulations',
-  'BRCGS Food Safety Issue 9 Internal Auditor',
-  'Food Microbiology & Pathogen Control',
-  'Allergen Management & Cross-Contact Prevention',
-  'Pest Control Management in Food Plants',
-  'Food Defense & Food Fraud Prevention',
-  'Root Cause Analysis & CAPA Closure',
-  'Food Safety Risk Assessment',
-  'Labelling & Packaging Compliance',
-  'Traceability & Two-Hour Product Recall',
-  'Building a Sustainable Food Safety Culture'
+const TRACK_OFFER_TIERS = [
+  {
+    name: 'Elementary Courses',
+    meta: '0.5 Day · 7 Programs · ECS',
+    dates: '14 Dec – 22 Dec 2026',
+    seatsLeft: 'Only 5 seats left',
+    original: '₹2,499',
+    offer: '40% OFF · Save ₹1,000',
+    finalPrice: '₹1,499',
+    style: 'border-emerald-200 bg-emerald-50/80'
+  },
+  {
+    name: 'Professional Courses',
+    meta: '1 Day · 5 Programs · ECS',
+    dates: '23 Dec – 29 Dec 2026',
+    seatsLeft: 'Only 4 seats left',
+    original: '₹4,999',
+    offer: '40% OFF · Save ₹2,000',
+    finalPrice: '₹2,999',
+    style: 'border-blue-200 bg-blue-50/80'
+  },
+  {
+    name: 'Internal Auditor Courses',
+    meta: '2 Days · 4 Programs · ECS',
+    dates: '30 Dec 2026 – 08 Jan 2027',
+    seatsLeft: 'Only 3 seats left',
+    original: '₹7,499',
+    offer: '40% OFF · Save ₹3,000',
+    finalPrice: '₹4,499',
+    style: 'border-amber-200 bg-amber-50/80'
+  }
 ];
+
+function getOfferCycleRemaining(): string {
+  const cycleSeconds = 6 * 3600;
+  const remaining = cycleSeconds - (Math.floor(Date.now() / 1000) % cycleSeconds);
+  const hrs = String(Math.floor(remaining / 3600)).padStart(2, '0');
+  const mins = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+  const secs = String(remaining % 60).padStart(2, '0');
+  return `${hrs}:${mins}:${secs}`;
+}
 
 export const TrainingSection: React.FC<TrainingSectionProps> = ({
   courses,
@@ -46,6 +71,19 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
   const gridRef = useRef<HTMLDivElement>(null);
   const seminarBannerRef = useRef<HTMLDivElement>(null);
   const labBannerRef = useRef<HTMLDivElement>(null);
+  const [bookingCourse, setBookingCourse] = useState<TrainingCourse | null>(null);
+  const [countdown, setCountdown] = useState<string>(() => getOfferCycleRemaining());
+
+  const orderedCourses = [...(courses && courses.length > 0 ? courses : INITIAL_COURSES)].sort(
+    (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)
+  );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCountdown(getOfferCycleRemaining());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -204,33 +242,126 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
           </div>
         </div>
 
-        {/* 16 Corporate Training Modules (From Page 12 of Brochure) */}
+        {/* 16 ECS Accredited Training Programs & Special Batch Offer Pricing */}
         <div className="mb-12 text-left">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
             <h3 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-[#3E7D25]" />
-              <span>16 Specialized Corporate Training Programs</span>
+              <span>16 ECS-Accredited Training Calendar &amp; Special Offers</span>
             </h3>
-            <span className="text-xs text-neutral-500 font-medium hidden sm:inline">
-              Customized for manufacturing lines &amp; hygiene standards
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="animate-offer-beat inline-flex items-center gap-1.5 text-xs font-black text-white bg-rose-600 px-3 py-1 rounded-full shadow-sm">
+                <Flame className="w-3.5 h-3.5" />
+                <span>HURRY · 40% BATCH OFFER</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#012B53] bg-amber-100 border border-amber-300 px-3 py-1 rounded-full tabular-nums">
+                <Timer className="w-3.5 h-3.5 text-amber-800" />
+                <span>Offer ends in {countdown}</span>
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {BROCHURE_MODULES.map((moduleName, mIdx) => (
+          {/* 3-Tier Anchor Pricing Overview with Offer Sweep Animation */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+            {TRACK_OFFER_TIERS.map((tier) => (
               <div
-                key={mIdx}
-                onClick={() => onOpenEnquiry(moduleName)}
-                className="p-3.5 rounded-xl bg-white border border-neutral-200 hover:border-[#3E7D25] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 group"
+                key={tier.name}
+                onClick={() => onNavigate('/training')}
+                className={`offer-sweep rounded-xl border p-4 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all ${tier.style}`}
               >
-                <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#3E7D25] text-xs font-mono font-bold flex items-center justify-center shrink-0 group-hover:bg-[#3E7D25] group-hover:text-white transition-colors">
-                  {mIdx + 1}
-                </span>
-                <span className="text-xs font-bold text-neutral-800 group-hover:text-[#3E7D25] transition-colors leading-tight">
-                  {moduleName}
-                </span>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-[#012B53]">{tier.name}</div>
+                    <div className="text-[11px] font-semibold text-neutral-600 mt-0.5">{tier.meta}</div>
+                    <div className="text-[11px] font-medium text-neutral-500 mt-0.5">{tier.dates}</div>
+                  </div>
+                  <span className="animate-offer-beat shrink-0 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wide">
+                    {tier.offer}
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-600" />
+                  </span>
+                  <span>{tier.seatsLeft} · Hurry booking open</span>
+                </div>
+                <div className="mt-2.5 pt-2.5 border-t border-black/10 flex items-baseline gap-2.5">
+                  <span className="text-xs font-semibold text-neutral-400 line-through">{tier.original}</span>
+                  <span className="text-[11px] font-bold text-emerald-700">Limited Offer</span>
+                  <span className="ml-auto text-xl font-black text-[#012B53]">{tier.finalPrice}</span>
+                </div>
               </div>
             ))}
+          </div>
+
+          <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {orderedCourses.map((course, mIdx) => {
+              const pricing = getCoursePricing(course);
+              return (
+                <div
+                  key={course.id}
+                  onClick={() => setBookingCourse(course)}
+                  className="offer-sweep p-3.5 rounded-xl bg-white border border-neutral-200 hover:border-[#0C5A91] hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col justify-between text-left group"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#3E7D25] text-xs font-mono font-bold flex items-center justify-center shrink-0 group-hover:bg-[#0C5A91] group-hover:text-white transition-colors">
+                          {course.displayOrder || mIdx + 1}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#012B53]/10 text-[#012B53] text-[10px] font-extrabold uppercase tracking-wider">
+                          {course.accreditation || 'ECS'}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600">
+                        <Clock3 className="w-3 h-3 text-[#3E7D25]" />
+                        {course.duration || '1 Day'}
+                      </span>
+                    </div>
+
+                    <h4 className="text-xs font-extrabold text-neutral-900 group-hover:text-[#0C5A91] transition-colors leading-snug">
+                      {course.title}
+                    </h4>
+
+                    {course.trainingDate && (
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500">
+                        <Calendar className="w-3 h-3 text-[#0C5A91] shrink-0" />
+                        <span>{course.trainingDate}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Anchor price -> Offer -> Final Price + Hurry Reserve CTA */}
+                  <div className="mt-3 pt-2.5 border-t border-neutral-100 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-[11px] text-neutral-400 line-through font-semibold">
+                          {pricing.originalPriceLabel}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">
+                          <Tag className="w-2.5 h-2.5 inline mr-0.5" />
+                          {pricing.discountPercent}% OFF
+                        </span>
+                      </div>
+                      <span className="text-base font-black text-[#012B53] group-hover:text-[#0C5A91] transition-colors">
+                        {pricing.finalPriceLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 text-rose-600">
+                        <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-ping" />
+                        Seats filling fast
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#0C5A91] group-hover:translate-x-0.5 transition-transform">
+                        Book Now <ArrowRight className="w-3 h-3" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -291,6 +422,10 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
         </div>
 
       </div>
+
+      {bookingCourse && (
+        <TrainingBookingModal course={bookingCourse} onClose={() => setBookingCourse(null)} />
+      )}
     </section>
   );
 };

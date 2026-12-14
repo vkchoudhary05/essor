@@ -1,22 +1,15 @@
-import React, { useState } from 'react';
-import { 
-  Calendar, 
-  Plus, 
-  Users, 
-  CheckCircle, 
-  Award, 
-  Clock, 
-  AlertCircle, 
-  X, 
-  Download,
-  Search,
-  ChevronRight,
+import React, { useEffect, useState } from 'react';
+import {
+  Plus,
+  Users,
+  CheckCircle,
+  Award,
+  X,
   ShieldCheck,
-  Check,
   Loader2
 } from 'lucide-react';
-import { TrainingSession, ParticipantEnrollment, User, TrainingCourse, Organization } from '../../types';
-import { StorageService } from '../../services/storage';
+import { TrainingSession, User, TrainingCourse, Organization, Certificate } from '../../types';
+import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface AdminSessionsProps {
@@ -25,21 +18,21 @@ interface AdminSessionsProps {
 }
 
 export const AdminSessions: React.FC<AdminSessionsProps> = ({ currentUser, onRefresh }) => {
-  const [sessions, setSessions] = useState<TrainingSession[]>(StorageService.getSessions());
-  const [selectedSessionId, setSelectedSessionId] = useState<string>(sessions[0]?.id || '');
+  const [sessions, setSessions] = useState<TrainingSession[]>([]);
+  const [courses, setCourses] = useState<TrainingCourse[]>([]);
+  const [orgs, setOrgs] = useState<Organization[]>([]);
+  const [trainers, setTrainers] = useState<User[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+
+  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [isScheduling, setIsScheduling] = useState(false);
   const [isAddingParticipant, setIsAddingParticipant] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isGeneratingCert, setIsGeneratingCert] = useState<string | null>(null);
 
-  const courses = StorageService.getCourses();
-  const orgs = StorageService.getOrganizations();
-  const trainers = StorageService.getUsers().filter(u => ['TRAINER', 'ADMIN', 'SUPER_ADMIN'].includes(u.role));
-
-  // New session form
-  const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
-  const [selectedTrainerId, setSelectedTrainerId] = useState(trainers[0]?.id || '');
-  const [selectedOrgId, setSelectedOrgId] = useState(orgs[0]?.id || '');
+  const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [selectedTrainerId, setSelectedTrainerId] = useState('');
+  const [selectedOrgId, setSelectedOrgId] = useState('');
   const [deliveryType, setDeliveryType] = useState<TrainingSession['deliveryType']>('On-site corporate');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -47,9 +40,42 @@ export const AdminSessions: React.FC<AdminSessionsProps> = ({ currentUser, onRef
   const [maxSeats, setMaxSeats] = useState(25);
   const [passingScore, setPassingScore] = useState(70);
 
-  // New participant form
   const [partName, setPartName] = useState('');
   const [partEmail, setPartEmail] = useState('');
+
+  const loadData = async () => {
+    try {
+      const [loadedSessions, loadedCourses, loadedOrgs, loadedUsers, loadedCerts] = await Promise.all([
+        BackendApiService.getSessions(),
+        BackendApiService.getCourses(),
+        BackendApiService.getOrganizations(),
+        BackendApiService.getUsers().catch(() => [currentUser]),
+        BackendApiService.getCertificates().catch(() => [])
+      ]);
+      const trainerList = loadedUsers.filter(u => ['TRAINER', 'ADMIN', 'SUPER_ADMIN'].includes(u.role));
+      setSessions(loadedSessions);
+      setCourses(loadedCourses);
+      setOrgs(loadedOrgs);
+      setTrainers(trainerList.length ? trainerList : [currentUser]);
+      setCertificates(loadedCerts);
+
+      if (loadedSessions.length > 0 && !selectedSessionId) {
+        setSelectedSessionId(loadedSessions[0].id);
+      }
+      if (loadedCourses.length > 0 && !selectedCourseId) {
+        setSelectedCourseId(loadedCourses[0].id);
+      }
+      if ((trainerList.length > 0 || currentUser.id) && !selectedTrainerId) {
+        setSelectedTrainerId((trainerList[0] || currentUser).id);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const activeSession = sessions.find(s => s.id === selectedSessionId) || sessions[0];
 
@@ -58,10 +84,11 @@ export const AdminSessions: React.FC<AdminSessionsProps> = ({ currentUser, onRef
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleCreateSession = (e: React.FormEvent) => {
+  const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     const course = courses.find(c => c.id === selectedCourseId) || courses[0];
-    const trainer = trainers.find(t => t.id === selectedTrainerId) || trainers[0];
+    if (!course) return;
+    const trainer = trainers.find(t => t.id === selectedTrainerId) || trainers[0] || currentUser;
     const org = orgs.find(o => o.id === selectedOrgId);
 
     const year = new Date().getFullYear();
@@ -90,66 +117,59 @@ export const AdminSessions: React.FC<AdminSessionsProps> = ({ currentUser, onRef
       updatedAt: new Date().toISOString()
     };
 
-    StorageService.saveSession(newSession, currentUser);
-    const updated = StorageService.getSessions();
-    setSessions(updated);
-    setSelectedSessionId(newSession.id);
-    setIsScheduling(false);
-    showToast(`Scheduled session "${sessionCode}"`);
-    onRefresh();
+    try {
+      const saved = await BackendApiService.saveSession(newSession, currentUser);
+      await loadData();
+      setSelectedSessionId(saved.id);
+      setIsScheduling(false);
+      showToast(`Scheduled session "${sessionCode}"`);
+      onRefresh();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to schedule session');
+    }
   };
 
-  const handleEnrollParticipant = (e: React.FormEvent) => {
+  const handleEnrollParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeSession || !partName.trim() || !partEmail.trim()) return;
 
-    const newEnr: ParticipantEnrollment = {
-      id: `enr-${Date.now()}`,
-      sessionId: activeSession.id,
-      participantId: `usr-part-${Date.now()}`,
-      participantName: partName.trim(),
-      participantEmail: partEmail.trim().toLowerCase(),
-      organizationId: activeSession.organizationId,
-      organizationName: activeSession.organizationName,
-      attendance: 'PRESENT',
-      attendanceMarkedAt: new Date().toISOString(),
-      attendanceMarkedBy: currentUser.name,
-      assessmentStatus: 'PENDING',
-      completionStatus: 'ENROLLED',
-      enrolledAt: new Date().toISOString()
-    };
-
-    activeSession.enrollments.push(newEnr);
-    StorageService.saveSession(activeSession, currentUser);
-    setSessions(StorageService.getSessions());
-    setPartName('');
-    setPartEmail('');
-    setIsAddingParticipant(false);
-    showToast(`Enrolled participant ${newEnr.participantName}`);
+    try {
+      await BackendApiService.enrollParticipant(activeSession.id, partName.trim(), partEmail.trim().toLowerCase(), currentUser);
+      await loadData();
+      setPartName('');
+      setPartEmail('');
+      setIsAddingParticipant(false);
+      showToast(`Enrolled participant ${partName.trim()}`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to enroll participant');
+    }
   };
 
-  const handleApproveAndIssue = (enrollmentId: string) => {
+  const handleApproveAndIssue = async (enrollmentId: string) => {
     if (!activeSession) return;
     try {
-      const res = StorageService.approveCompletionAndIssueCertificate(activeSession.id, enrollmentId, currentUser);
-      setSessions(StorageService.getSessions());
+      const res = await BackendApiService.approveCompletionAndIssueCertificate(activeSession.id, enrollmentId, currentUser);
+      await loadData();
       showToast(`Issued Certificate ${res.certificate.certificateNumber}`);
       onRefresh();
     } catch (e: any) {
-      alert(e?.message || 'Failed to issue certificate');
+      showToast(e?.message || 'Failed to issue certificate');
     }
   };
 
   const handleDownloadPDF = async (certNumber: string) => {
-    const cert = StorageService.getCertificateByNumber(certNumber);
-    if (!cert) return;
+    const cert = certificates.find(c => c.certificateNumber === certNumber);
+    if (!cert) {
+      showToast('Certificate record not loaded yet');
+      return;
+    }
     setIsGeneratingCert(certNumber);
     try {
       const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
       pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
       showToast('Certificate PDF generated successfully');
-    } catch (e) {
-      alert('Error generating PDF');
+    } catch {
+      showToast('Error generating PDF');
     } finally {
       setIsGeneratingCert(null);
     }

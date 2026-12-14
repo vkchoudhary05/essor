@@ -35,6 +35,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 1. Simple, User-Friendly Hero Section with Visual Pillars & Instant Certificate Sample Access */}
       <HeroSection 
         cms={cms} 
+        services={services}
+        courses={courses}
         onNavigate={onNavigate} 
         onOpenEnquiry={onOpenEnquiry} 
         onOpenCertModal={() => setIsCertModalOpen(true)}

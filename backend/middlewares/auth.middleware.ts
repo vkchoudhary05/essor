@@ -6,7 +6,24 @@ import { authenticateToken } from '../services/auth.service';
  * Middleware to resolve the active user/role from headers or system defaults
  */
 export async function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
-  const publicRequest = req.path === '/health' || req.path === '/auth/login' || (req.path === '/enquiries' && req.method === 'POST') || (req.path === '/services' && req.method === 'GET') || (req.path === '/courses' && req.method === 'GET') || (req.path === '/cms' && req.method === 'GET') || req.path.startsWith('/certificates/verify/') || req.path.startsWith('/ai/') || req.path.startsWith('/guidance/') || req.path === '/training/registrations/order' || req.path === '/training/registrations/verify-payment';
+  const publicRequest =
+    req.path === '/health' ||
+    req.path === '/openapi.json' ||
+    req.path === '/auth/login' ||
+    req.path === '/auth/register' ||
+    req.path === '/auth/setup-status' ||
+    req.path === '/auth/setup-admin' ||
+    (req.path === '/enquiries' && req.method === 'POST') ||
+    (req.path === '/services' && req.method === 'GET') ||
+    (req.path === '/courses' && req.method === 'GET') ||
+    (req.path === '/cms' && req.method === 'GET') ||
+    (req.path === '/certificates/search' && req.method === 'GET') ||
+    (req.path === '/certificates/verify' && req.method === 'GET') ||
+    req.path.startsWith('/certificates/verify/') ||
+    req.path.startsWith('/ai/') ||
+    req.path.startsWith('/guidance/') ||
+    req.path === '/training/registrations/order' ||
+    req.path.startsWith('/training/payu/');
   if (publicRequest) { next(); return; }
   const token = req.header('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) { res.status(401).json({ success: false, error: 'Authentication is required' }); return; }

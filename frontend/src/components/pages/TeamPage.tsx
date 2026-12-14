@@ -1,7 +1,8 @@
 import React from 'react';
-import { Users, ShieldCheck, ArrowRight, GraduationCap, Sparkles } from 'lucide-react';
+import { Users, ShieldCheck, ArrowRight, GraduationCap } from 'lucide-react';
 import { TEAM_CAPABILITIES } from '../../data/initialData';
 import { Logo } from '../common/Logo';
+import teamImage from '../../assets/images/team_consulting_operations_1791962117427.jpg';
 
 interface TeamPageProps {
   onOpenEnquiry: () => void;
@@ -19,7 +20,7 @@ export const TeamPage: React.FC<TeamPageProps> = ({ onOpenEnquiry }) => {
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-emerald-900">
                 <Users className="w-4 h-4 text-emerald-600" />
-                <span>Our Team Expertise & Lead Assessors</span>
+                <span>Our Team Expertise &amp; Certified Lead Auditors</span>
               </div>
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#012B53] tracking-tight leading-tight">
                 Consulting experience that strengthens{' '}
@@ -28,16 +29,16 @@ export const TeamPage: React.FC<TeamPageProps> = ({ onOpenEnquiry }) => {
                 </span>
               </h1>
               <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-normal">
-                Our team brings practical food-safety and compliance expertise to help clients prepare, respond and continuously improve across all processing sectors.
+                Our team brings practical food-safety, export inspection (EIA / US FDA), and GFSI/ISO audit expertise to help clients prepare, respond and continuously improve across all processing sectors.
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-3 text-xs font-bold text-[#012B53]">
                 <span className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-xl shadow-2xs">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  IRCA & Exemplar Global Certified
+                  IRCA &amp; Exemplar Global Certified Lead Auditors
                 </span>
                 <span className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-xl shadow-2xs">
                   <GraduationCap className="w-4 h-4 text-emerald-600" />
-                  Food Technology Specialists
+                  FSSAI FoSTaC &amp; EIA Export Specialists
                 </span>
               </div>
             </div>
@@ -45,14 +46,13 @@ export const TeamPage: React.FC<TeamPageProps> = ({ onOpenEnquiry }) => {
             <div className="lg:col-span-5">
               <div className="rounded-2xl overflow-hidden border border-emerald-900/15 shadow-xl group bg-white">
                 <img
-                  src="/src/assets/images/team_consulting_operations_1791962117427.jpg"
+                  src={teamImage}
                   alt="ESSOR consulting team conducting technical review"
-                  referrerPolicy="no-referrer"
                   className="w-full h-64 object-cover transition-transform duration-700 group-hover:scale-105"
                 />
                 <div className="p-3.5 bg-[#012B53] text-white text-[11px] text-center font-bold flex items-center justify-center gap-2 border-t border-emerald-700/30">
                   <Logo variant="icon-only" size="sm" className="w-4 h-4" />
-                  <span className="text-emerald-200">Multi-disciplinary technical audit review & HACCP validation team</span>
+                  <span className="text-emerald-200">Multi-disciplinary technical audit review &amp; HACCP validation team</span>
                 </div>
               </div>
             </div>

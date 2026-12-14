@@ -12,27 +12,31 @@ import {
   GraduationCap,
   X
 } from 'lucide-react';
-import { CMSContent } from '../../types';
+import { CMSContent, ServiceItem, TrainingCourse } from '../../types';
 import { BackendApiService } from '../../services/api';
+import { UniversalSearchBar } from '../common/UniversalSearchBar';
 
 import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.png';
 import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.png';
 
 interface HeroSectionProps {
   cms: CMSContent;
+  services?: ServiceItem[];
+  courses?: TrainingCourse[];
   onNavigate: (path: string) => void;
   onOpenEnquiry: (initialService?: string) => void;
   onOpenCertModal?: () => void;
 }
 
 const STANDARDS_ROW_1 = [
-  'FSSAI', 'HACCP', 'GMP', 'GHP', 'ISO 22000', 'FSSC 22000', 'BRCGS', 'IFS Food',
-  'SQF', 'ISO 9001', 'Codex Alimentarius', 'FSMA', 'FDA Compliance'
+  'FSSC 22000 V6 / V7', 'ISO 22000:2018 + Amd 1', 'BRCGS Food Issue 9', 'SQF Ed. 9 & Ed. 10',
+  'IFS Food V8 (Doctrine V5)', 'EIA / EIC Export Approval', 'FSSAI Licensing & FoSTaC',
+  'US FDA FSMA & PCQI', 'Codex HACCP (Rev. 2023)'
 ];
 const STANDARDS_ROW_2 = [
-  'Halal', 'Kosher', 'Organic', 'GLOBALG.A.P.', 'Food Safety Audits', 'Supplier Audits',
-  'Internal Audits', 'Food Hygiene', 'Food Defense', 'Food Fraud Prevention',
-  'Allergen Management', 'Traceability & Recall'
+  'GMP & GHP Hygiene', 'ISO 9001:2015 + Amd 1', 'ISO 14001:2015 + Amd 1', 'ISO 45001:2018 + Amd 1',
+  'USDA NOP SOE & India NPOP Organic', 'Halal Certification', 'Kosher Certification',
+  'Non-GMO Project Verified', 'Internal & Supplier Audits'
 ];
 const WORDS = ['FSSAI-ready.', 'HACCP-ready.', 'Audit-ready.'];
 
@@ -53,7 +57,7 @@ const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reve
   </div>
 );
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnquiry }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ services = [], courses = [], onNavigate, onOpenEnquiry }) => {
   const [showCallbackForm, setShowCallbackForm] = useState(false);
   const [cbName, setCbName] = useState('');
   const [cbPhone, setCbPhone] = useState('');
@@ -131,7 +135,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
   return (
     <section
       ref={rootRef}
-      className="relative w-full overflow-hidden border-b border-[#012B53]/10 bg-[#F4F8F5] pb-6 pt-0 sm:pb-12 sm:pt-2"
+      className="relative w-full overflow-x-clip border-b border-[#012B53]/10 bg-[#F4F8F5] pb-6 pt-0 sm:pb-12 sm:pt-2"
     >
       <style>{`
         .essor-marquee{-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
@@ -233,6 +237,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
               </p>
             </div>
 
+            {/* Universal Search Bar: Certificates, Training Certificates, Food Queries & Google */}
+            <div className="h-fade relative z-30 w-full max-w-2xl">
+              <UniversalSearchBar
+                services={services}
+                courses={courses}
+                onNavigate={onNavigate}
+              />
+            </div>
+
             {/* Quick callback */}
             <div className="h-fade w-full max-w-md">
               {!showCallbackForm ? (
@@ -295,6 +308,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnqu
                         className={`w-full ${fieldClass}`}
                       >
                         <option value="FSSAI & Regulatory Licensing">FSSAI &amp; Regulatory Licensing</option>
+                        <option value="EIA / EIC Export Approval & Health Certificate">EIA / EIC Export Approval &amp; Health Certificate</option>
                         <option value="ISO 22000 / FSSC 22000 Readiness">ISO 22000 / FSSC 22000 Readiness</option>
                         <option value="BRCGS Food Safety Issue 9">BRCGS Food Safety Issue 9</option>
                         <option value="HACCP & GMP Plant Audit">HACCP &amp; GMP Plant Audit</option>

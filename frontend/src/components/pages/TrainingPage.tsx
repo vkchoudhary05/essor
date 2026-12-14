@@ -1,9 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ArrowRight, Award, CheckCircle2, ChevronRight, Clock3, MessageCircle, Search, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ArrowRight, Award, Calendar, CheckCircle2, ChevronRight, Clock3, Flame, LayoutGrid, Mail, MessageCircle, Search, Table2, Timer, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { TrainingCourse } from '../../types';
 import { CertificatePreview } from '../common/CertificatePreview';
-import { TrainingBookingModal, TRAINING_PRICE_LABEL } from '../common/TrainingBookingModal';
+import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { GuidanceModal } from '../common/GuidanceModal';
 import seminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 import labImage from '../../assets/images/food_factory_lab_testing_1791965811882.jpg';
@@ -22,29 +22,117 @@ const BLUE_BUTTON = `min-h-11 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-wh
 const WRAP = 'mx-auto max-w-7xl 2xl:max-w-[1536px] px-3 sm:px-6 lg:px-8';
 
 const courseArtwork = (category: string) => {
-  if (category.includes('Technical')) return labImage;
-  if (category.includes('Audit')) return auditImage;
-  if (category.includes('Risk')) return hygieneImage;
+  if (category.includes('Internal Auditor')) return auditImage;
+  if (category.includes('Professional')) return labImage;
+  if (category.includes('Elementary')) return hygieneImage;
   return factoryImage;
 };
+
+const TIER_OFFERS = [
+  {
+    name: 'Elementary Training Courses',
+    duration: '0.5 Day · 7 Programs',
+    seats: 'Only 5 seats left',
+    original: '₹2,499',
+    offer: '40% OFF · Save ₹1,000',
+    finalPrice: '₹1,499',
+    dates: '14 Dec – 22 Dec 2026',
+    accent: 'border-emerald-200 bg-emerald-50/70'
+  },
+  {
+    name: 'Professional Training Courses',
+    duration: '1 Day · 5 Programs',
+    seats: 'Only 4 seats left',
+    original: '₹4,999',
+    offer: '40% OFF · Save ₹2,000',
+    finalPrice: '₹2,999',
+    dates: '23 Dec – 29 Dec 2026',
+    accent: 'border-blue-200 bg-blue-50/70'
+  },
+  {
+    name: 'Internal Auditor Training Courses',
+    duration: '2 Days · 4 Programs',
+    seats: 'Only 3 seats left',
+    original: '₹7,499',
+    offer: '40% OFF · Save ₹3,000',
+    finalPrice: '₹4,499',
+    dates: '30 Dec 2026 – 08 Jan 2027',
+    accent: 'border-amber-200 bg-amber-50/70'
+  }
+];
+
+function formatOfferCountdown(): string {
+  const cycle = 6 * 3600;
+  const rem = cycle - (Math.floor(Date.now() / 1000) % cycle);
+  const h = String(Math.floor(rem / 3600)).padStart(2, '0');
+  const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+  const s = String(rem % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
 
 export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [category, setCategory] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'CARDS' | 'SCHEDULE'>('CARDS');
   const [selected, setSelected] = useState<TrainingCourse | null>(null);
   const [booking, setBooking] = useState<TrainingCourse | null>(null);
   const [guidanceOpen, setGuidanceOpen] = useState(false);
+  const [countdown, setCountdown] = useState<string>(() => formatOfferCountdown());
+  const [paymentBanner, setPaymentBanner] = useState<{
+    status: 'success' | 'failed';
+    reg?: string;
+    txnid?: string;
+    course?: string;
+    email?: string;
+    amount?: string;
+    mail?: string;
+    reason?: string;
+  } | null>(null);
   const catalogueRef = useRef<HTMLElement>(null);
 
-  const categories = useMemo(() => ['ALL', ...Array.from(new Set(courses.map((c) => c.category)))], [courses]);
+  useEffect(() => {
+    const id = window.setInterval(() => setCountdown(formatOfferCountdown()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const payment = params.get('payment');
+    if (payment === 'success' || payment === 'failed') {
+      setPaymentBanner({
+        status: payment,
+        reg: params.get('reg') || undefined,
+        txnid: params.get('txnid') || undefined,
+        course: params.get('course') || undefined,
+        email: params.get('email') || undefined,
+        amount: params.get('amount') || undefined,
+        mail: params.get('mail') || undefined,
+        reason: params.get('reason') || undefined
+      });
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  const orderedCourses = useMemo(
+    () => [...courses].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)),
+    [courses]
+  );
+
+  const categories = useMemo(
+    () => ['ALL', ...Array.from(new Set(orderedCourses.map((c) => c.category)))],
+    [orderedCourses]
+  );
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return courses.filter(
+    return orderedCourses.filter(
       (c) =>
         (category === 'ALL' || c.category === category) &&
-        (!q || [c.title, c.summary, ...c.keyTopics].some((text) => text.toLowerCase().includes(q)))
+        (!q ||
+          [c.title, c.category, c.summary, c.trainingDate || '', c.duration || '', ...c.keyTopics].some((text) =>
+            text.toLowerCase().includes(q)
+          ))
     );
-  }, [courses, searchTerm, category]);
+  }, [orderedCourses, searchTerm, category]);
 
   return (
     <div className="min-h-screen bg-[#FAFBF9] pb-12 text-neutral-900">
@@ -55,6 +143,81 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
           <span aria-current="page" className="font-bold text-neutral-900">Training</span>
         </div>
       </nav>
+
+      {paymentBanner && (
+        <section className={`${WRAP} pt-4`}>
+          {paymentBanner.status === 'success' ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-slate-900 shadow-xs">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-wider text-emerald-800">
+                      PayU Payment Confirmed · Seat Registered
+                    </p>
+                    <h2 className="mt-0.5 text-lg font-black text-[#012B53]">
+                      {paymentBanner.course || 'Food Safety Training Program'}
+                    </h2>
+                    <p className="mt-1 text-sm text-emerald-950">
+                      Registration <strong className="font-mono">{paymentBanner.reg}</strong>
+                      {paymentBanner.amount ? ` · Paid ${paymentBanner.amount}` : ''}
+                      {paymentBanner.txnid ? ` · PayU TXN: ${paymentBanner.txnid}` : ''}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium text-emerald-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5 text-emerald-700" />
+                        {paymentBanner.mail === 'SENT'
+                          ? `Confirmation email sent to ${paymentBanner.email || 'your email'} from training@essorcompliance.com`
+                          : `Confirmation receipt logged for ${paymentBanner.email || 'your account'}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('/login')}
+                        className="font-bold text-[#012B53] underline hover:text-[#0C5A91] cursor-pointer"
+                      >
+                        Open Student Portal
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentBanner(null)}
+                  aria-label="Dismiss payment confirmation"
+                  className="rounded-lg p-1.5 text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900 shadow-xs">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                  <div>
+                    <p className="text-sm font-black">PayU Payment Not Completed</p>
+                    <p className="mt-1 text-xs leading-relaxed">
+                      {paymentBanner.reason || 'Your payment was cancelled or declined.'}{' '}
+                      {paymentBanner.txnid ? `(Reference: ${paymentBanner.txnid})` : ''} You can retry booking below or contact training@essorcompliance.com.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentBanner(null)}
+                  aria-label="Dismiss payment error"
+                  className="rounded-lg p-1.5 text-red-800 hover:bg-red-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <header className={`${WRAP} pt-3 sm:pt-5`}>
         <div className="relative overflow-hidden rounded-2xl" style={{ background: '#012B53' }}>
@@ -129,9 +292,89 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
         </div>
       </section>
 
+      {/* Special 3-Tier Pricing & Batch Offer Strip */}
+      <section className={`${WRAP} pt-4`}>
+        <div className="rounded-2xl border border-[#012B53]/15 bg-white p-4 sm:p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="animate-offer-beat inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white">
+                  <Flame className="h-3.5 w-3.5" />
+                  Hurry · Flash Batch Offer · 40% OFF
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-[11px] font-black text-[#012B53] tabular-nums">
+                  <Timer className="h-3.5 w-3.5 text-amber-800" />
+                  Offer closes in {countdown}
+                </span>
+              </div>
+              <h2 className="mt-2 text-lg font-black text-[#012B53] sm:text-xl">
+                ECS-Accredited Training Tracks &amp; Offer Pricing (Dec 2026 – Jan 2027)
+              </h2>
+            </div>
+            <p className="text-xs font-semibold text-slate-600">
+              All tracks include live auditor guidance &amp; QR-verifiable ECS certificate
+            </p>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {TIER_OFFERS.map((tier) => (
+              <div
+                key={tier.name}
+                onClick={() => {
+                  setCategory(tier.name);
+                  catalogueRef.current?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={`offer-sweep cursor-pointer rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-md ${tier.accent}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-black uppercase tracking-wide text-[#012B53]">{tier.name}</p>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-ping" />
+                    {tier.seats}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs font-semibold text-slate-600">{tier.duration} · {tier.dates}</p>
+                <div className="mt-3 flex flex-wrap items-baseline gap-2">
+                  <span className="text-sm font-bold text-slate-400 line-through">{tier.original}</span>
+                  <span className="text-2xl font-black text-[#012B53]">{tier.finalPrice}</span>
+                  <span className="animate-offer-beat rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                    {tier.offer}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section ref={catalogueRef} id="training-catalogue" className={`${WRAP} scroll-mt-24 pb-12 pt-6`}>
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-          <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Find your course</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Find your course</h2>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('CARDS')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                  viewMode === 'CARDS' ? 'bg-[#012B53] text-white' : 'text-slate-600 hover:text-[#012B53]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('SCHEDULE')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                  viewMode === 'SCHEDULE' ? 'bg-[#012B53] text-white' : 'text-slate-600 hover:text-[#012B53]'
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+                <span>Batch Calendar</span>
+              </button>
+            </div>
+          </div>
+
           <label className="relative block w-full md:w-80">
             <span className="sr-only">Search courses</span>
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -140,7 +383,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by topic or standard"
+              placeholder="Search by topic, date or standard"
               className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-base outline-none focus:border-[#0C5A91] focus:ring-4 focus:ring-blue-100"
             />
           </label>
@@ -166,54 +409,161 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
           {filtered.length ? `${filtered.length} courses available` : 'No courses match. Try another word or choose All courses.'}
         </p>
 
-        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((course, index) => (
-            <motion.article
-              key={course.id}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.24) }}
-              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#4C8E20] hover:shadow-xl"
-            >
-              <div onClick={() => setSelected(course)} className="flex flex-1 cursor-pointer flex-col">
-                <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
-                  <img src={courseArtwork(course.category)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                  <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-[#012B53]">
-                    <Clock3 className="h-3.5 w-3.5" /> {course.duration || 'Flexible'}
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col p-3 sm:p-4">
-                  <p className="text-xs font-bold text-[#2E6B1F]">{course.category}</p>
-                  <h3 className="mt-1 text-sm font-black leading-snug sm:text-base">
-                    <button type="button" className={`text-left ${FOCUS}`}>{course.title}</button>
-                  </h3>
-                  <p className="mt-1.5 line-clamp-3 text-xs text-neutral-600 sm:text-sm">{course.summary}</p>
-                  <p className="mt-auto pt-3 text-xs text-neutral-500">
-                    Fee: <strong className="text-sm text-neutral-900">{TRAINING_PRICE_LABEL}</strong>
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-col gap-2 border-t border-neutral-100 p-2 sm:flex-row sm:p-3">
-                <button type="button" onClick={() => setBooking(course)} className={`${BLUE_BUTTON} sm:flex-1`}>Register</button>
-                <button type="button" onClick={() => setSelected(course)} className={`min-h-11 rounded-xl border border-neutral-200 px-4 text-sm font-bold text-[#012B53] hover:bg-blue-50 ${FOCUS}`}>Details</button>
-              </div>
-            </motion.article>
-          ))}
-        </div>
+        {viewMode === 'SCHEDULE' ? (
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-[#012B53] text-[11px] font-black uppercase tracking-wider text-white">
+                  <tr>
+                    <th className="px-4 py-3">S. No.</th>
+                    <th className="px-4 py-3">Course Title</th>
+                    <th className="px-4 py-3">Track</th>
+                    <th className="px-4 py-3">Accreditation</th>
+                    <th className="px-4 py-3">Duration</th>
+                    <th className="px-4 py-3">Training Date</th>
+                    <th className="px-4 py-3">Offer Price</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {filtered.map((course, idx) => {
+                    const pricing = getCoursePricing(course);
+                    return (
+                      <tr key={course.id} className="hover:bg-emerald-50/40 transition-colors">
+                        <td className="px-4 py-3.5 font-mono font-bold text-slate-500">
+                          {course.displayOrder || idx + 1}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelected(course)}
+                            className="text-left font-black text-[#012B53] hover:text-[#0C5A91] hover:underline cursor-pointer"
+                          >
+                            {course.title}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs font-semibold text-slate-600">{course.category}</td>
+                        <td className="px-4 py-3.5 font-bold text-[#012B53]">{course.accreditation || 'ECS'}</td>
+                        <td className="px-4 py-3.5 font-bold uppercase text-slate-700">{course.duration || '1 Day'}</td>
+                        <td className="px-4 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
+                          {course.trainingDate || 'Upcoming Batch'}
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="flex flex-wrap items-baseline gap-1.5">
+                            {pricing.savings > 0 && (
+                              <span className="text-xs font-semibold text-slate-400 line-through">
+                                {pricing.originalPriceLabel}
+                              </span>
+                            )}
+                            <span className="text-sm font-black text-[#012B53]">{pricing.finalPriceLabel}</span>
+                            {pricing.discountPercent > 0 && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-[#2E6B1F]">
+                                {pricing.discountPercent}% OFF
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setBooking(course)}
+                            className="rounded-lg bg-[#012B53] hover:bg-[#0C5A91] px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Book Now
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+            {filtered.map((course, index) => {
+              const pricing = getCoursePricing(course);
+              return (
+                <motion.article
+                  key={course.id}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.1 }}
+                  transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.24) }}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#4C8E20] hover:shadow-xl"
+                >
+                  <div onClick={() => setSelected(course)} className="flex flex-1 cursor-pointer flex-col">
+                    <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
+                      <img src={courseArtwork(course.category)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <span className="absolute top-2 left-2 rounded-full bg-[#012B53]/90 px-2.5 py-0.5 text-[11px] font-black text-white">
+                        {course.accreditation || 'ECS'}
+                      </span>
+                      {pricing.discountPercent > 0 && (
+                        <span className="absolute top-2 right-2 rounded-full bg-[#3E7D25] px-2.5 py-0.5 text-[11px] font-black text-white shadow-sm">
+                          {pricing.discountPercent}% OFF
+                        </span>
+                      )}
+                      <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-bold text-[#012B53]">
+                        <Clock3 className="h-3.5 w-3.5" /> {course.duration || 'Flexible'}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col p-3 sm:p-4">
+                      <p className="text-[11px] font-bold text-[#2E6B1F]">{course.category}</p>
+                      <h3 className="mt-1 text-sm font-black leading-snug sm:text-base">
+                        <button type="button" className={`text-left ${FOCUS}`}>{course.title}</button>
+                      </h3>
+                      {course.trainingDate && (
+                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#0C5A91]">
+                          <Calendar className="h-3.5 w-3.5 shrink-0" />
+                          <span>{course.trainingDate}</span>
+                        </p>
+                      )}
+                      <p className="mt-1.5 line-clamp-3 text-xs text-neutral-600 sm:text-sm">{course.summary}</p>
+                      <div className="mt-auto pt-3 border-t border-neutral-100">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {pricing.savings > 0 && (
+                            <span className="text-xs font-bold text-neutral-400 line-through">
+                              {pricing.originalPriceLabel}
+                            </span>
+                          )}
+                          <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-black text-rose-700 border border-rose-200">
+                            {pricing.offerLabel}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <p className="text-xs text-neutral-500">
+                            Offer: <strong className="text-lg font-black text-[#012B53]">{pricing.finalPriceLabel}</strong>
+                          </p>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600">
+                            <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-ping" />
+                            Filling fast
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2 border-t border-neutral-100 p-2 sm:flex-row sm:p-3">
+                    <button type="button" onClick={() => setBooking(course)} className={`offer-sweep ${BLUE_BUTTON} sm:flex-1`}>Book Now</button>
+                    <button type="button" onClick={() => setSelected(course)} className={`min-h-11 rounded-xl border border-neutral-200 px-4 text-sm font-bold text-[#012B53] hover:bg-blue-50 ${FOCUS}`}>Details</button>
+                  </div>
+                </motion.article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="border-y border-slate-200 bg-white">
-        <div className={`${WRAP} grid items-center gap-6 py-8 lg:grid-cols-[.72fr_1.28fr]`}>
-          <div className="min-w-0 rounded-2xl bg-[#012B53] p-3 sm:p-4"><CertificatePreview compact className="w-full" /></div>
+        <div className={`${WRAP} grid items-center gap-6 py-8 lg:grid-cols-[.78fr_1.22fr]`}>
+          <div className="min-w-0 rounded-2xl overflow-hidden bg-[#0B2C52] shadow-md"><CertificatePreview compact className="w-full" /></div>
           <div>
             <h2 className="flex items-center gap-2 text-xl font-black text-[#012B53] sm:text-2xl">
               <Award className="h-6 w-6 shrink-0 text-[#3E7D25]" /> A certificate employers can verify
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600">
-              Eligible learners receive an ESSOR certificate after successful completion. Employers and auditors can check it in the public certificate registry.
+              Eligible learners receive an official navy-and-gold ESSOR certificate after successful completion. Employers and auditors can verify it anytime in the public certificate registry.
             </p>
-            <button type="button" onClick={() => onNavigate('/verify-certificate?cert=ECSFSM-LA241116')} className={`${BLUE_BUTTON} mt-5 w-full px-5 sm:w-auto`}>
+            <button type="button" onClick={() => onNavigate(`/verify-certificate?cert=${encodeURIComponent('ECS/2026/TR-1022')}`)} className={`${BLUE_BUTTON} mt-5 w-full px-5 sm:w-auto`}>
               Verify a sample certificate <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -221,36 +571,58 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
       </section>
 
       {/* Course details: bottom sheet on phones, centred box on larger screens */}
-      {selected && (
-        <div onClick={() => setSelected(null)} className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 sm:items-center sm:p-4">
-          <div role="dialog" aria-modal="true" aria-label={selected.title} onClick={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold text-[#2E6B1F]">{selected.category}</p>
-                <h3 className="mt-1 text-xl font-black text-[#012B53]">{selected.title}</h3>
+      {selected && (() => {
+        const selectedPricing = getCoursePricing(selected);
+        return (
+          <div onClick={() => setSelected(null)} className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 sm:items-center sm:p-4">
+            <div role="dialog" aria-modal="true" aria-label={selected.title} onClick={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold text-[#2E6B1F]">{selected.category}</p>
+                  <h3 className="mt-1 text-xl font-black text-[#012B53]">{selected.title}</h3>
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5">Accreditation: {selected.accreditation || 'ECS'}</span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5">Duration: {selected.duration || '1 Day'}</span>
+                    {selected.trainingDate && (
+                      <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[#0C5A91]">Date: {selected.trainingDate}</span>
+                    )}
+                  </div>
+                </div>
+                <button type="button" aria-label="Close course details" onClick={() => setSelected(null)} className={`flex h-11 w-11 shrink-0 items-center justify-center ${FOCUS}`}>
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button type="button" aria-label="Close course details" onClick={() => setSelected(null)} className={`flex h-11 w-11 shrink-0 items-center justify-center ${FOCUS}`}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">{selected.summary}</p>
-            <h4 className="mt-5 text-sm font-black">What you will learn</h4>
-            <ul className="mt-3 space-y-2">
-              {selected.keyTopics.map((topic) => (
-                <li key={topic} className="flex gap-2 text-sm text-slate-700">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3E7D25]" />{topic}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-              <p className="text-2xl font-black text-[#012B53]">{TRAINING_PRICE_LABEL}</p>
-              <button type="button" onClick={() => { setBooking(selected); setSelected(null); }} className={`${BLUE_BUTTON} px-5`}>
-                Register now <ArrowRight className="h-4 w-4" />
-              </button>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600">{selected.summary}</p>
+              <h4 className="mt-5 text-sm font-black">What you will learn</h4>
+              <ul className="mt-3 space-y-2">
+                {selected.keyTopics.map((topic) => (
+                  <li key={topic} className="flex gap-2 text-sm text-slate-700">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3E7D25]" />{topic}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {selectedPricing.savings > 0 && (
+                      <span className="text-sm font-bold text-slate-400 line-through">
+                        {selectedPricing.originalPriceLabel}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-[#3E7D25] px-2.5 py-0.5 text-[10px] font-black text-white">
+                      {selectedPricing.offerLabel}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-2xl font-black text-[#012B53]">{selectedPricing.finalPriceLabel}</p>
+                </div>
+                <button type="button" onClick={() => { setBooking(selected); setSelected(null); }} className={`offer-sweep ${BLUE_BUTTON} px-5`}>
+                  Book Now <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {booking && <TrainingBookingModal course={booking} onClose={() => setBooking(null)} />}
       {guidanceOpen && <GuidanceModal kind="student" onClose={() => setGuidanceOpen(false)} />}
     </div>

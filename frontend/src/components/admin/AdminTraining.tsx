@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { GraduationCap, Plus, Edit2, CheckCircle, X, Search } from 'lucide-react';
-import { TrainingCourse, TrainingDeliveryMode, AdminUser } from '../../types';
-import { StorageService } from '../../services/storage';
+import { Edit2, CheckCircle, X, Search } from 'lucide-react';
+import { TrainingCourse, AdminUser } from '../../types';
+import { BackendApiService } from '../../services/api';
+import { getCoursePricing } from '../common/TrainingBookingModal';
 
 interface AdminTrainingProps {
   courses: TrainingCourse[];
@@ -20,17 +21,17 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
 
   const canEdit = ['SUPER_ADMIN', 'ADMIN', 'CONTENT_MANAGER'].includes(currentUser.role);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCourse) return;
 
     try {
-      StorageService.saveCourse(editingCourse, currentUser);
+      await BackendApiService.saveCourse(editingCourse, currentUser);
       setEditingCourse(null);
-      onRefresh();
+      await onRefresh();
       showToast(`Training program "${editingCourse.title}" updated`);
     } catch (e: any) {
-      alert(e?.message || 'Failed to save course');
+      showToast(e?.message || 'Failed to save course');
     }
   };
 
@@ -39,10 +40,13 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const filtered = courses.filter(c => 
-    c.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = [...courses]
+    .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+    .filter(c => 
+      c.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (c.trainingDate || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
   return (
     <div className="space-y-6">
@@ -60,7 +64,7 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
             Training & Capability Catalogue
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Manage course syllabi, target audience definitions, and delivery options ({courses.length} courses).
+            Manage course syllabi, batch dates, anchor pricing, and launch offers ({courses.length} courses).
           </p>
         </div>
 
@@ -81,56 +85,75 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F8F8F5] text-neutral-500 uppercase font-semibold text-[10px] tracking-wider border-b border-neutral-200">
               <tr>
-                <th className="px-6 py-3">Order</th>
-                <th className="px-6 py-3">Course Title</th>
-                <th className="px-6 py-3">Category</th>
-                <th className="px-6 py-3">Duration</th>
-                <th className="px-6 py-3">Key Topics</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Action</th>
+                <th className="px-5 py-3">Order</th>
+                <th className="px-5 py-3">Course Title</th>
+                <th className="px-5 py-3">Track / Accr.</th>
+                <th className="px-5 py-3">Duration &amp; Date</th>
+                <th className="px-5 py-3">Standard → Offer Price</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 text-neutral-700">
-              {filtered.map(crs => (
-                <tr key={crs.id} className="hover:bg-neutral-50/80 transition-colors">
-                  <td className="px-6 py-4 font-mono font-bold text-neutral-400">
-                    {crs.displayOrder.toString().padStart(2, '0')}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-bold text-[#142B3A]">{crs.title}</div>
-                    <div className="text-[11px] text-neutral-400 truncate max-w-xs">{crs.summary}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="px-2 py-0.5 bg-neutral-100 rounded text-[11px] text-neutral-600">
-                      {crs.category}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-mono text-neutral-500 text-[11px]">
-                    {crs.duration || 'Flexible'}
-                  </td>
-                  <td className="px-6 py-4 text-neutral-500">
-                    {crs.keyTopics.length} modules
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="px-2 py-0.5 text-[10px] font-bold rounded uppercase bg-emerald-100 text-emerald-800">
-                      {crs.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    {canEdit ? (
-                      <button
-                        onClick={() => setEditingCourse({ ...crs })}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#547565] hover:text-[#142B3A]"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
-                    ) : (
-                      <span className="text-[11px] text-neutral-400 italic">Read-only</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {filtered.map(crs => {
+                const pricing = getCoursePricing(crs);
+                return (
+                  <tr key={crs.id} className="hover:bg-neutral-50/80 transition-colors">
+                    <td className="px-5 py-4 font-mono font-bold text-neutral-400">
+                      {crs.displayOrder.toString().padStart(2, '0')}
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="font-bold text-[#142B3A]">{crs.title}</div>
+                      <div className="text-[11px] text-neutral-400 truncate max-w-xs">{crs.summary}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="px-2 py-0.5 bg-neutral-100 rounded text-[11px] text-neutral-700 font-medium">
+                          {crs.category}
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-[#012B53]/10 text-[#012B53] rounded text-[10px] font-bold">
+                          {crs.accreditation || 'ECS'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-[11px]">
+                      <div className="font-mono font-bold text-neutral-700">{crs.duration || 'Flexible'}</div>
+                      <div className="text-neutral-500 mt-0.5">{crs.trainingDate || 'Upcoming batch'}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-[11px] text-neutral-400 line-through font-semibold">
+                          {pricing.originalPriceLabel}
+                        </span>
+                        <span className="text-sm font-extrabold text-[#142B3A]">
+                          {pricing.finalPriceLabel}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-bold text-rose-700 mt-0.5">
+                        {pricing.offerLabel}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded uppercase bg-emerald-100 text-emerald-800">
+                        {crs.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      {canEdit ? (
+                        <button
+                          onClick={() => setEditingCourse({ ...crs })}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#547565] hover:text-[#142B3A]"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-neutral-400 italic">Read-only</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -164,9 +187,9 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Category</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Category / Track</label>
                   <input
                     type="text"
                     required
@@ -177,13 +200,70 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
                 </div>
 
                 <div>
+                  <label className="block font-semibold text-neutral-700 mb-1">Accreditation</label>
+                  <input
+                    type="text"
+                    value={editingCourse.accreditation || 'ECS'}
+                    onChange={e => setEditingCourse({ ...editingCourse, accreditation: e.target.value })}
+                    placeholder="ECS"
+                    className="w-full px-3 py-2 border rounded-lg"
+                  />
+                </div>
+
+                <div>
                   <label className="block font-semibold text-neutral-700 mb-1">Duration Specification</label>
                   <input
                     type="text"
                     value={editingCourse.duration || ''}
                     onChange={e => setEditingCourse({ ...editingCourse, duration: e.target.value })}
-                    placeholder="e.g. 2 Days (Configurable)"
+                    placeholder="e.g. 0.5 Day, 1 Day, 2 Days"
                     className="w-full px-3 py-2 border rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-neutral-700 mb-1">Training Date</label>
+                  <input
+                    type="text"
+                    value={editingCourse.trainingDate || ''}
+                    onChange={e => setEditingCourse({ ...editingCourse, trainingDate: e.target.value })}
+                    placeholder="e.g. Mon, 14-Dec-26"
+                    className="w-full px-3 py-2 border rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-3 rounded-lg bg-emerald-50/70 border border-emerald-200">
+                <div>
+                  <label className="block font-semibold text-neutral-700 mb-1">Standard / Original Fee (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingCourse.originalPrice ?? getCoursePricing(editingCourse).originalPrice}
+                    onChange={e => setEditingCourse({ ...editingCourse, originalPrice: Number(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border rounded-lg bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-neutral-700 mb-1">Final Offer Fee (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingCourse.price ?? getCoursePricing(editingCourse).finalPrice}
+                    onChange={e => setEditingCourse({ ...editingCourse, price: Number(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border rounded-lg bg-white font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-neutral-700 mb-1">Offer Badge Label</label>
+                  <input
+                    type="text"
+                    value={editingCourse.offerLabel ?? ''}
+                    onChange={e => setEditingCourse({ ...editingCourse, offerLabel: e.target.value })}
+                    placeholder="e.g. 40% OFF · Save ₹1,000"
+                    className="w-full px-3 py-2 border rounded-lg bg-white"
                   />
                 </div>
               </div>

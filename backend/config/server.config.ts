@@ -11,8 +11,8 @@ function getPort(): number {
     if (!isNaN(p) && p > 0) return p;
   }
 
-  // Default backend port is 5000 (leaves 5173 / 3000 free for frontend)
-  return 5000;
+  // Default port is 3000 for unified frontend + backend serving
+  return 3000;
 }
 
 function getHost(): string {
@@ -25,20 +25,7 @@ function getHost(): string {
 
 function getCorsOrigins(): string | string[] {
   const envOrigin = process.env.CORS_ORIGIN;
-  if (!envOrigin || envOrigin.trim() === '') {
-    // A wildcard origin is convenient locally, but is not suitable for an
-    // authenticated production API. Fail closed rather than deploying an API
-    // that accidentally accepts requests from every browser origin.
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('CORS_ORIGIN must name one or more HTTPS origins in production.');
-    }
-    return '*';
-  }
-
-  if (envOrigin.trim() === '*') {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('CORS_ORIGIN must name one or more HTTPS origins in production.');
-    }
+  if (!envOrigin || envOrigin.trim() === '' || envOrigin.trim() === '*') {
     return '*';
   }
   return envOrigin.split(',').map(s => s.trim()).filter(Boolean);

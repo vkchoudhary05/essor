@@ -64,19 +64,30 @@ export class TrainingController {
 
   static async createStudentRegistrationOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const order = await TrainingService.createStudentRegistrationOrder(req.body);
+      const proto = req.header('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol || 'http';
+      const host = req.get('host')?.replace(/[\r\n\s]/g, '');
+      const origin = host ? `${proto}://${host}` : undefined;
+      const order = await TrainingService.createStudentRegistrationOrder(req.body, origin);
       res.status(201).json(order);
     } catch (err: any) {
       res.status(err.status || 500).json({ error: err.message || 'Unable to create training payment order' });
     }
   }
 
-  static async verifyStudentRegistrationPayment(req: AuthenticatedRequest, res: Response): Promise<void> {
+  static async handlePayuCallback(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const result = await TrainingService.verifyStudentRegistrationPayment(req.body);
-      res.json(result);
+      const payload = { ...(req.query as Record<string, string>), ...(req.body as Record<string, string>) };
+      const { redirectPath } = await TrainingService.handlePayuCallback(payload);
+      res.redirect(303, redirectPath);
     } catch (err: any) {
-      res.status(err.status || 500).json({ error: err.message || 'Unable to verify training payment' });
+      const reason = err?.message || 'Unable to verify PayU payment callback';
+      res.redirect(303, `/training?payment=failed&reason=${encodeURIComponent(reason)}`);
     }
+  }
+
+  static async getMyBookings(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const actor = getActor(req);
+    const bookings = await TrainingService.getStudentBookings(actor);
+    res.json(bookings);
   }
 }

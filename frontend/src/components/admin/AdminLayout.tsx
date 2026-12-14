@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Logo } from '../common/Logo';
-import { 
-  LayoutDashboard, 
-  Inbox, 
-  Layers, 
-  GraduationCap, 
-  FileEdit, 
-  ShieldCheck, 
+import {
+  LayoutDashboard,
+  Inbox,
+  Layers,
+  GraduationCap,
+  FileEdit,
+  ShieldCheck,
   ExternalLink,
   Menu,
   X,
@@ -15,7 +15,8 @@ import {
   AlertTriangle,
   Calendar,
   Award,
-  Server
+  Server,
+  LogOut
 } from 'lucide-react';
 import { User, UserRole } from '../../types';
 
@@ -25,6 +26,7 @@ interface AdminLayoutProps {
   onSelectSection: (section: any) => void;
   onRoleChange: (role: UserRole) => void;
   onExitAdmin: () => void;
+  onLogout?: () => void;
   unreadCount?: number;
   children: React.ReactNode;
 }
@@ -35,6 +37,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onSelectSection,
   onRoleChange,
   onExitAdmin,
+  onLogout,
   unreadCount = 0,
   children
 }) => {
@@ -92,22 +95,23 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
 
           {/* User profile & Role switcher */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             
-            {/* Interactive Role Switcher for verification */}
-            <div className="hidden sm:flex items-center gap-2">
-              <span className="text-[11px] text-emerald-200/70 font-bold uppercase tracking-wider">Simulate Role:</span>
-              <select
-                value={currentUser.role}
-                onChange={(e) => onRoleChange(e.target.value as UserRole)}
-                className="text-xs bg-[#012542] text-white border border-emerald-500/40 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-400"
-              >
-                <option value="SUPER_ADMIN">SUPER_ADMIN (Full Governance)</option>
-                <option value="ADMIN">ADMIN (Operations & Audit)</option>
-                <option value="SALES">SALES (Lead Pipeline)</option>
-                <option value="CONTENT_MANAGER">CONTENT_MANAGER (CMS/Courses)</option>
-              </select>
-            </div>
+            {currentUser.role === 'SUPER_ADMIN' && (
+              <div className="hidden lg:flex items-center gap-2">
+                <span className="text-[11px] text-emerald-200/70 font-bold uppercase tracking-wider">Switch Context:</span>
+                <select
+                  value={currentUser.role}
+                  onChange={(e) => onRoleChange(e.target.value as UserRole)}
+                  className="text-xs bg-[#012542] text-white border border-emerald-500/40 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                >
+                  <option value="SUPER_ADMIN">SUPER_ADMIN (Full Governance)</option>
+                  <option value="ADMIN">ADMIN (Operations & Audit)</option>
+                  <option value="SALES">SALES (Lead Pipeline)</option>
+                  <option value="CONTENT_MANAGER">CONTENT_MANAGER (CMS/Courses)</option>
+                </select>
+              </div>
+            )}
 
             {/* Active user badge */}
             <div className="flex items-center gap-2 pl-3 border-l border-emerald-700/40">
@@ -126,9 +130,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-200 hover:text-white bg-white/10 hover:bg-white/15 border border-emerald-500/30 rounded-xl transition-all cursor-pointer"
               title="Return to Public Website"
             >
-              <span>Public Website</span>
+              <span className="hidden sm:inline">Website</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
+
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-rose-200 hover:text-white bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/30 rounded-xl transition-all cursor-pointer"
+                title="Sign Out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
