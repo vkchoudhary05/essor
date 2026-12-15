@@ -14,11 +14,12 @@ import {
 } from 'lucide-react';
 import { CMSContent, ServiceItem, TrainingCourse } from '../../types';
 import { BackendApiService } from '../../services/api';
-import { UniversalSearchBar } from '../common/UniversalSearchBar';
 
 import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.png';
 import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.png';
 
+// services/courses are kept in the props type so parent components that still
+// pass them don't break, but the hero no longer uses them (search bar removed).
 interface HeroSectionProps {
   cms: CMSContent;
   services?: ServiceItem[];
@@ -57,7 +58,7 @@ const Marquee: React.FC<{ items: string[]; reverse?: boolean }> = ({ items, reve
   </div>
 );
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ services = [], courses = [], onNavigate, onOpenEnquiry }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate, onOpenEnquiry }) => {
   const [showCallbackForm, setShowCallbackForm] = useState(false);
   const [cbName, setCbName] = useState('');
   const [cbPhone, setCbPhone] = useState('');
@@ -235,15 +236,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ services = [], courses
               <p className="w-fit basis-auto rounded-lg bg-white/55 px-2.5 py-1 text-[10px] font-semibold text-[#012B53] sm:w-full sm:bg-transparent sm:p-0 sm:text-xs">
                 We train students too, for professional growth.
               </p>
-            </div>
-
-            {/* Universal Search Bar: Certificates, Training Certificates, Food Queries & Google */}
-            <div className="h-fade relative z-30 w-full max-w-2xl">
-              <UniversalSearchBar
-                services={services}
-                courses={courses}
-                onNavigate={onNavigate}
-              />
             </div>
 
             {/* Quick callback */}

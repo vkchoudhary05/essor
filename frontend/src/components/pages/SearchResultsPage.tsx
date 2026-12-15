@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AUDIT_STANDARDS } from '../../data/standardsData';
 import { CertificationBadge } from '../home/CertificationBadge';
-import { UniversalSearchBar, triggerFoodSafetyAiQuery } from '../common/UniversalSearchBar';
+import { triggerFoodSafetyAiQuery } from '../common/UniversalSearchBar';
 import { BackendApiService, getApiUrl } from '../../services/api';
 import { ServiceItem, TrainingCourse } from '../../types';
 
@@ -128,14 +128,6 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
     );
   }, [normalized, services]);
 
-  const handleSearch = (nextQuery: string) => {
-    setQuery(nextQuery);
-    const nextUrl = `/search?q=${encodeURIComponent(nextQuery)}`;
-    if (window.location.pathname + window.location.search !== nextUrl) {
-      window.history.pushState(null, '', nextUrl);
-    }
-  };
-
   const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(trimmed || 'ESSOR Compliance Solutions food safety')}`;
   const googleSiteUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:essorcompliance.com ${trimmed}`.trim())}`;
 
@@ -149,26 +141,23 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
         </div>
       </nav>
 
-      <header className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="rounded-2xl bg-[#012B53] p-5 sm:p-8 text-white">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Search certificates, standards, training &amp; food safety guidance
-          </h1>
-          <p className="mt-1.5 text-sm text-emerald-100 max-w-2xl">
-            Look up training certificates by ID or participant name, explore all 17 certification schemes, browse courses, or search Google.
-          </p>
-          <div className="mt-5">
-            <UniversalSearchBar
-              services={services}
-              courses={courses}
-              onNavigate={onNavigate}
-              initialQuery={query}
-              variant="page"
-              onSubmitQuery={handleSearch}
-            />
-          </div>
-        </div>
-      </header>
+  <header className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6">
+  <div className="rounded-2xl bg-[#012B53] p-5 sm:p-8">
+    <h1
+      style={{ color: "#FFFFFF" }}
+      className="text-2xl sm:text-3xl font-black tracking-tight"
+    >
+      Certificates, standards, training &amp; food safety guidance
+    </h1>
+
+    <p
+      style={{ color: "#FFFFFF" }}
+      className="mt-1.5 text-sm max-w-2xl"
+    >
+      Look up training certificates by ID or participant name, explore all 17 certification schemes, browse courses and services, or search Google.
+    </p>
+  </div>
+</header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
         {trimmed && (
@@ -250,7 +239,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
             <p className="text-sm text-neutral-600">
               {trimmed
                 ? `No public training certificate matched "${trimmed}". Try a certificate number like ECS-CERT-2026-0089 or participant name.`
-                : 'Enter a certificate number (e.g. ECS-CERT-2026-0089) or participant name above to verify.'}
+                : 'Open the full certificate verifier to check a certificate number (e.g. ECS-CERT-2026-0089) or participant name.'}
             </p>
           )}
         </section>
