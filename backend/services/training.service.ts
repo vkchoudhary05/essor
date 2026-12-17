@@ -6,6 +6,7 @@ import { AuditLogService } from './auditLog.service';
 import { EnquiryService } from './enquiry.service';
 import { EmailService, LiveClassInfo } from './email.service';
 import { withKeyedLock } from './keyed-lock';
+import { calculateTrainingGst, findIndianState, GstBreakdown, gstPriceLabel, gstRecordNote, isValidGstin, normalizeGstin } from './gst';
 import { assertOrganizationAccess, tenantListOptions } from '../middlewares/authorization.middleware';
 import { TrainingSession, Certificate, AttendanceStatus, User, Enquiry } from '../types';
 
@@ -176,6 +177,10 @@ export class TrainingService {
       collegeOrCompany?: string;
       educationBackground?: string;
       country?: string;
+      /** Indian state / UT of the learner: the GST place of supply. */
+      state?: string;
+      /** Optional GSTIN of a company booking (its state then decides the GST). */
+      gstin?: string;
       bookingFor?: 'SELF' | 'COMPANY';
       companyName?: string;
       designation?: string;
@@ -193,6 +198,7 @@ export class TrainingService {
     currency: string;
     courseTitle: string;
     priceLabel: string;
+    gst?: GstBreakdown;
     emailStatus?: 'SENT' | 'QUEUED_NO_SMTP' | 'FAILED';
     emailFrom?: string;
     message?: string;
@@ -216,6 +222,12 @@ export class TrainingService {
     const educationBackground = clean(input.educationBackground, 120);
     const country = clean(input.country, 80) || 'India';
     const designation = clean(input.designation, 120);
+    const gstin = normalizeGstin(input.gstin);
+    if (gstin && !isValidGstin(gstin)) {
+      throw Object.assign(new Error('Please enter a valid 15-character GSTIN, or leave it empty.'), { status: 400 });
+    }
+    // Without a state on record the supplier's state is the place of supply (IGST Act s.12(2)(b)).
+    const learnerState = country.toLowerCase() === 'india' ? findIndianState(clean(input.state, 80))?.name : undefined;
     input = {
       ...input,
       collegeOrCompany: bookingFor === 'COMPANY' ? companyName : clean(input.collegeOrCompany, 160) || undefined,
@@ -226,6 +238,8 @@ export class TrainingService {
         : 'Individual booking',
       educationBackground && `Education: ${educationBackground}`,
       `Country: ${country}`,
+      learnerState && `State: ${learnerState}`,
+      gstin && `GSTIN: ${gstin}`,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -238,7 +252,13 @@ export class TrainingService {
       throw Object.assign(new Error('This course is not currently available for registration.'), { status: 404 });
     }
 
-    const { feeInr, feePaise, feeLabel } = this.resolveCourseFee(course);
+    // The course price is the fee before tax; 18% GST (SAC 999293) is added on top.
+    const { feeInr: baseFeeInr } = this.resolveCourseFee(course);
+    const gst = calculateTrainingGst(baseFeeInr, { state: learnerState, country, gstin: gstin || undefined });
+    const feeInr = gst.totalInr;
+    const feePaise = Math.round(feeInr * 100);
+    const feeLabel = gstPriceLabel(gst);
+    const gstNote = gstRecordNote(gst);
     const registrationId = `reg-${randomUUID()}`;
     const registrationNumber = `ESTR-${new Date().getFullYear()}-${registrationId.slice(-6).toUpperCase()}`;
     const txnid = `PAYU${Date.now()}${registrationId.slice(-4).toUpperCase()}`;
@@ -267,7 +287,7 @@ export class TrainingService {
         auditStandard: course.title,
         category: 'STUDENT_TRAINING',
         preferredContactMethod: 'EMAIL',
-        message: `Seat reserved with 40% batch offer for "${course.title}" (${feeLabel}${course.trainingDate ? `, Batch: ${course.trainingDate}` : ''}). ${learnerNote}.`,
+        message: `Seat reserved with 40% batch offer for "${course.title}" (${feeLabel}${course.trainingDate ? `, Batch: ${course.trainingDate}` : ''}). ${learnerNote}. ${gstNote}.`,
         sourcePage: '/training#booking',
         privacyAcknowledged: true,
         skipAutoEmail: true
@@ -343,6 +363,7 @@ export class TrainingService {
         currency: 'INR',
         courseTitle: course.title,
         priceLabel: feeLabel,
+        gst,
         emailStatus: emailResult.status,
         emailFrom: emailResult.fromAddress,
         message:
@@ -385,7 +406,7 @@ export class TrainingService {
       auditStandard: course.title,
       category: 'STUDENT_TRAINING',
       preferredContactMethod: 'EMAIL',
-      message: `PayU checkout initiated for "${course.title}" (${feeLabel}, TXN: ${txnid}). ${learnerNote}.`,
+      message: `PayU checkout initiated for "${course.title}" (${feeLabel}, TXN: ${txnid}). ${learnerNote}. ${gstNote}.`,
       sourcePage: '/training#booking',
       privacyAcknowledged: true,
       skipAutoEmail: true
@@ -466,7 +487,8 @@ export class TrainingService {
       amount: feePaise,
       currency: 'INR',
       courseTitle: course.title,
-      priceLabel: feeLabel
+      priceLabel: feeLabel,
+      gst
     };
   }
 
@@ -685,7 +707,9 @@ export class TrainingService {
           courseTitle,
           trainingDate: course?.trainingDate,
           duration: course?.duration,
-          amountLabel: bookedFee || (course?.price ? `₹${course.price.toLocaleString('en-IN')}` : undefined),
+          amountLabel: bookedFee
+            ? `${bookedFee}${/GST: SAC/.test(e.message || '') ? ' incl. GST' : ''}`
+            : course?.price ? `₹${course.price.toLocaleString('en-IN')} + GST` : undefined,
           paymentMode: viaPayu ? 'PAYU' : 'RESERVATION',
           transactionId: txnMatch?.[1],
           status,

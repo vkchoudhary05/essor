@@ -307,6 +307,10 @@ export class BackendApiService {
     collegeOrCompany?: string;
     educationBackground?: string;
     country?: string;
+    /** Indian state / UT: the GST place of supply. */
+    state?: string;
+    /** Optional company GSTIN. */
+    gstin?: string;
     bookingFor?: 'SELF' | 'COMPANY';
     companyName?: string;
     designation?: string;

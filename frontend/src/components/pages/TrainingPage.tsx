@@ -373,7 +373,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                 <p className="mt-0.5 text-xs font-semibold text-slate-600">{tier.duration} · {tier.dates}</p>
                 <div className="mt-3 flex flex-wrap items-baseline gap-2">
                   <span className="text-sm font-bold text-slate-400 line-through">{tier.original}</span>
-                  <span className="text-2xl font-black text-[#012B53]">{tier.finalPrice}</span>
+                  <span className="text-2xl font-black text-[#012B53]">{tier.finalPrice}<span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span></span>
                   <span className="animate-offer-beat rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-black text-white">
                     {tier.offer}
                   </span>
@@ -511,7 +511,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                                 {pricing.originalPriceLabel}
                               </span>
                             )}
-                            <span className="text-sm font-black text-[#012B53]">{pricing.finalPriceLabel}</span>
+                            <span className="text-sm font-black text-[#012B53]">{pricing.finalPriceLabel}<span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span></span>
                             {pricing.discountPercent > 0 && (
                               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-[#2E6B1F]">
                                 {pricing.discountPercent}% OFF
@@ -604,7 +604,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <p className="text-xs text-neutral-500">
-                            Offer: <strong className="text-lg font-black text-[#012B53]">{pricing.finalPriceLabel}</strong>
+                            Offer: <strong className="text-lg font-black text-[#012B53]">{pricing.finalPriceLabel}</strong><span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span>
                           </p>
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600">
                             <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-ping" />
@@ -764,7 +764,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                       {selectedPricing.offerLabel}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-2xl font-black text-[#012B53]">{selectedPricing.finalPriceLabel}</p>
+                  <p className="mt-0.5 text-2xl font-black text-[#012B53]">{selectedPricing.finalPriceLabel}<span className="ml-1 text-xs font-semibold text-neutral-500">+ 18% GST</span></p>
                 </div>
                 <button type="button" onClick={() => { setBooking(selected); setSelected(null); }} className={`offer-sweep ${BLUE_BUTTON} px-5`}>
                   Book Now <ArrowRight className="h-4 w-4" />

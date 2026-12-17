@@ -17,6 +17,8 @@ import {
   Loader2,
   LockKeyhole,
   Mail,
+  MapPin,
+  Receipt,
   Phone,
   School,
   UserRound,
@@ -29,6 +31,7 @@ import { TrainingCourse } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { getLenis } from '../../hooks/useSmoothScroll';
 import { COUNTRY_OPTIONS, EDUCATION_OPTIONS } from '../../data/learnerOptions';
+import { formatInr, GST_NOTE, GST_RATE_PERCENT, INDIAN_STATES, isValidGstin, normalizeGstin, quoteTrainingGst } from '../../utils/gst';
 
 // Fallback course price label.
 export const TRAINING_PRICE_LABEL = '₹2,999';
@@ -113,6 +116,10 @@ export const TrainingBookingModal: React.FC<{
     collegeOrCompany: '',
     educationBackground: '',
     country: 'India',
+    /** Indian state / UT: the GST place of supply. */
+    state: '',
+    /** Optional GSTIN for a company booking. */
+    gstin: '',
     bookingFor: 'SELF' as 'SELF' | 'COMPANY',
     companyName: '',
     designation: '',
@@ -204,6 +211,16 @@ export const TrainingBookingModal: React.FC<{
     };
   }, []);
 
+  // GST preview (18%, SAC 999293). The server works out the amount actually charged, the same way.
+  const gstinValue = normalizeGstin(form.gstin);
+  const gstQuote = quoteTrainingGst(pricing.finalPrice, {
+    state: form.state,
+    country: form.country,
+    gstin: form.bookingFor === 'COMPANY' ? gstinValue : '',
+  });
+  const placeKnown = form.country !== 'India' || Boolean(form.state) || (form.bookingFor === 'COMPANY' && isValidGstin(gstinValue));
+  const totalLabel = formatInr(gstQuote.totalInr);
+
   // Creates the order, then hands over to PayU's secure checkout (or confirms a reservation).
   const pay = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -214,6 +231,8 @@ export const TrainingBookingModal: React.FC<{
     if (!isValidPhone(form.phone)) return setErrorNotice('Please enter a valid 10-digit mobile number.');
     const forCompany = form.bookingFor === 'COMPANY';
     if (forCompany && form.companyName.trim().length < 2) return setErrorNotice('Please enter your company name.');
+    if (forCompany && gstinValue && !isValidGstin(gstinValue)) return setErrorNotice('Please enter a valid 15-character GSTIN, or leave it empty.');
+    if (!placeKnown) return setErrorNotice('Please choose your state. It decides the GST on your fee.');
     if (!forCompany && !form.educationBackground) return setErrorNotice('Please choose your education background.');
     if (!signedInAs) {
       if (accountMode === 'NEW' && password.length < 8) {
@@ -275,6 +294,8 @@ export const TrainingBookingModal: React.FC<{
         collegeOrCompany: forCompany ? undefined : form.collegeOrCompany.trim() || undefined,
         educationBackground: form.educationBackground || undefined,
         country: form.country,
+        state: form.country === 'India' && form.state ? form.state : undefined,
+        gstin: forCompany && gstinValue ? gstinValue : undefined,
         bookingFor: form.bookingFor,
         companyName: forCompany ? form.companyName.trim() : undefined,
         designation: forCompany ? form.designation.trim() || undefined : undefined,
@@ -430,6 +451,7 @@ export const TrainingBookingModal: React.FC<{
                   <p className="text-[11px] font-black uppercase tracking-wider text-[#2E6B1F]">Course fee</p>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
                     <span className="text-3xl font-black text-[#012B53]">{pricing.finalPriceLabel}</span>
+                    <span className="text-sm font-bold text-slate-600">{GST_NOTE}</span>
                     {pricing.savings > 0 && (
                       <span className="text-sm font-bold text-slate-400 line-through">{pricing.originalPriceLabel}</span>
                     )}
@@ -572,6 +594,26 @@ export const TrainingBookingModal: React.FC<{
                   </span>
                 </label>
 
+                {form.country === 'India' && (
+                  <label className="block text-sm font-bold text-slate-700">
+                    State / union territory
+                    <span className="relative block">
+                      <MapPin className="pointer-events-none absolute left-3.5 top-1/2 mt-[3px] h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <select
+                        required
+                        autoComplete="address-level1"
+                        value={form.state}
+                        onChange={(event) => set('state', event.target.value)}
+                        className={`${fieldClass} appearance-none ${form.state ? '' : 'text-slate-400'}`}
+                      >
+                        <option value="" disabled>Select your state</option>
+                        {INDIAN_STATES.map((st) => <option key={st.code} value={st.name} className="text-slate-900">{st.name}</option>)}
+                      </select>
+                    </span>
+                    <span className="mt-1 block text-xs font-normal text-slate-500">Used for GST on your fee.</span>
+                  </label>
+                )}
+
                 {/* Who the booking is for */}
                 <fieldset>
                   <legend className="text-sm font-bold text-slate-700">This booking is for</legend>
@@ -631,6 +673,24 @@ export const TrainingBookingModal: React.FC<{
                         />
                       </span>
                     </label>
+                    <label className="block text-sm font-bold text-slate-700">
+                      Company GSTIN <span className="font-normal text-slate-400">(optional, for GST input credit)</span>
+                      <span className="relative block">
+                        <Receipt className="pointer-events-none absolute left-3.5 top-1/2 mt-[3px] h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          value={form.gstin}
+                          onChange={(event) => set('gstin', event.target.value.toUpperCase())}
+                          placeholder="e.g. 05ABCDE1234F1Z5"
+                          maxLength={15}
+                          spellCheck={false}
+                          autoCapitalize="characters"
+                          className={`${fieldClass} font-mono tracking-wide`}
+                        />
+                      </span>
+                      {gstinValue && !isValidGstin(gstinValue) && (
+                        <span className="mt-1 block text-xs font-semibold text-red-600">A GSTIN has 15 characters, e.g. 05ABCDE1234F1Z5.</span>
+                      )}
+                    </label>
                   </>
                 ) : (
                   <label className="block text-sm font-bold text-slate-700">
@@ -665,6 +725,45 @@ export const TrainingBookingModal: React.FC<{
                 </label>
               </div>
 
+              {/* Fee summary with GST */}
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#012B53]">
+                  <Receipt className="h-3.5 w-3.5 text-[#3E7D25]" aria-hidden="true" /> Fee summary
+                </p>
+                <dl className="mt-2 space-y-1.5 text-slate-700">
+                  <div className="flex justify-between gap-3">
+                    <dt>Course fee</dt>
+                    <dd className="font-semibold tabular-nums">{formatInr(gstQuote.baseInr)}</dd>
+                  </div>
+                  {gstQuote.type === 'CGST_SGST' ? (
+                    <>
+                      <div className="flex justify-between gap-3">
+                        <dt>CGST {GST_RATE_PERCENT / 2}%</dt>
+                        <dd className="font-semibold tabular-nums">{formatInr(gstQuote.cgstInr)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>SGST {GST_RATE_PERCENT / 2}%</dt>
+                        <dd className="font-semibold tabular-nums">{formatInr(gstQuote.sgstInr)}</dd>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between gap-3">
+                      <dt>IGST {GST_RATE_PERCENT}%</dt>
+                      <dd className="font-semibold tabular-nums">{formatInr(gstQuote.igstInr)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 text-base font-black text-[#012B53]">
+                    <dt>Total payable</dt>
+                    <dd className="tabular-nums">{totalLabel}</dd>
+                  </div>
+                </dl>
+                <p className="mt-2 text-[11px] leading-snug text-slate-500">
+                  {placeKnown
+                    ? `GST for ${gstQuote.placeOfSupply}. Training services, SAC 999293.`
+                    : 'Choose your state above: same state as ESSOR (Uttarakhand) is CGST + SGST, other states IGST.'}
+                </p>
+              </div>
+
               {errorNotice && (
                 <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
@@ -686,7 +785,7 @@ export const TrainingBookingModal: React.FC<{
                   </>
                 ) : (
                   <>
-                    Pay {pricing.finalPriceLabel} &amp; book seat <ArrowRight className="h-5 w-5" />
+                    Pay {totalLabel} &amp; book seat <ArrowRight className="h-5 w-5" />
                   </>
                 )}
               </button>

@@ -241,7 +241,7 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                 <div className="mt-2.5 pt-2.5 border-t border-black/10 flex items-baseline gap-2.5">
                   <span className="text-xs font-semibold text-neutral-400 line-through">{tier.original}</span>
                   <span className="text-[11px] font-bold text-emerald-700">Limited Offer</span>
-                  <span className="ml-auto text-xl font-black text-[#012B53]">{tier.finalPrice}</span>
+                  <span className="ml-auto text-xl font-black text-[#012B53]">{tier.finalPrice}<span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span></span>
                 </div>
               </div>
             ))}
@@ -298,6 +298,7 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                       </div>
                       <span className="text-base font-black text-[#012B53] group-hover:text-[#0C5A91] transition-colors">
                         {pricing.finalPriceLabel}
+                        <span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span>
                       </span>
                     </div>
 

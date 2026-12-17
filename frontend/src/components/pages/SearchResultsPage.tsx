@@ -326,7 +326,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                         </p>
                         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                           <span>
-                            <span className="text-lg font-black">{pricing.finalPriceLabel}</span>{' '}
+                            <span className="text-lg font-black">{pricing.finalPriceLabel}</span><span className="mr-1 ml-0.5 text-[10px] font-semibold text-neutral-500">+ GST</span>{' '}
                             {pricing.savings > 0 && <span className="text-xs text-slate-400 line-through">{pricing.originalPriceLabel}</span>}
                           </span>
                           <button

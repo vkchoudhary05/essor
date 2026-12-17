@@ -45,13 +45,17 @@
   background: #F8FAFC;
 }
 
-/* Accessible typography defaults */
-h1, h2, h3, h4, h5, h6 {
-  color: #0F172A;
-}
+/* Accessible typography defaults.
+   Kept in the base layer so a text colour class on the element (text-white, text-blue-50, ...)
+   wins; unlayered, these rules overrode every utility and hid light text on dark panels. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    color: #0F172A;
+  }
 
-p {
-  color: #334155;
+  p {
+    color: #334155;
+  }
 }
 
 a {
