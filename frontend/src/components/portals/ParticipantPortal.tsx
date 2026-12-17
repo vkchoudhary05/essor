@@ -247,6 +247,12 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
   }, [certificates, completed]);
 
   const activeBookings = bookings.filter((b) => b.status !== 'PAYMENT_FAILED');
+  // The certificate the training desk issued for a booking (same course), shown right on the booking.
+  const certificateForBooking = (b: StudentBooking): Certificate | undefined =>
+    certificates.find(
+      (c) => c.status === 'ISSUED' &&
+        ((!!b.courseId && c.courseId === b.courseId) || c.courseTitle.trim().toLowerCase() === b.courseTitle.trim().toLowerCase())
+    );
   const failedBookings = bookings.filter((b) => b.status === 'PAYMENT_FAILED');
   const validCertificates = certificates.filter((c) => c.status === 'ISSUED');
   const completedCount = completed.length + certificatesWithoutSession.length;
@@ -396,7 +402,10 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
             ))}
 
             {activeBookings.map((b) => {
-              const status = BOOKING_STATUS[b.status] || BOOKING_STATUS.RESERVED;
+              const bookingCert = certificateForBooking(b);
+              const status = bookingCert
+                ? { label: 'Certificate issued', className: 'bg-emerald-100 text-emerald-800 border-emerald-200', Icon: BadgeCheck }
+                : BOOKING_STATUS[b.status] || BOOKING_STATUS.RESERVED;
               return (
                 <article key={b.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -428,7 +437,28 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
                       </button>
                     </div>
                   )}
-                  {b.status === 'PAID' && b.liveClass?.joinUrl ? (
+                  {bookingCert ? (
+                    <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5">
+                      <p className="flex items-center gap-1.5 text-sm font-black text-emerald-900">
+                        <BadgeCheck className="h-4 w-4" /> Your certificate is ready
+                      </p>
+                      <p className="mt-1 text-xs text-emerald-900/80">
+                        Certificate no. <span className="font-mono font-bold">{bookingCert.certificateNumber}</span> · issued {formatDate(bookingCert.issueDate)}
+                      </p>
+                      <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                        <button type="button" onClick={() => download(bookingCert)} disabled={downloadingId === bookingCert.id} className={PRIMARY}>
+                          {downloadingId === bookingCert.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download certificate PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/verify-certificate?cert=${encodeURIComponent(bookingCert.certificateNumber)}`)}
+                          className={SECONDARY}
+                        >
+                          Verify online
+                        </button>
+                      </div>
+                    </div>
+                  ) : b.status === 'PAID' && b.liveClass?.joinUrl ? (
                     <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3.5">
                       <p className="flex items-center gap-1.5 text-sm font-black text-[#012B53]">
                         <Video className="h-4 w-4 text-[#0C5A91]" /> Online class on Zoom

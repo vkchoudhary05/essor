@@ -143,10 +143,17 @@ export class TrainingService {
       else if (dur.includes('2')) feeInr = 4499;
       else feeInr = 2999;
     }
-    // Payment testing: PAYU_TEST_PRICE_INR=1 in backend/.env charges ₹1 for every course.
-    // Remove the variable to go back to real course prices.
+    // Payment testing: PAYU_TEST_PRICE_INR=1 in backend/.env charges ₹1 for every course —
+    // on a development machine only. A production server (the live site) always charges the
+    // real course price, even if the variable was left in its environment by mistake.
+    const isProductionServer = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
     const testPrice = Number(process.env.PAYU_TEST_PRICE_INR);
-    if (Number.isFinite(testPrice) && testPrice > 0) {
+    if (isProductionServer && Number.isFinite(testPrice) && testPrice > 0) {
+      if (!loggedTestPrice) {
+        console.warn('[Training] PAYU_TEST_PRICE_INR is ignored on this production server: real course prices are charged. Delete the variable.');
+        loggedTestPrice = true;
+      }
+    } else if (Number.isFinite(testPrice) && testPrice > 0) {
       if (!loggedTestPrice) {
         console.warn(`[Training] PAYU_TEST_PRICE_INR is set: every course is charged ₹${testPrice}. Remove it before going live.`);
         loggedTestPrice = true;

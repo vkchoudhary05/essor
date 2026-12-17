@@ -1,15 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Award, Calendar, Clock3, Flame, Microscope, Sparkles, BookOpen, CheckCircle2, Tag, Timer, Users } from 'lucide-react';
+import { ArrowRight, Award, BadgeCheck, Calendar, Clock3, Flame, Sparkles, BookOpen, Tag, Timer } from 'lucide-react';
 import { TrainingCourse } from '../../types';
 import { INITIAL_COURSES } from '../../data/initialData';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
-import { Logo } from '../common/Logo';
 
-// Direct imports for reliable Vite bundling
-import labImage from '../../assets/images/food_factory_lab_testing_1791965811882.jpg';
-import seminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -17,7 +13,12 @@ interface TrainingSectionProps {
   courses: TrainingCourse[];
   onNavigate: (path: string) => void;
   onOpenEnquiry: (courseTitle?: string) => void;
+  /** Opens the sample certificate preview (optional). */
+  onOpenCertModal?: () => void;
 }
+
+/** How many courses the home page shows; the full list is on /training. */
+const HOME_COURSE_LIMIT = 8;
 
 const TRACK_OFFER_TIERS = [
   {
@@ -64,13 +65,12 @@ function getOfferCycleRemaining(): string {
 export const TrainingSection: React.FC<TrainingSectionProps> = ({
   courses,
   onNavigate,
-  onOpenEnquiry
+  onOpenEnquiry,
+  onOpenCertModal
 }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const seminarBannerRef = useRef<HTMLDivElement>(null);
-  const labBannerRef = useRef<HTMLDivElement>(null);
   const [bookingCourse, setBookingCourse] = useState<TrainingCourse | null>(null);
   const [countdown, setCountdown] = useState<string>(() => getOfferCycleRemaining());
 
@@ -126,25 +126,6 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
           }
         );
       }
-
-      if (seminarBannerRef.current) {
-        gsap.fromTo(
-          seminarBannerRef.current,
-          { opacity: 0, y: 25 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.7,
-            ease: 'power2.out',
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: seminarBannerRef.current,
-              start: 'top 88%',
-              once: true
-            }
-          }
-        );
-      }
     }, sectionRef);
 
     return () => ctx.revert();
@@ -154,12 +135,12 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
     <section 
       id="training-section"
       ref={sectionRef} 
-      className="py-16 sm:py-20 bg-[#F8FAF9] border-y border-emerald-900/10 relative overflow-hidden"
+      className="py-10 sm:py-14 lg:py-16 bg-[#F8FAF9] border-y border-emerald-900/10 relative overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
-        <div ref={headerRef} className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4 text-left">
+        <div ref={headerRef} className="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4 text-left">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-[#3E7D25] mb-3">
               <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
@@ -182,72 +163,43 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
           </button>
         </div>
 
-        {/* High-Impact Visual Feature 1: Corporate Classroom Seminar */}
-        <div ref={seminarBannerRef} className="rounded-2xl overflow-hidden border border-emerald-900/15 shadow-xl bg-white grid grid-cols-1 lg:grid-cols-12 items-center mb-12">
-          <div className="lg:col-span-7 h-72 sm:h-96 relative overflow-hidden group">
-            <img
-              src={seminarImage}
-              alt="Food safety compliance corporate training workshop seminar in professional classroom"
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute top-4 left-4">
-              <span className="px-3 py-1 rounded-full bg-[#012B53]/90 text-white text-[11px] font-bold uppercase tracking-wider backdrop-blur-xs shadow-md">
-                Corporate, Student &amp; Professional Workshops
-              </span>
+        {/* Slim proof strip: QR-verifiable certificates (replaces the large photo banners to keep the home page short) */}
+        <div className="mb-8 rounded-2xl border border-emerald-900/10 bg-white p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-left shadow-sm">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#3E7D25]">
+              <Award className="w-6 h-6" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm sm:text-base font-extrabold text-[#012B53]">Every course ends with a QR-verifiable certificate</p>
+              <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">Mock audits, floor exercises and an exam. Employers can check any certificate online in seconds.</p>
             </div>
           </div>
-
-          <div className="lg:col-span-5 p-6 sm:p-8 space-y-4 text-left">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <Users className="w-4 h-4 text-[#3E7D25]" />
-              Workforce &amp; Student Learning
-            </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-              Practical Training for Teams, Students &amp; Future Professionals
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-              From machine operators and quality managers to students and recent graduates, our lead tutors build practical skills to spot hazards, understand CCP limits, conduct internal audits, and maintain hygiene records.
-            </p>
-
-            <div className="space-y-2 pt-1 text-xs text-neutral-700 font-medium">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span>Exhaustive curriculum simplified for plant realities</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span>Hands-on mock audit scenarios &amp; case studies</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span>QR-code verifiable certificates of completion</span>
-              </div>
-            </div>
-
-            <div className="pt-3 flex flex-wrap gap-3 items-center">
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {onOpenCertModal && (
               <button
-                onClick={() => onOpenEnquiry('Corporate Training')}
-                className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-[#3E7D25] hover:bg-[#256629] rounded-xl active:scale-[0.98] transition-all shadow-md cursor-pointer"
+                type="button"
+                onClick={onOpenCertModal}
+                className="min-h-10 px-4 rounded-xl border border-neutral-200 text-xs font-bold text-[#012B53] hover:bg-neutral-50 cursor-pointer"
               >
-                Explore Training
+                See a sample
               </button>
-              <button
-                onClick={() => onNavigate('/verify-certificate')}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 hover:text-[#3E7D25] underline underline-offset-4 cursor-pointer"
-              >
-                <Award className="w-4 h-4 text-[#3E7D25]" />
-                <span>Verify A Certificate</span>
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('/verify-certificate')}
+              className="min-h-10 px-4 rounded-xl bg-[#3E7D25] hover:bg-[#256629] text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <BadgeCheck className="w-4 h-4" aria-hidden="true" /> Verify a certificate
+            </button>
           </div>
         </div>
 
         {/* 16 ECS Accredited Training Programs & Special Batch Offer Pricing */}
-        <div className="mb-12 text-left">
+        <div className="text-left">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
             <h3 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-[#3E7D25]" />
-              <span>16 ECS-Accredited Training Calendar &amp; Special Offers</span>
+              <span>{orderedCourses.length} ECS-Accredited Courses &amp; Batch Offers</span>
             </h3>
             <div className="flex flex-wrap items-center gap-2">
               <span className="animate-offer-beat inline-flex items-center gap-1.5 text-xs font-black text-white bg-rose-600 px-3 py-1 rounded-full shadow-sm">
@@ -262,12 +214,12 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
           </div>
 
           {/* 3-Tier Anchor Pricing Overview with Offer Sweep Animation */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+          <div className="-mx-4 px-4 md:mx-0 md:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible mb-5">
             {TRACK_OFFER_TIERS.map((tier) => (
               <div
                 key={tier.name}
                 onClick={() => onNavigate('/training')}
-                className={`offer-sweep rounded-xl border p-4 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all ${tier.style}`}
+                className={`offer-sweep w-[78%] shrink-0 snap-start md:w-auto rounded-xl border p-4 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all ${tier.style}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -295,14 +247,14 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
             ))}
           </div>
 
-          <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {orderedCourses.map((course, mIdx) => {
+          <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+            {orderedCourses.slice(0, HOME_COURSE_LIMIT).map((course, mIdx) => {
               const pricing = getCoursePricing(course);
               return (
                 <div
                   key={course.id}
                   onClick={() => setBookingCourse(course)}
-                  className="offer-sweep p-3.5 rounded-xl bg-white border border-neutral-200 hover:border-[#0C5A91] hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col justify-between text-left group"
+                  className="offer-sweep w-[72%] shrink-0 snap-start sm:w-auto p-3.5 rounded-xl bg-white border border-neutral-200 hover:border-[#0C5A91] hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col justify-between text-left group"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -363,62 +315,19 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
               );
             })}
           </div>
-        </div>
 
-        {/* High-Impact Visual Feature 2: Food Microbiology & Verification */}
-        <div ref={labBannerRef} className="rounded-2xl overflow-hidden border border-emerald-900/15 shadow-xl bg-white grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-6 p-6 sm:p-10 space-y-4 text-left">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <Microscope className="w-4 h-4 text-[#3E7D25]" />
-              Practical Science &amp; Laboratory Execution
-            </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-              Microbiology, Environmental Swabbing &amp; Quantitative Risk
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-              Our food technologists combine laboratory pathogen diagnostics with factory-floor sanitation validation—ensuring staff understand the microbiological reasoning behind critical limits and environmental monitoring.
-            </p>
-            <div className="pt-2 flex flex-wrap gap-4 items-center">
+          {orderedCourses.length > HOME_COURSE_LIMIT && (
+            <div className="mt-5 flex justify-center">
               <button
+                type="button"
                 onClick={() => onNavigate('/training')}
-                className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] rounded-xl active:scale-[0.98] transition-all shadow-md cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-11 px-6 rounded-xl border border-[#012B53]/20 bg-white text-sm font-bold text-[#012B53] hover:bg-[#EAF4FB] cursor-pointer group"
               >
-                Explore Science Curriculum
-              </button>
-              <button
-                onClick={() => onNavigate('/verify-certificate')}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3E7D25] hover:text-neutral-900 underline underline-offset-4 cursor-pointer"
-              >
-                <Award className="w-4 h-4 text-[#3E7D25]" />
-                <span>Verify Issued Certificate</span>
+                View all {orderedCourses.length} courses &amp; dates
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
-          </div>
-
-          <div className="lg:col-span-6 h-64 lg:h-full relative overflow-hidden group">
-            <img
-              src={labImage}
-              alt="State of the art food microbiology cleanroom testing laboratory"
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 min-h-[260px]"
-            />
-          </div>
-        </div>
-
-        {/* Delivery Modes Strip */}
-        <div className="mt-8 pt-6 border-t border-emerald-900/10 flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-600">
-          <div className="font-bold text-neutral-900 uppercase tracking-wider flex items-center gap-2">
-            <Logo variant="icon-only" size="sm" className="w-4 h-4" />
-            <span>Delivery Formats:</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-semibold text-neutral-700">
-            <span>On-Site Factory Floor</span>
-            <span aria-hidden="true" className="text-[#3E7D25]">·</span>
-            <span>Corporate Workshop Seminars</span>
-            <span aria-hidden="true" className="text-[#3E7D25]">·</span>
-            <span>Interactive Virtual Sessions</span>
-            <span aria-hidden="true" className="text-[#3E7D25]">·</span>
-              <span>Student &amp; Graduate Batches</span>
-          </div>
+          )}
         </div>
 
       </div>

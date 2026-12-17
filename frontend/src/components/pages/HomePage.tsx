@@ -5,11 +5,9 @@ import { ServiceItem, TrainingCourse, CMSContent } from '../../types';
 import { HeroSection } from '../home/HeroSection';
 import { StandardsMarquee } from '../home/StandardsMarquee';
 import { ServicesSection } from '../home/ServicesSection';
-import { CertificateSampleSection } from '../home/CertificateSampleSection';
 import { TrainingSection } from '../home/TrainingSection';
 import { ProcessSection } from '../home/ProcessSection';
 import { SectorsShowcase } from '../home/SectorsShowcase';
-import { WhyEssorSection } from '../home/WhyEssorSection';
 import { CtaBanner } from '../home/CtaBanner';
 import { CertificateModal } from '../common/CertificateModal';
 
@@ -52,18 +50,15 @@ export const HomePage: React.FC<HomePageProps> = ({
         onOpenEnquiry={onOpenEnquiry} 
       />
 
-      {/* 4. Official Training Certificate Sample & Instant Verification Showcase */}
-      <CertificateSampleSection 
-        onNavigate={onNavigate}
-        onOpenEnquiry={onOpenEnquiry}
-        onOpenCertModal={() => setIsCertModalOpen(true)}
-      />
+      {/* The certificate sample and "Why ESSOR" sections were taken off the home page to keep it short.
+          Their components remain in ../home; the training block now links to the sample and the verify page. */}
 
       {/* 5. Food Safety Academy Courses & Microbiology Capability */}
       <TrainingSection 
         courses={courses}
         onNavigate={onNavigate}
         onOpenEnquiry={onOpenEnquiry}
+        onOpenCertModal={() => setIsCertModalOpen(true)}
       />
 
       {/* 6. Practical 4-Step Working Methodology */}
@@ -76,9 +71,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         onNavigate={onNavigate} 
         onOpenEnquiry={onOpenEnquiry} 
       />
-
-      {/* 8. Why Food Plants Choose ESSOR (Factory-Floor Focus & Fast CAPA Closure) */}
-      <WhyEssorSection />
 
       {/* 9. Direct Discussion & Immediate Consultation Callout */}
       <CtaBanner 

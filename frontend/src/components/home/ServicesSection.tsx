@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ChevronRight, CheckCircle2, ArrowRight, BadgeCheck } from 'lucide-react';
+import { ChevronRight, ArrowRight, BadgeCheck } from 'lucide-react';
 import { ServiceItem } from '../../types';
 
 // Direct image imports for reliable Vite bundling
@@ -58,7 +58,8 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
       className="py-10 sm:py-14 lg:py-20 bg-white border-b border-emerald-900/10 overflow-hidden"
     >
       <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
-        <header className="max-w-3xl mb-8">
+        <header className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-3xl">
           <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[#3E7D25] mb-2">
             <BadgeCheck className="w-4 h-4" aria-hidden="true" />
             IRCA &amp; Exemplar Global certified lead auditors
@@ -70,15 +71,24 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
             Essor Compliance Solutions supports you with FSSAI licensing, audit readiness, factory floor
             hygiene checks, microbiology testing and staff training. Choose exactly what you need.
           </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('/services')}
+            className={`shrink-0 self-start md:self-auto inline-flex items-center gap-1.5 min-h-11 px-5 rounded-xl border border-[#012B53]/20 bg-white text-sm font-bold text-[#012B53] hover:bg-[#EAF4FB] ${FOCUS}`}
+          >
+            All services <ArrowRight className="w-4 h-4" />
+          </button>
         </header>
 
-        <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-          {services.map((srv, idx) => (
+        {/* Phones: swipeable row. Tablets and up: grid. The first six services show here; all are on /services. */}
+        <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible lg:gap-5">
+          {services.slice(0, 6).map((srv, idx) => (
             <article
               key={srv.id}
-              className="group min-w-0 flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#3E7D25] hover:shadow-xl transition-[border-color,box-shadow] duration-300"
+              className="group w-[82%] shrink-0 snap-start sm:w-auto min-w-0 flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#3E7D25] hover:shadow-xl transition-[border-color,box-shadow] duration-300"
             >
-              <div className="relative aspect-[16/9] overflow-hidden bg-neutral-100">
+              <div className="relative aspect-[16/8] overflow-hidden bg-neutral-100">
                 <img
                   src={SERVICE_IMAGES[idx % SERVICE_IMAGES.length]}
                   alt={srv.title}
@@ -93,18 +103,9 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
 
               <div className="p-4 sm:p-5 flex-1 flex flex-col">
                 <h3 className="text-lg font-bold text-neutral-900 leading-snug">{srv.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-600">{srv.shortDescription}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-600 line-clamp-2">{srv.shortDescription}</p>
 
-                <ul className="mt-4 pt-4 space-y-2 border-t border-neutral-100">
-                  {srv.deliverables.slice(0, 3).map((item) => (
-                    <li key={item} className="flex items-start gap-2 text-sm text-neutral-700">
-                      <CheckCircle2 className="w-4 h-4 text-[#3E7D25] shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-auto pt-5 flex flex-wrap gap-2">
+                <div className="mt-auto pt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigate(`/services/${srv.slug}`)}
@@ -123,30 +124,6 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
               </div>
             </article>
           ))}
-        </div>
-
-        {/* Inline text colours stop global CSS from hiding text on the gradient */}
-        <div
-          className="mt-10 p-5 sm:p-8 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-5"
-          style={{ background: BRAND_GRADIENT }}
-        >
-          <div>
-            <h3 className="text-lg sm:text-xl font-bold" style={{ color: '#FFFFFF' }}>
-              Need a custom compliance assessment for your facility?
-            </h3>
-            <p className="text-sm mt-2 max-w-2xl" style={{ color: '#E6F4EC' }}>
-              Our auditors plan preparation and hygiene visits around your facility size, processing line and
-              target standard (ISO 22000, FSSC 22000, BRCGS, HACCP, GMP).
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenEnquiry()}
-            className="w-full md:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-white text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            style={{ color: '#012B53' }}
-          >
-            Talk to an auditor <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </div>
     </section>

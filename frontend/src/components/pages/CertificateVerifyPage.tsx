@@ -34,9 +34,19 @@ interface CertificateVerifyPageProps {
   onNavigate: (path: string) => void;
 }
 
-type Outcome = 'VERIFIED' | 'REVOKED' | 'SUPERSEDED' | 'NOT_FOUND' | 'ERROR';
+type Outcome = 'VERIFIED' | 'REVOKED' | 'SUPERSEDED' | 'NOT_FOUND' | 'ERROR' | 'SAMPLE';
 
 const SAMPLE = 'ECS/2026/TR-1022';
+const isSampleNumber = (value: string) => value.trim().toUpperCase() === SAMPLE;
+
+/** Demonstration record for the sample number shown on the site. It is never looked up in the registry. */
+const SAMPLE_CERTIFICATE: Certificate = {
+  id: 'sample', certificateNumber: SAMPLE, verificationToken: '', participantId: '', participantEmail: '',
+  participantName: 'Swati Kulkarni (sample)', courseTitle: 'Industry-Oriented Traceability & Product Recall',
+  courseId: '', sessionId: '', completionDate: '2026-11-05', issueDate: '2026-11-05', durationHours: 16,
+  issuedByName: 'Gourav Sharma', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
+  verificationCount: 0, createdAt: '2026-11-05', updatedAt: '2026-11-05',
+};
 const SUPPORT_EMAIL = 'training@essorcompliance.com';
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
 const BLUE_BUTTON = `min-h-12 px-5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${FOCUS}`;
@@ -75,7 +85,7 @@ const OUTCOME_STYLE: Record<Outcome, OutcomeStyle> = {
     border: 'border-emerald-600',
     icon: ShieldCheck,
     label: 'VERIFIED',
-    title: 'This certificate is authentic and valid',
+    title: 'Genuine certificate — authentic and valid',
     text: 'It was issued by ESSOR Compliance Solutions and matches the record in our official certificate registry.',
     print: '#1F7A3A',
     printTint: '#EAF6EE',
@@ -110,6 +120,16 @@ const OUTCOME_STYLE: Record<Outcome, OutcomeStyle> = {
     print: '#344054',
     printTint: '#F2F4F7',
   },
+  SAMPLE: {
+    banner: 'bg-gradient-to-r from-[#0C5A91] to-[#012B53]',
+    border: 'border-[#0C5A91]',
+    icon: BadgeCheck,
+    label: 'SAMPLE',
+    title: 'Sample certificate — demonstration only',
+    text: 'This number shows what a verification result looks like. It is not issued to a real person. Enter the number printed on a real certificate to check it.',
+    print: '#0C5A91',
+    printTint: '#EAF2F9',
+  },
   ERROR: {
     banner: 'bg-gradient-to-r from-slate-700 to-slate-600',
     border: 'border-slate-400',
@@ -130,6 +150,8 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  /** The full record, only when the signed-in user is this certificate's holder (enables the PDF download). */
+  const [ownCert, setOwnCert] = useState<Certificate | null>(null);
   const [downloadError, setDownloadError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -146,6 +168,16 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
     setOutcome(null);
     setDownloadError(false);
     setCopied(false);
+    setOwnCert(null);
+
+    if (isSampleNumber(number)) {
+      // The public sample is a demo: show it as such instead of asking the live registry.
+      setCert(SAMPLE_CERTIFICATE);
+      setOutcome('SAMPLE');
+      setCheckedAt(new Date());
+      setVerifying(false);
+      return;
+    }
 
     try {
       const response = await BackendApiService.verifyCertificate(number);
@@ -181,8 +213,23 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
     return () => { cancelled = true; };
   }, [cert]);
 
+  // Public visitors (e.g. a QR scan) only see that the certificate is genuine. The PDF download is
+  // offered only when the signed-in user is the holder: their certificate list comes from the
+  // server, which returns a student's own certificates only.
+  useEffect(() => {
+    let cancelled = false;
+    if (outcome !== 'VERIFIED' || !cert || !BackendApiService.getToken()) return;
+    BackendApiService.getCertificates()
+      .then((mine) => {
+        const match = mine.find((c) => c.certificateNumber.toUpperCase() === cert.certificateNumber.toUpperCase());
+        if (!cancelled && match) setOwnCert(match);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [outcome, cert]);
+
   // While a result is on screen, printing (button or Ctrl+P) outputs the verification report only.
-  const hasReport = !verifying && !!outcome && outcome !== 'ERROR';
+  const hasReport = !verifying && !!outcome && outcome !== 'ERROR' && outcome !== 'SAMPLE';
   useEffect(() => {
     if (!hasReport) return;
     document.body.classList.add(PRINT_BODY_CLASS);
@@ -190,12 +237,12 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
   }, [hasReport]);
 
   const download = async () => {
-    if (!cert) return;
+    if (!ownCert) return;
     setDownloading(true);
     setDownloadError(false);
     try {
-      const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
-      pdf.save(getCertificateFileName(cert));
+      const pdf = await PDFGeneratorService.generateCertificatePDF(ownCert);
+      pdf.save(getCertificateFileName(ownCert));
     } catch (error) {
       console.error('Failed to generate PDF', error);
       setDownloadError(true);
@@ -223,7 +270,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
   const style = outcome ? OUTCOME_STYLE[outcome] : null;
   const StatusIcon = style?.icon ?? ShieldCheck;
   const verificationId = cert?.verificationToken ? cert.verificationToken.slice(0, 12).toUpperCase() : undefined;
-  const statusText = cert ? (cert.status === 'ISSUED' ? 'Active' : cert.status === 'REISSUED' ? 'Superseded' : 'Revoked') : 'No record';
+  const statusText = outcome === 'SAMPLE' ? 'Sample (demonstration)' : cert ? (cert.status === 'ISSUED' ? 'Active' : cert.status === 'REISSUED' ? 'Superseded' : 'Revoked') : 'No record';
   const signatory = cert?.issuedByName ? `${cert.issuedByName}${cert.issuedByRole ? `, ${cert.issuedByRole}` : ''}` : undefined;
 
   const details: [string, string | undefined][] = cert
@@ -398,7 +445,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
                         </li>
                         <li className="flex justify-between gap-3">
                           <span className="text-neutral-500">Status</span>
-                          <span className={`font-black ${outcome === 'VERIFIED' ? 'text-emerald-700' : outcome === 'REVOKED' ? 'text-red-700' : 'text-amber-700'}`}>
+                          <span className={`font-black ${outcome === 'VERIFIED' ? 'text-emerald-700' : outcome === 'REVOKED' ? 'text-red-700' : outcome === 'SAMPLE' ? 'text-[#0C5A91]' : 'text-amber-700'}`}>
                             {statusText}
                           </span>
                         </li>
@@ -424,22 +471,31 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
                     </aside>
                   </div>
 
-                  <div className="flex flex-col gap-2 border-t border-neutral-100 bg-neutral-50/60 px-4 py-4 sm:flex-row sm:flex-wrap sm:px-7">
-                    {outcome === 'VERIFIED' && (
+                  {outcome !== 'SAMPLE' && (<div className="flex flex-col gap-2 border-t border-neutral-100 bg-neutral-50/60 px-4 py-4 sm:flex-row sm:flex-wrap sm:px-7">
+                    {outcome === 'VERIFIED' && ownCert && (
                       <button type="button" onClick={download} disabled={downloading} className={BLUE_BUTTON}>
                         {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                         {downloading ? 'Preparing PDF…' : 'Download certificate PDF'}
                       </button>
                     )}
-                    <button type="button" onClick={printReport} className={outcome === 'VERIFIED' ? GHOST_BUTTON : BLUE_BUTTON}>
+                    <button type="button" onClick={printReport} className={ownCert ? GHOST_BUTTON : BLUE_BUTTON}>
                       <Printer className="h-4 w-4" /> Print verification report
                     </button>
                     <button type="button" onClick={copyLink} className={GHOST_BUTTON}>
                       {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
                       {copied ? 'Link copied' : 'Copy verification link'}
                     </button>
+                    {outcome === 'VERIFIED' && !ownCert && (
+                      <p className="w-full text-xs text-neutral-500">
+                        Certificate holder?{' '}
+                        <button type="button" onClick={() => onNavigate('/login')} className={`font-bold text-[#0C5A91] underline ${FOCUS}`}>
+                          Sign in
+                        </button>{' '}
+                        to download your certificate PDF. Anyone else can print this verification report as proof.
+                      </p>
+                    )}
                     {downloadError && <p role="alert" className="w-full text-sm text-red-700">Could not create the PDF. Please try again.</p>}
-                  </div>
+                  </div>)}
                 </>
               )}
 
