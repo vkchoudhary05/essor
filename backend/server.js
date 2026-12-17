@@ -8,6 +8,11 @@ import { register } from 'tsx/esm/api';
 
 register();
 
+// This file is only used to run the deployed app (local development runs server.ts via
+// `npm run dev`), and Hostinger starts it without NODE_ENV or --production. Without this
+// the server would try to start the Vite dev server, which is not installed on the host.
+if (!process.env.NODE_ENV) process.env.NODE_ENV = 'production';
+
 import('./server.ts').catch((error) => {
   console.error('[ESSOR Platform] Failed to start the server:', error);
   process.exit(1);

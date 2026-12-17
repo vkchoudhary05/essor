@@ -95,8 +95,13 @@ async function startServer() {
   });
 
   // Serve Frontend (Vite middleware in dev, static build in production)
-  if (!config.isProduction) {
-    const { createServer: createViteServer } = await import('vite');
+  // Vite is only installed where the frontend is developed; without it, behave like production.
+  const viteModule = config.isProduction ? null : await import('vite').catch(() => {
+    console.warn('[ESSOR Platform] Vite is not installed; serving the built frontend / API only.');
+    return null;
+  });
+  if (viteModule) {
+    const { createServer: createViteServer } = viteModule;
     const vite = await createViteServer({
       configFile: path.resolve(frontendRoot, 'vite.config.ts'),
       root: frontendRoot,
