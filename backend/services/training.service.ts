@@ -4,9 +4,10 @@ import { records } from '../repositories/mysql-record.repository';
 import { enquiries } from '../repositories/enquiry.repository';
 import { AuditLogService } from './auditLog.service';
 import { EnquiryService } from './enquiry.service';
-import { EmailService } from './email.service';
-import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
-import { TrainingSession, Certificate, AttendanceStatus, User } from '../types';
+import { EmailService, LiveClassInfo } from './email.service';
+import { withKeyedLock } from './keyed-lock';
+import { assertOrganizationAccess, tenantListOptions } from '../middlewares/authorization.middleware';
+import { TrainingSession, Certificate, AttendanceStatus, User, Enquiry } from '../types';
 
 export interface StudentOrderRecord {
   registrationId: string;
@@ -31,7 +32,95 @@ export interface StudentOrderRecord {
   createdAt: string;
 }
 
+/** A training booking as the student sees it in their portal. */
+export interface StudentBooking {
+  id: string;
+  registrationNumber: string;
+  courseId?: string;
+  courseTitle: string;
+  trainingDate?: string;
+  duration?: string;
+  amountLabel?: string;
+  paymentMode: 'PAYU' | 'RESERVATION';
+  transactionId?: string;
+  status: 'PAID' | 'RESERVED' | 'PENDING_PAYMENT' | 'PAYMENT_FAILED';
+  emailStatus?: string;
+  createdAt: string;
+  message: string;
+  liveClass?: LiveClassInfo;
+}
+
+/** A booking as the admin sees it: the student's contact details and certificate state. */
+export interface AdminTrainingBooking extends StudentBooking {
+  studentName: string;
+  studentEmail: string;
+  studentPhone?: string;
+  organization?: string;
+  certificateNumber?: string;
+  certificateId?: string;
+}
+
+/** Credit hours printed on certificates, from the course duration ("0.5 Day", "2 Days", ...). */
+export function durationToHours(duration?: string): number {
+  const match = /([\d.]+)\s*day/i.exec(duration || '');
+  if (match) return Math.max(4, Math.round(Number(match[1]) * 8));
+  const hours = /([\d.]+)\s*h/i.exec(duration || '');
+  return hours ? Math.round(Number(hours[1])) : 8;
+}
+
+/** Signatory printed on certificates. Set CERTIFICATE_SIGNATORY_NAME / _TITLE to fix them. */
+function certificateSignatory(actor: User): { name: string; title: string } {
+  return {
+    name: process.env.CERTIFICATE_SIGNATORY_NAME?.trim() || actor.name,
+    title: process.env.CERTIFICATE_SIGNATORY_TITLE?.trim() || 'Head - Training Academy'
+  };
+}
+
+const LIVE_CLASS_PREFIX = 'live-';
+
 const inMemoryStudentOrders: Record<string, StudentOrderRecord> = {};
+
+/** Pending checkouts older than this are forgotten (PayU sessions expire long before). */
+const ORDER_RETENTION_MS = 48 * 60 * 60 * 1000;
+const MAX_REMEMBERED_ORDERS = 5000;
+
+/** Keeps an order for callback matching while bounding the map's memory use. */
+function rememberOrder(order: StudentOrderRecord): void {
+  const cutoff = Date.now() - ORDER_RETENTION_MS;
+  for (const [txnid, existing] of Object.entries(inMemoryStudentOrders)) {
+    if (new Date(existing.createdAt).getTime() < cutoff) delete inMemoryStudentOrders[txnid];
+  }
+  const keys = Object.keys(inMemoryStudentOrders);
+  if (keys.length >= MAX_REMEMBERED_ORDERS) {
+    keys
+      .sort((a, b) => inMemoryStudentOrders[a].createdAt.localeCompare(inMemoryStudentOrders[b].createdAt))
+      .slice(0, keys.length - MAX_REMEMBERED_ORDERS + 1)
+      .forEach((key) => delete inMemoryStudentOrders[key]);
+  }
+  inMemoryStudentOrders[order.txnid] = order;
+}
+
+/** PayU echoes the amount as a decimal string; compare it in paise to avoid formatting issues. */
+function toPaise(amount: string | number | undefined): number {
+  const value = Number(amount);
+  return Number.isFinite(value) ? Math.round(value * 100) : NaN;
+}
+
+let loggedTestPrice = false;
+
+/** Returns the browser-reported origin when it is http(s) and on the same host as the request. */
+function safeReturnOrigin(returnOrigin: string | undefined, requestOrigin: string | undefined): string | undefined {
+  if (!returnOrigin || !requestOrigin) return undefined;
+  try {
+    const wanted = new URL(returnOrigin);
+    const actual = new URL(requestOrigin);
+    if (wanted.protocol !== 'https:' && wanted.protocol !== 'http:') return undefined;
+    if (wanted.host.toLowerCase() !== actual.host.toLowerCase()) return undefined;
+    return wanted.origin;
+  } catch {
+    return undefined;
+  }
+}
 
 function sanitizePayuField(value: string, maxLen = 100): string {
   return value.replace(/[|\r\n<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
@@ -54,6 +143,16 @@ export class TrainingService {
       else if (dur.includes('2')) feeInr = 4499;
       else feeInr = 2999;
     }
+    // Payment testing: PAYU_TEST_PRICE_INR=1 in backend/.env charges ₹1 for every course.
+    // Remove the variable to go back to real course prices.
+    const testPrice = Number(process.env.PAYU_TEST_PRICE_INR);
+    if (Number.isFinite(testPrice) && testPrice > 0) {
+      if (!loggedTestPrice) {
+        console.warn(`[Training] PAYU_TEST_PRICE_INR is set: every course is charged ₹${testPrice}. Remove it before going live.`);
+        loggedTestPrice = true;
+      }
+      feeInr = testPrice;
+    }
     return {
       feeInr,
       feePaise: Math.round(feeInr * 100),
@@ -68,6 +167,13 @@ export class TrainingService {
       studentEmail?: string;
       studentPhone?: string;
       collegeOrCompany?: string;
+      educationBackground?: string;
+      country?: string;
+      bookingFor?: 'SELF' | 'COMPANY';
+      companyName?: string;
+      designation?: string;
+      /** window.location.origin of the page that started checkout (PayU returns there). */
+      returnOrigin?: string;
     },
     callbackOrigin?: string
   ): Promise<{
@@ -91,6 +197,32 @@ export class TrainingService {
     if (!courseId || !studentName || !studentPhone || !studentEmail || !/^\S+@\S+\.\S+$/.test(studentEmail)) {
       throw Object.assign(new Error('Course, name, valid email, and phone number are required.'), { status: 400 });
     }
+
+    // Learner background and who the booking is for (an individual or a company sending staff).
+    const clean = (value: unknown, max: number) =>
+      typeof value === 'string' ? value.replace(/[\r\n\t|<>]+/g, ' ').trim().slice(0, max) : '';
+    const bookingFor = input.bookingFor === 'COMPANY' ? 'COMPANY' : 'SELF';
+    const companyName = clean(input.companyName, 160);
+    if (bookingFor === 'COMPANY' && companyName.length < 2) {
+      throw Object.assign(new Error('Please enter the company name for a company booking.'), { status: 400 });
+    }
+    const educationBackground = clean(input.educationBackground, 120);
+    const country = clean(input.country, 80) || 'India';
+    const designation = clean(input.designation, 120);
+    input = {
+      ...input,
+      collegeOrCompany: bookingFor === 'COMPANY' ? companyName : clean(input.collegeOrCompany, 160) || undefined,
+    };
+    const learnerNote = [
+      bookingFor === 'COMPANY'
+        ? `Company booking: ${companyName}${designation ? ` (${designation})` : ''}`
+        : 'Individual booking',
+      educationBackground && `Education: ${educationBackground}`,
+      `Country: ${country}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const industry = bookingFor === 'COMPANY' ? 'Corporate Food Safety Training' : 'Education & Food Safety Training';
 
     const course = (await records.courses.find(courseId)) as
       | { id: string; title: string; status: string; price?: number; duration?: string; originalPrice?: number; offerLabel?: string; trainingDate?: string }
@@ -123,12 +255,12 @@ export class TrainingService {
         email: studentEmail,
         phone: studentPhone,
         companyName: input.collegeOrCompany?.trim() || 'Student / Individual Learner',
-        industry: 'Education & Food Safety Training',
+        industry,
         serviceTitle: `Course Booking: ${course.title}`,
         auditStandard: course.title,
         category: 'STUDENT_TRAINING',
         preferredContactMethod: 'EMAIL',
-        message: `Seat reserved with 40% batch offer for "${course.title}" (${feeLabel}${course.trainingDate ? `, Batch: ${course.trainingDate}` : ''}).`,
+        message: `Seat reserved with 40% batch offer for "${course.title}" (${feeLabel}${course.trainingDate ? `, Batch: ${course.trainingDate}` : ''}). ${learnerNote}.`,
         sourcePage: '/training#booking',
         privacyAcknowledged: true,
         skipAutoEmail: true
@@ -156,7 +288,7 @@ export class TrainingService {
         `Instant seat reservation confirmed (${feeLabel}). Booking confirmation mail flow triggered (${emailResult.status}).`
       );
 
-      inMemoryStudentOrders[txnid] = {
+      rememberOrder({
         registrationId,
         registrationNumber,
         txnid,
@@ -175,7 +307,7 @@ export class TrainingService {
         emailStatus: emailResult.status,
         enquiryId: createdEnq.enquiry.id,
         createdAt: now
-      };
+      });
 
       if (isMySqlConnected()) {
         try {
@@ -214,7 +346,7 @@ export class TrainingService {
     }
 
     // Mode 2: Real PayU Hosted Checkout with SHA-512 hash
-    const productinfo = sanitizePayuField(course.title, 95);
+    const productinfo = sanitizePayuField(`ESSOR Compliance Solutions - ${course.title}`, 100);
     const firstname = sanitizePayuField(studentName, 60);
     const cleanPhone = studentPhone.replace(/[^\d+]/g, '').slice(-15) || '9999999999';
     const udf1 = registrationNumber;
@@ -228,7 +360,10 @@ export class TrainingService {
     const hashString = `${payuKey}|${txnid}|${amountStr}|${productinfo}|${firstname}|${studentEmail}|${udf1}|${udf2}|${udf3}|${udf4}|${udf5}||||||${payuSalt}`;
     const hash = sha512Hex(hashString);
 
-    const baseOrigin = (process.env.APP_URL?.trim() || callbackOrigin || 'http://localhost:3000').replace(/\/$/, '');
+    // Send PayU back to the exact origin the student is browsing (localhost vs 127.0.0.1,
+    // www vs bare domain): the login lives in that origin's browser storage. It is only
+    // trusted when its host matches the host this request arrived on, so it cannot point elsewhere.
+    const baseOrigin = (safeReturnOrigin(input.returnOrigin, callbackOrigin) || process.env.APP_URL?.trim() || callbackOrigin || 'http://localhost:3000').replace(/\/$/, '');
     const surl = `${baseOrigin}/api/v1/training/payu/success`;
     const furl = `${baseOrigin}/api/v1/training/payu/failure`;
 
@@ -238,18 +373,18 @@ export class TrainingService {
       email: studentEmail,
       phone: studentPhone,
       companyName: input.collegeOrCompany?.trim() || 'Student / Individual Learner',
-      industry: 'Education & Food Safety Training',
+      industry,
       serviceTitle: `Course Booking (PayU): ${course.title}`,
       auditStandard: course.title,
       category: 'STUDENT_TRAINING',
       preferredContactMethod: 'EMAIL',
-      message: `PayU checkout initiated for "${course.title}" (${feeLabel}, TXN: ${txnid}).`,
+      message: `PayU checkout initiated for "${course.title}" (${feeLabel}, TXN: ${txnid}). ${learnerNote}.`,
       sourcePage: '/training#booking',
       privacyAcknowledged: true,
       skipAutoEmail: true
     });
 
-    inMemoryStudentOrders[txnid] = {
+    rememberOrder({
       registrationId,
       registrationNumber,
       txnid,
@@ -267,7 +402,7 @@ export class TrainingService {
       status: 'PENDING_PAYMENT',
       enquiryId: createdEnq.enquiry.id,
       createdAt: now
-    };
+    });
 
     if (isMySqlConnected()) {
       const connection = await db.getConnection();
@@ -286,8 +421,8 @@ export class TrainingService {
           ]
         );
         await connection.execute(
-          'INSERT INTO training_payments (id, registration_id, provider_order_id, amount_paise, currency) VALUES (?, ?, ?, ?, ?)',
-          [`tp-${randomUUID()}`, registrationId, txnid, feePaise, 'INR']
+          'INSERT INTO training_payments (id, registration_id, provider, provider_order_id, amount_paise, currency) VALUES (?, ?, ?, ?, ?, ?)',
+          [`tp-${randomUUID()}`, registrationId, 'PAYU', txnid, feePaise, 'INR']
         );
         await connection.commit();
       } catch (error) {
@@ -341,14 +476,12 @@ export class TrainingService {
       };
     }
 
-    const order = inMemoryStudentOrders[txnid];
-    if (!order && !isMySqlConnected()) {
-      return {
-        redirectPath: `/training?payment=failed&txnid=${encodeURIComponent(txnid)}&reason=${encodeURIComponent('Payment session expired or unknown transaction ID.')}`
-      };
-    }
+    const failed = (reason: string) => ({
+      redirectPath: `/training?payment=failed&txnid=${encodeURIComponent(txnid)}&reason=${encodeURIComponent(reason)}`
+    });
 
-    const key = (body.key || process.env.PAYU_MERCHANT_KEY || '').trim();
+    // The merchant key is ours; never trust the one echoed in the request.
+    const key = (process.env.PAYU_MERCHANT_KEY || '').trim();
     const amount = (body.amount || '').trim();
     const productinfo = (body.productinfo || '').trim();
     const firstname = (body.firstname || '').trim();
@@ -367,125 +500,207 @@ export class TrainingService {
       expectedHash.length === receivedHash.length &&
       timingSafeEqual(Buffer.from(expectedHash), Buffer.from(receivedHash));
 
-    if (!hashMatches || status !== 'success') {
-      if (order) {
-        order.status = 'FAILED';
-      }
+    if (!hashMatches) {
+      // Unverified request: change nothing. Otherwise anyone could cancel another
+      // student's pending payment by posting its (guessable) transaction id here.
+      return failed('Payment hash verification failed');
+    }
+
+    // Serialize callbacks for the same transaction (PayU may call surl and redirect the browser too).
+    return withKeyedLock(`payu:${txnid}`, async () => {
+      const order = inMemoryStudentOrders[txnid];
+
+      // The amount we expect, from memory or (after a restart) from the database.
+      let expectedPaise = order ? toPaise(order.amountStr) : NaN;
+      let alreadyPaid = order?.status === 'PAID';
       if (isMySqlConnected()) {
-        await db.execute("UPDATE training_payments SET status = 'FAILED' WHERE provider_order_id = ?", [txnid]).catch(() => undefined);
-      }
-      const errReason = body.error_Message || body.field9 || (!hashMatches ? 'Payment hash verification failed' : 'Payment was cancelled or declined');
-      return {
-        redirectPath: `/training?payment=failed&txnid=${encodeURIComponent(txnid)}&reason=${encodeURIComponent(errReason)}`
-      };
-    }
-
-    const regNumber = order?.registrationNumber || udf1 || `ESTR-${new Date().getFullYear()}-${txnid.slice(-6)}`;
-    const courseTitle = order?.courseTitle || productinfo || 'Food Safety Training';
-    const studentName = order?.studentName || firstname || 'Learner';
-    const studentEmail = order?.studentEmail || email;
-    const priceLabel = order?.priceLabel || `₹${Number(amount || 0).toLocaleString('en-IN')}`;
-
-    if (order) {
-      order.status = 'PAID';
-      order.payuMihpayId = mihpayid;
-      order.paymentMode = body.mode;
-    }
-
-    if (isMySqlConnected()) {
-      const connection = await db.getConnection();
-      try {
-        await connection.beginTransaction();
-        await connection.execute(
-          "UPDATE training_payments SET provider_payment_id = ?, status = 'PAID' WHERE provider_order_id = ?",
-          [mihpayid || txnid, txnid]
+        const [rows] = await db.execute<any[]>(
+          'SELECT amount_paise, status FROM training_payments WHERE provider_order_id = ? LIMIT 1',
+          [txnid]
         );
-        await connection.execute(
-          "UPDATE student_registrations SET status = 'PAID' WHERE registration_number = ?",
-          [regNumber]
-        );
-        await connection.commit();
-      } catch (dbErr) {
-        await connection.rollback();
-        console.warn('PayU MySQL confirmation update warning:', dbErr);
-      } finally {
-        connection.release();
+        if (rows[0]) {
+          expectedPaise = Number(rows[0].amount_paise);
+          alreadyPaid = alreadyPaid || rows[0].status === 'PAID';
+        }
       }
-    }
+      if (!Number.isFinite(expectedPaise)) {
+        return failed('Payment session expired or unknown transaction ID.');
+      }
 
-    const emailResult = await EmailService.sendTrainingConfirmationEmail({
-      enquiryId: order?.enquiryId,
-      registrationNumber: regNumber,
-      studentName,
-      studentEmail,
-      studentPhone: order?.studentPhone,
-      collegeOrCompany: order?.collegeOrCompany,
-      courseTitle,
-      duration: order?.duration,
-      trainingDate: order?.trainingDate,
-      priceLabel,
-      paymentMode: 'PAYU',
-      paymentStatus: 'PAID',
-      transactionId: txnid,
-      payuMihpayId: mihpayid
+      if (status !== 'success') {
+        const reason = body.error_Message || body.field9 || 'Payment was cancelled or declined';
+        if (alreadyPaid) {
+          // A late failure notice must never undo a confirmed payment.
+          return failed(reason);
+        }
+        if (order) order.status = 'FAILED';
+        if (isMySqlConnected()) {
+          await db
+            .execute("UPDATE training_payments SET status = 'FAILED' WHERE provider_order_id = ? AND status <> 'PAID'", [txnid])
+            .catch(() => undefined);
+        }
+        const failedReg = order?.registrationNumber || udf1;
+        if (failedReg) {
+          await EnquiryService.markBookingPaymentFailed(failedReg, `${reason} (TXN: ${txnid})`).catch((err) =>
+            console.warn('Could not record failed PayU payment on booking:', err)
+          );
+        }
+        return failed(reason);
+      }
+
+      if (toPaise(amount) !== expectedPaise) {
+        console.error(`[PayU] Amount mismatch for ${txnid}: received ${amount}, expected ${expectedPaise / 100}`);
+        return failed('The paid amount does not match the course fee. Please contact ESSOR with your transaction ID.');
+      }
+
+      const regNumber = order?.registrationNumber || udf1 || `ESTR-${new Date().getFullYear()}-${txnid.slice(-6)}`;
+      const courseTitle = order?.courseTitle || productinfo || 'Food Safety Training';
+      const studentName = order?.studentName || firstname || 'Learner';
+      const studentEmail = order?.studentEmail || email;
+      const priceLabel = order?.priceLabel || `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+
+      // The student's email is deliberately left out of the URL: it would end up in
+      // browser history, server logs and analytics (Google Tag Manager).
+      const successPath = (mailStatus: string) =>
+        `/training?${new URLSearchParams({
+          payment: 'success',
+          reg: regNumber,
+          txnid,
+          course: courseTitle,
+          amount: priceLabel,
+          mail: mailStatus
+        }).toString()}`;
+
+      if (alreadyPaid) {
+        // Duplicate callback: the booking is confirmed already; don't email the student again.
+        return { redirectPath: successPath(order?.emailStatus || 'SENT') };
+      }
+
+      if (order) {
+        order.status = 'PAID';
+        order.payuMihpayId = mihpayid;
+        order.paymentMode = body.mode;
+      }
+
+      if (isMySqlConnected()) {
+        const connection = await db.getConnection();
+        try {
+          await connection.beginTransaction();
+          await connection.execute(
+            "UPDATE training_payments SET provider_payment_id = ?, status = 'PAID' WHERE provider_order_id = ?",
+            [mihpayid || txnid, txnid]
+          );
+          await connection.execute(
+            "UPDATE student_registrations SET status = 'PAID' WHERE registration_number = ?",
+            [regNumber]
+          );
+          await connection.commit();
+        } catch (dbErr) {
+          await connection.rollback();
+          console.warn('PayU MySQL confirmation update warning:', dbErr);
+        } finally {
+          connection.release();
+        }
+      }
+
+      const emailResult = await EmailService.sendTrainingConfirmationEmail({
+        enquiryId: order?.enquiryId,
+        registrationNumber: regNumber,
+        studentName,
+        studentEmail,
+        studentPhone: order?.studentPhone,
+        collegeOrCompany: order?.collegeOrCompany,
+        courseTitle,
+        duration: order?.duration,
+        trainingDate: order?.trainingDate,
+        priceLabel,
+        paymentMode: 'PAYU',
+        paymentStatus: 'PAID',
+        transactionId: txnid,
+        payuMihpayId: mihpayid,
+        liveClass: await this.getLiveClass(order?.courseId || udf2)
+      });
+
+      if (order) {
+        order.emailStatus = emailResult.status;
+      }
+
+      await EnquiryService.updateBookingMailStatus(
+        regNumber,
+        emailResult.status,
+        emailResult.fromAddress,
+        `PayU payment verified (${priceLabel}, TXN: ${txnid}${mihpayid ? `, PayU ID: ${mihpayid}` : ''}). Confirmation email: ${emailResult.status}.`,
+        'CONVERTED'
+      );
+
+      return { redirectPath: successPath(emailResult.status) };
     });
-
-    if (order) {
-      order.emailStatus = emailResult.status;
-    }
-
-    await EnquiryService.updateBookingMailStatus(
-      regNumber,
-      emailResult.status,
-      emailResult.fromAddress,
-      `PayU payment verified (${priceLabel}, TXN: ${txnid}${mihpayid ? `, PayU ID: ${mihpayid}` : ''}). Confirmation email: ${emailResult.status}.`,
-      'CONVERTED'
-    );
-
-    const qs = new URLSearchParams({
-      payment: 'success',
-      reg: regNumber,
-      txnid,
-      course: courseTitle,
-      email: studentEmail,
-      amount: priceLabel,
-      mail: emailResult.status
-    });
-    return { redirectPath: `/training?${qs.toString()}` };
   }
 
-  static async getStudentBookings(actor: User): Promise<Array<{
-    id: string;
-    registrationNumber: string;
-    courseTitle: string;
-    status: string;
-    emailStatus?: string;
-    createdAt: string;
-    message: string;
-  }>> {
+  static async getStudentBookings(actor: User): Promise<StudentBooking[]> {
     const emailLower = actor.email.toLowerCase();
-    const allEnquiries = await enquiries.list();
-    return allEnquiries
-      .filter((e) => e.email.toLowerCase() === emailLower && (e.category === 'STUDENT_TRAINING' || e.referenceNumber.startsWith('ESTR-')))
-      .map((e) => ({
-        id: e.id,
-        registrationNumber: e.referenceNumber,
-        courseTitle: e.auditStandard || e.serviceTitle || 'Food Safety Training',
-        status: e.status === 'CONVERTED' ? 'PAID' : 'RESERVED',
-        emailStatus: e.emailStatus,
-        createdAt: e.createdAt,
-        message: e.message
-      }));
+    const ownEnquiries = await enquiries.listByEmail(emailLower);
+    const bookings = await this.mapBookings(ownEnquiries);
+    for (const booking of bookings) {
+      if (booking.status === 'PAID' && booking.courseId) {
+        booking.liveClass = await this.getLiveClass(booking.courseId);
+      }
+    }
+    return bookings;
+  }
+
+  /** Turns booking enquiries into StudentBooking rows (newest first). */
+  private static async mapBookings(ownEnquiries: Enquiry[]): Promise<StudentBooking[]> {
+    const courses = (await records.courses.list()) as Array<{
+      id: string; title: string; duration?: string; trainingDate?: string; price?: number; originalPrice?: number;
+    }>;
+    const courseByTitle = new Map(courses.map((c) => [c.title.toLowerCase(), c]));
+
+    return ownEnquiries
+      .filter((e) => e.category === 'STUDENT_TRAINING' || e.referenceNumber.startsWith('ESTR-'))
+      .map((e) => {
+        const courseTitle = e.auditStandard || (e.serviceTitle || '').replace(/^Course Booking( \(PayU\))?:\s*/, '') || 'Food Safety Training';
+        const course = courseByTitle.get(courseTitle.toLowerCase());
+        const viaPayu = /\(PayU\)/.test(e.serviceTitle || '') || /PayU checkout initiated/.test(e.message || '');
+        let status: StudentBooking['status'];
+        if (e.status === 'CONVERTED') status = 'PAID';
+        else if (!viaPayu) status = 'RESERVED';
+        else if (e.status === 'CLOSED') status = 'PAYMENT_FAILED';
+        else status = 'PENDING_PAYMENT';
+
+        const txnMatch = /TXN: (PAYU[\w]+)/.exec(e.message || '');
+        // The fee actually booked is recorded in the booking message; fall back to today's price.
+        const bookedFee = /\((₹\d{1,3}(?:,\d{2,3})*)/.exec(e.message || '')?.[1];
+        const booking: StudentBooking = {
+          id: e.id,
+          registrationNumber: e.referenceNumber,
+          courseId: course?.id,
+          courseTitle,
+          trainingDate: course?.trainingDate,
+          duration: course?.duration,
+          amountLabel: bookedFee || (course?.price ? `₹${course.price.toLocaleString('en-IN')}` : undefined),
+          paymentMode: viaPayu ? 'PAYU' : 'RESERVATION',
+          transactionId: txnMatch?.[1],
+          status,
+          emailStatus: e.emailStatus,
+          createdAt: e.createdAt,
+          message: e.message
+        };
+        return booking;
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   static async getAllSessions(actor: User): Promise<TrainingSession[]> {
-    const list = (await records.sessions.list(actor.organizationId ? { organizationId: actor.organizationId } : {})) as TrainingSession[];
     if (actor.role === 'PARTICIPANT') {
-      return list.filter((s) =>
-        s.enrollments.some((e) => e.participantEmail.toLowerCase() === actor.email.toLowerCase())
-      );
+      // Participants see only the sessions they are enrolled in, whatever organization ran them.
+      const all = (await records.sessions.list()) as TrainingSession[];
+      const email = actor.email.toLowerCase();
+      return all.filter((s) => (s.enrollments || []).some((e) => e.participantEmail.toLowerCase() === email));
     }
-    return list;
+    const scope = tenantListOptions(actor);
+    if (!scope) return [];
+    return (await records.sessions.list(scope)) as TrainingSession[];
   }
 
   static async upsertSession(session: TrainingSession, actor: User): Promise<TrainingSession> {
@@ -597,6 +812,34 @@ export class TrainingService {
     enrollmentId: string,
     actor: User
   ): Promise<{ session: TrainingSession; certificate: Certificate }> {
+    // One issuance at a time: the enrollment is re-read inside the lock (so it cannot be
+    // approved twice) and the next certificate number cannot be handed out twice.
+    return withKeyedLock('certificate-issue', () => this.approveAndIssueLocked(sessionId, enrollmentId, actor));
+  }
+
+  /** Next free ECS-CERT-<year>-NNNNN number, based on the highest number issued this year. */
+  private static async nextCertificateNumber(): Promise<string> {
+    const year = new Date().getFullYear();
+    const prefix = `ECS-CERT-${year}-`;
+    const all = (await records.certificates.list()) as Certificate[];
+    const highest = all.reduce((max, c) => {
+      if (!c.certificateNumber?.startsWith(prefix)) return max;
+      const sequence = Number(c.certificateNumber.slice(prefix.length));
+      return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+    }, 0);
+    let next = highest + 1;
+    // Defensive: skip any number that is somehow taken already.
+    while ((await records.certificates.findByField('certificateNumber', `${prefix}${String(next).padStart(5, '0')}`)).length) {
+      next += 1;
+    }
+    return `${prefix}${String(next).padStart(5, '0')}`;
+  }
+
+  private static async approveAndIssueLocked(
+    sessionId: string,
+    enrollmentId: string,
+    actor: User
+  ): Promise<{ session: TrainingSession; certificate: Certificate }> {
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
@@ -608,7 +851,7 @@ export class TrainingService {
       if (enrollment.completionStatus === 'APPROVED' || enrollment.assessmentStatus !== 'PASSED') {
         throw Object.assign(new Error('Only a passed, unissued enrollment can be approved'), { status: 409 });
       }
-      const number = `ECS-CERT-${new Date().getFullYear()}-${String((await records.certificates.list()).length + 1).padStart(5, '0')}`;
+      const number = await this.nextCertificateNumber();
       const now = new Date().toISOString();
       const certificate: Certificate = {
         id: `cert-${randomUUID()}`,
@@ -622,11 +865,11 @@ export class TrainingService {
         courseTitle: session.courseTitle,
         sessionId,
         completionDate: now,
-        durationHours: 16,
+        durationHours: durationToHours(((await records.courses.find(session.courseId)) as { duration?: string } | undefined)?.duration),
         gradeScore: enrollment.assessmentScore,
         issueDate: now,
-        issuedByName: actor.name,
-        issuedByRole: actor.role,
+        issuedByName: certificateSignatory(actor).name,
+        issuedByRole: certificateSignatory(actor).title,
         status: 'ISSUED',
         verificationCount: 0,
         createdAt: now,
@@ -649,5 +892,241 @@ export class TrainingService {
     } finally {
       connection.release();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Simple online-training desk: paid bookings, Zoom class per course, certificates
+  // ---------------------------------------------------------------------------
+
+  /** The Zoom class saved for a course (stored as a private training-session record). */
+  static async getLiveClass(courseId?: string): Promise<LiveClassInfo | undefined> {
+    if (!courseId) return undefined;
+    const session = (await records.sessions.find(`${LIVE_CLASS_PREFIX}${courseId}`)) as
+      | (TrainingSession & { zoomMeetingId?: string; zoomPasscode?: string; classTime?: string; notes?: string })
+      | undefined;
+    if (!session?.venueOrLink) return undefined;
+    return {
+      joinUrl: session.venueOrLink,
+      meetingId: session.zoomMeetingId,
+      passcode: session.zoomPasscode,
+      classTime: session.classTime,
+      notes: session.notes
+    };
+  }
+
+  /** All Zoom classes keyed by course id (admin screen). */
+  static async listLiveClasses(): Promise<Record<string, LiveClassInfo>> {
+    const result: Record<string, LiveClassInfo> = {};
+    const all = (await records.sessions.list()) as Array<TrainingSession & Record<string, any>>;
+    for (const session of all) {
+      if (!session.id?.startsWith(LIVE_CLASS_PREFIX) || !session.venueOrLink) continue;
+      result[session.courseId] = {
+        joinUrl: session.venueOrLink,
+        meetingId: session.zoomMeetingId,
+        passcode: session.zoomPasscode,
+        classTime: session.classTime,
+        notes: session.notes
+      };
+    }
+    return result;
+  }
+
+  /**
+   * Saves the Zoom class for a course. With notify=true every paid student of that
+   * course is emailed the joining details.
+   */
+  static async saveLiveClass(
+    courseId: string,
+    input: Partial<LiveClassInfo>,
+    notify: boolean,
+    actor: User
+  ): Promise<{ liveClass: LiveClassInfo; emailed: number; queued: number; failed: number }> {
+    const course = (await records.courses.find(courseId)) as { id: string; title: string; category?: string; trainingDate?: string } | undefined;
+    if (!course) throw Object.assign(new Error('Course not found'), { status: 404 });
+    const joinUrl = String(input.joinUrl || '').trim();
+    if (!/^https:\/\/[^\s]+$/i.test(joinUrl)) {
+      throw Object.assign(new Error('Please paste the full Zoom link starting with https://'), { status: 400 });
+    }
+    const clean = (value: unknown, max: number) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max) || undefined;
+    const liveClass: LiveClassInfo = {
+      joinUrl: joinUrl.slice(0, 500),
+      meetingId: clean(input.meetingId, 40),
+      passcode: clean(input.passcode, 40),
+      classTime: clean(input.classTime, 120),
+      notes: clean(input.notes, 300)
+    };
+
+    const id = `${LIVE_CLASS_PREFIX}${courseId}`;
+    const existing = (await records.sessions.find(id)) as TrainingSession | undefined;
+    const now = new Date().toISOString();
+    const session = {
+      ...(existing || {}),
+      id,
+      sessionCode: `ZOOM-${courseId.toUpperCase()}`,
+      courseId,
+      courseTitle: course.title,
+      courseCategory: course.category || 'Training',
+      trainerId: existing?.trainerId || '',
+      trainerName: existing?.trainerName || 'ESSOR Training Academy',
+      deliveryType: 'Virtual' as const,
+      startDate: existing?.startDate || now,
+      endDate: existing?.endDate || now,
+      venueOrLink: liveClass.joinUrl,
+      zoomMeetingId: liveClass.meetingId,
+      zoomPasscode: liveClass.passcode,
+      classTime: liveClass.classTime || course.trainingDate,
+      notes: liveClass.notes,
+      status: 'PUBLISHED' as const,
+      maxSeats: existing?.maxSeats || 500,
+      enrollments: existing?.enrollments || [],
+      attendanceThresholdPercent: existing?.attendanceThresholdPercent || 80,
+      passingAssessmentScore: existing?.passingAssessmentScore || 60,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now
+    };
+    await records.sessions.save(session, { status: session.status });
+    await AuditLogService.log(actor, 'UPSERT', 'SESSION', id, `Saved Zoom class for ${course.title}`);
+
+    let emailed = 0;
+    let queued = 0;
+    let failed = 0;
+    if (notify) {
+      const paid = (await this.listBookingsForAdmin()).filter((b) => b.status === 'PAID' && b.courseId === courseId);
+      for (const booking of paid) {
+        const result = await EmailService.sendLiveClassEmail({
+          studentName: booking.studentName,
+          studentEmail: booking.studentEmail,
+          registrationNumber: booking.registrationNumber,
+          courseTitle: booking.courseTitle,
+          enquiryId: booking.id,
+          liveClass: { ...liveClass, classTime: session.classTime }
+        });
+        if (result.status === 'SENT') emailed += 1;
+        else if (result.status === 'QUEUED_NO_SMTP') queued += 1;
+        else failed += 1;
+      }
+    }
+    return { liveClass: { ...liveClass, classTime: session.classTime }, emailed, queued, failed };
+  }
+
+  /** Every training booking with student details and certificate state (admin screen). */
+  static async listBookingsForAdmin(): Promise<AdminTrainingBooking[]> {
+    const all = await enquiries.list();
+    const bookingEnquiries = all.filter((e) => e.category === 'STUDENT_TRAINING' && e.referenceNumber?.startsWith('ESTR-'));
+    const mapped = await this.mapBookings(bookingEnquiries);
+    const byId = new Map(bookingEnquiries.map((e) => [e.id, e]));
+    const certificates = (await records.certificates.list()) as Certificate[];
+    const certKey = (email: string, courseId?: string, courseTitle?: string) =>
+      `${email.toLowerCase()}|${courseId || (courseTitle || '').toLowerCase()}`;
+    const certByKey = new Map<string, Certificate>();
+    for (const cert of certificates) {
+      if (cert.status === 'REVOKED') continue;
+      certByKey.set(certKey(cert.participantEmail, cert.courseId), cert);
+      certByKey.set(certKey(cert.participantEmail, undefined, cert.courseTitle), cert);
+    }
+    return mapped.map((booking) => {
+      const enquiry = byId.get(booking.id)!;
+      const cert =
+        certByKey.get(certKey(enquiry.email, booking.courseId)) ||
+        certByKey.get(certKey(enquiry.email, undefined, booking.courseTitle));
+      return {
+        ...booking,
+        studentName: enquiry.name,
+        studentEmail: enquiry.email,
+        studentPhone: enquiry.phone,
+        organization: enquiry.companyName,
+        certificateNumber: cert?.certificateNumber,
+        certificateId: cert?.id
+      };
+    });
+  }
+
+  /** Records an offline payment (bank transfer, cash, UPI to account) for a reserved seat. */
+  static async markBookingPaid(referenceNumber: string, actor: User): Promise<AdminTrainingBooking> {
+    const enquiry = await enquiries.findByReference(referenceNumber);
+    if (!enquiry || enquiry.category !== 'STUDENT_TRAINING') throw Object.assign(new Error('Booking not found'), { status: 404 });
+    if (enquiry.status !== 'CONVERTED') {
+      await EnquiryService.updateStatus(enquiry.id, 'CONVERTED', `Payment received offline (recorded by ${actor.name})`, actor);
+      const [booking] = await this.mapBookings([{ ...enquiry, status: 'CONVERTED' }]);
+      await EmailService.sendTrainingConfirmationEmail({
+        enquiryId: enquiry.id,
+        registrationNumber: enquiry.referenceNumber,
+        studentName: enquiry.name,
+        studentEmail: enquiry.email,
+        studentPhone: enquiry.phone,
+        collegeOrCompany: enquiry.companyName,
+        courseTitle: booking.courseTitle,
+        duration: booking.duration,
+        trainingDate: booking.trainingDate,
+        priceLabel: booking.amountLabel || 'Course fee',
+        paymentMode: 'DIRECT_RESERVATION',
+        paymentStatus: 'PAID',
+        liveClass: await this.getLiveClass(booking.courseId)
+      });
+    }
+    const refreshed = (await this.listBookingsForAdmin()).find((b) => b.registrationNumber === referenceNumber);
+    if (!refreshed) throw Object.assign(new Error('Booking not found'), { status: 404 });
+    return refreshed;
+  }
+
+  /**
+   * Issues the certificate for a paid booking in one step (no batch needed). Safe to call
+   * twice: a student gets one certificate per course.
+   */
+  static async issueCertificateForBooking(
+    referenceNumber: string,
+    actor: User,
+    portalBaseUrl: string
+  ): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
+    return withKeyedLock('certificate-issue', async () => {
+      const booking = (await this.listBookingsForAdmin()).find((b) => b.registrationNumber === referenceNumber);
+      if (!booking) throw Object.assign(new Error('Booking not found'), { status: 404 });
+      if (booking.status !== 'PAID') {
+        throw Object.assign(new Error('Certificates can only be issued for paid bookings. Mark the booking as paid first.'), { status: 409 });
+      }
+      if (booking.certificateId) {
+        const existing = (await records.certificates.find(booking.certificateId)) as Certificate;
+        return { certificate: existing, alreadyIssued: true };
+      }
+
+      const users = (await records.users.findByField('email', booking.studentEmail.toLowerCase())) as User[];
+      const signatory = certificateSignatory(actor);
+      const now = new Date().toISOString();
+      const certificate: Certificate = {
+        id: `cert-${randomUUID()}`,
+        certificateNumber: await this.nextCertificateNumber(),
+        verificationToken: randomUUID(),
+        participantId: users[0]?.id || `ext-${randomUUID()}`,
+        participantName: booking.studentName,
+        participantEmail: booking.studentEmail.toLowerCase(),
+        organizationName: /individual|student|not specified/i.test(booking.organization || '') ? undefined : booking.organization,
+        courseId: booking.courseId || '',
+        courseTitle: booking.courseTitle,
+        sessionId: `${LIVE_CLASS_PREFIX}${booking.courseId || 'course'}`,
+        completionDate: now,
+        durationHours: durationToHours(booking.duration),
+        issueDate: now,
+        issuedByName: signatory.name,
+        issuedByRole: signatory.title,
+        status: 'ISSUED',
+        verificationCount: 0,
+        createdAt: now,
+        updatedAt: now
+      };
+      await records.certificates.save(certificate, { status: certificate.status });
+      await AuditLogService.log(actor, 'ISSUE_CERTIFICATE', 'CERTIFICATE', certificate.id, `Issued ${certificate.certificateNumber} for booking ${referenceNumber}`);
+
+      const base = portalBaseUrl.replace(/\/+$/, '');
+      const mail = await EmailService.sendCertificateIssuedEmail({
+        studentName: certificate.participantName,
+        studentEmail: certificate.participantEmail,
+        courseTitle: certificate.courseTitle,
+        certificateNumber: certificate.certificateNumber,
+        verifyUrl: `${base}/verify-certificate?cert=${encodeURIComponent(certificate.certificateNumber)}`,
+        portalUrl: `${base}/participant?tab=certificates`,
+        referenceNumber
+      });
+      return { certificate, alreadyIssued: false, emailStatus: mail.status };
+    });
   }
 }

@@ -439,6 +439,25 @@ export const INITIAL_COURSES: TrainingCourse[] = [
     status: 'PUBLISHED',
     displayOrder: 16,
     updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'crs-17',
+    slug: 'haccp-level-3',
+    title: 'HACCP Level 3',
+    category: 'Advanced Training Courses',
+    summary: '3-day advanced HACCP programme for team leaders: design, implement, validate and maintain a Codex-based HACCP plan, and lead it through GFSI and ISO 22000 certification audits.',
+    targetAudience: 'HACCP team leaders, QA/QC managers, production supervisors, food safety consultants',
+    keyTopics: ['Codex CXC 1-1969 (Rev. 2023): 12 steps & 7 principles in depth', 'Hazard analysis, decision trees, PRPs vs OPRPs vs CCPs', 'Critical limit validation, monitoring, verification & record design', 'Managing HACCP in GFSI (FSSC 22000, BRCGS, SQF, IFS) & ISO 22000 audits', 'Case-study workshop: build and present a full HACCP plan'],
+    deliveryModes: ['Open-enrolment', 'On-site corporate', 'Virtual', 'Customized client curriculum'],
+    duration: '3 Days',
+    accreditation: 'ECS',
+    trainingDate: 'Mon, 11-Jan – Wed, 13-Jan',
+    originalPrice: 13299,
+    price: 7999,
+    offerLabel: '40% OFF · Save ₹5,300',
+    status: 'PUBLISHED',
+    displayOrder: 17,
+    updatedAt: new Date().toISOString()
   }
 ];
 

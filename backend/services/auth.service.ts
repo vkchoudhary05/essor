@@ -12,6 +12,39 @@ const tokenLifetimeSeconds = Number(process.env.AUTH_TOKEN_TTL_SECONDS || 60 * 6
 const fallbackSecret = randomBytes(32).toString('hex');
 const revokedTokenHashes = new Set<string>();
 
+/** Which login tab the user signed in from. Each tab only admits its own account types. */
+export type LoginPortal = 'STUDENT' | 'COMPANY' | 'ADMIN';
+
+const PORTAL_ROLES: Record<LoginPortal, string[]> = {
+  STUDENT: ['PARTICIPANT'],
+  COMPANY: ['CLIENT_ADMIN', 'CLIENT_STAFF'],
+  ADMIN: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'SALES', 'CONTENT_MANAGER', 'TRAINER', 'AUDITOR_CONSULTANT']
+};
+
+const PORTAL_NAMES: Record<LoginPortal, string> = {
+  STUDENT: 'Student',
+  COMPANY: 'Company',
+  ADMIN: 'Admin'
+};
+
+export function parseLoginPortal(value: unknown): LoginPortal | undefined {
+  return value === 'STUDENT' || value === 'COMPANY' || value === 'ADMIN' ? value : undefined;
+}
+
+/** Runs after the password is verified and before a token is issued. */
+function assertPortalMatches(user: User, portal?: LoginPortal): void {
+  if (!portal || PORTAL_ROLES[portal].includes(user.role)) return;
+  const correct = (Object.keys(PORTAL_ROLES) as LoginPortal[]).find((key) => PORTAL_ROLES[key].includes(user.role));
+  throw Object.assign(
+    new Error(
+      correct
+        ? `This is a ${PORTAL_NAMES[correct].toLowerCase()} account. Please sign in from the ${PORTAL_NAMES[correct]} tab.`
+        : `This account cannot sign in to the ${PORTAL_NAMES[portal]} portal.`
+    ),
+    { status: 403, code: 'WRONG_PORTAL', correctPortal: correct }
+  );
+}
+
 const ALLOWED_ROLES: UserRole[] = [
   'SUPER_ADMIN',
   'ADMIN',
@@ -35,11 +68,50 @@ interface JwtClaims {
   jti?: string;
 }
 
+let warnedAboutSecret = false;
 const getJwtSecret = (): string => {
   const value = process.env.JWT_SECRET?.trim() || process.env.AUTH_TOKEN_SECRET?.trim();
   if (value && value.length >= 16) return value;
+  if (!warnedAboutSecret) {
+    warnedAboutSecret = true;
+    console.error(
+      '[Auth] JWT_SECRET is missing or shorter than 16 characters. Using a temporary per-process secret: ' +
+        'every restart will sign all users out. Set JWT_SECRET (32+ random characters) in the environment.'
+    );
+  }
   return fallbackSecret;
 };
+
+/** Emergency admin passcode; ignored unless it is at least 12 characters long. */
+const MIN_PASSCODE_LENGTH = 12;
+let warnedAboutPasscode = false;
+function getAdminPasscode(): string | undefined {
+  const value = process.env.ADMIN_PASSCODE?.trim() || process.env.BOOTSTRAP_ADMIN_PASSWORD?.trim();
+  if (!value) return undefined;
+  if (value.length < MIN_PASSCODE_LENGTH) {
+    if (!warnedAboutPasscode) {
+      warnedAboutPasscode = true;
+      console.error(`[Auth] ADMIN_PASSCODE is shorter than ${MIN_PASSCODE_LENGTH} characters and is being ignored.`);
+    }
+    return undefined;
+  }
+  return value;
+}
+
+const isProduction = (): boolean =>
+  process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+
+/** Looks a user up by email without loading every user record. */
+async function findUserByEmail(email: string): Promise<User | undefined> {
+  const [user] = (await records.users.findByField('email', email.trim().toLowerCase())) as User[];
+  return user;
+}
+
+/** Called once at startup so configuration problems show up in the logs immediately. */
+export function checkAuthConfiguration(): void {
+  getJwtSecret();
+  getAdminPasscode();
+}
 
 export async function hashPassword(password: string): Promise<string> {
   if (password.length < 8) {
@@ -109,7 +181,7 @@ export async function authenticateToken(token: string): Promise<User | undefined
 }
 
 async function hasInitializedCredentials(): Promise<boolean> {
-  if (process.env.ADMIN_PASSCODE?.trim() || process.env.BOOTSTRAP_ADMIN_PASSWORD?.trim()) {
+  if (getAdminPasscode()) {
     return true;
   }
   if (isMySqlConnected()) {
@@ -126,13 +198,20 @@ export class AuthService {
     defaultAdminEmail: string;
     defaultAdminName: string;
   }> {
-    const users = (await records.users.list()) as User[];
-    const primaryAdmin = users.find((u) => u.role === 'SUPER_ADMIN') || users[0];
     const initialized = await hasInitializedCredentials();
+    if (initialized) {
+      // Never disclose administrator identities on this public endpoint once setup is complete.
+      return { requiresSetup: false, defaultAdminEmail: '', defaultAdminName: '' };
+    }
+    // Pre-filling the form is a local-development convenience only: on the live site this
+    // endpoint is public, so it must not reveal who the administrator is.
+    const [primaryAdmin] = isProduction()
+      ? []
+      : ((await records.users.findByField('role', 'SUPER_ADMIN')) as User[]);
     return {
-      requiresSetup: !initialized,
-      defaultAdminEmail: primaryAdmin?.email || 'iamvivekbaliyan07@gmail.com',
-      defaultAdminName: primaryAdmin?.name || 'Vivek Baliyan'
+      requiresSetup: true,
+      defaultAdminEmail: primaryAdmin?.email || '',
+      defaultAdminName: primaryAdmin?.name || ''
     };
   }
 
@@ -140,7 +219,22 @@ export class AuthService {
     name?: string;
     email?: string;
     password: string;
+    setupToken?: string;
   }): Promise<{ user: User; token: string }> {
+    // First-run setup is a public endpoint, so it must be gated by a server-side secret
+    // in production; otherwise the first visitor to a fresh database could claim SUPER_ADMIN.
+    const expectedSetupToken = process.env.ADMIN_SETUP_TOKEN?.trim();
+    if (expectedSetupToken) {
+      if (typeof input.setupToken !== 'string' || !safeEqualStrings(input.setupToken.trim(), expectedSetupToken)) {
+        throw Object.assign(new Error('A valid setup token is required to initialize the administrator account.'), { status: 403 });
+      }
+    } else if (isProduction()) {
+      throw Object.assign(
+        new Error('First-run setup is disabled in production until ADMIN_SETUP_TOKEN is set on the server (or run npm run bootstrap:admin).'),
+        { status: 403 }
+      );
+    }
+
     const alreadyInitialized = await hasInitializedCredentials();
     if (alreadyInitialized) {
       throw Object.assign(
@@ -154,9 +248,8 @@ export class AuthService {
       throw Object.assign(new Error('Admin password must be between 8 and 128 characters.'), { status: 400 });
     }
 
-    const users = (await records.users.list()) as User[];
-    const existingSuperAdmin = users.find((u) => u.role === 'SUPER_ADMIN');
-    const targetEmail = (input.email?.trim() || existingSuperAdmin?.email || 'iamvivekbaliyan07@gmail.com').toLowerCase();
+    const [existingSuperAdmin] = (await records.users.findByField('role', 'SUPER_ADMIN')) as User[];
+    const targetEmail = (input.email?.trim() || existingSuperAdmin?.email || '').toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(targetEmail)) {
       throw Object.assign(new Error('A valid administrator email is required.'), { status: 400 });
     }
@@ -221,16 +314,16 @@ export class AuthService {
     return { user: targetUser, token: issueToken(targetUser) };
   }
 
-  static async login(email: string, password: string): Promise<{ user: User; token: string }> {
+  static async login(email: string, password: string, portal?: LoginPortal): Promise<{ user: User; token: string }> {
     const normalizedEmail = email.trim().toLowerCase();
-    const envPasscode = process.env.ADMIN_PASSCODE?.trim() || process.env.BOOTSTRAP_ADMIN_PASSWORD?.trim();
+    const envPasscode = getAdminPasscode();
 
     if (envPasscode && safeEqualStrings(password, envPasscode)) {
-      const users = (await records.users.list()) as User[];
-      const adminUser = users.find(
-        (u) => u.email.toLowerCase() === normalizedEmail && u.isActive && ['SUPER_ADMIN', 'ADMIN'].includes(u.role)
-      );
+      const candidate = await findUserByEmail(normalizedEmail);
+      const adminUser =
+        candidate && candidate.isActive && ['SUPER_ADMIN', 'ADMIN'].includes(candidate.role) ? candidate : undefined;
       if (adminUser) {
+        assertPortalMatches(adminUser, portal);
         adminUser.lastLoginAt = new Date().toISOString();
         await records.users.save(adminUser, {
           organizationId: adminUser.organizationId,
@@ -271,6 +364,7 @@ export class AuthService {
       throw Object.assign(new Error('Account is unavailable'), { status: 401 });
     }
 
+    assertPortalMatches(user, portal);
     user.lastLoginAt = new Date().toISOString();
     await records.users.save(user, {
       organizationId: user.organizationId,
@@ -279,6 +373,52 @@ export class AuthService {
     });
     await AuditLogService.log(user, 'LOGIN', 'USER', user.id, `Signed in via JWT (${user.role})`);
     return { user, token: issueToken(user) };
+  }
+
+  /**
+   * Lets a signed-in user edit their own profile. Only these fields can change here:
+   * role, email, organization and active status are never taken from the request.
+   */
+  static async updateOwnProfile(actor: User, input: Record<string, unknown>): Promise<User> {
+    const text = (key: string, max: number): string | undefined => {
+      const value = input[key];
+      if (value === undefined) return undefined;
+      if (typeof value !== 'string') throw Object.assign(new Error(`${key} must be text`), { status: 400 });
+      return value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+    };
+
+    const name = text('name', 120);
+    if (name !== undefined && name.length < 2) {
+      throw Object.assign(new Error('Please enter your full name.'), { status: 400 });
+    }
+    const phone = text('phone', 20);
+    if (phone && !/^[+\d][\d\s-]{6,19}$/.test(phone)) {
+      throw Object.assign(new Error('Please enter a valid mobile number.'), { status: 400 });
+    }
+
+    const current = ((await records.users.find(actor.id)) as User | undefined) || actor;
+    const updated: User = { ...current };
+    if (name !== undefined) updated.name = name;
+    if (phone !== undefined) updated.phone = phone;
+    const optional: Array<[keyof User, number]> = [
+      ['educationBackground', 120],
+      ['country', 80],
+      ['city', 80],
+      ['collegeOrCompany', 160],
+      ['designation', 120],
+    ];
+    for (const [key, max] of optional) {
+      const value = text(key, max);
+      if (value !== undefined) (updated as unknown as Record<string, unknown>)[key] = value || undefined;
+    }
+
+    await records.users.save(updated, {
+      organizationId: updated.organizationId,
+      email: updated.email,
+      status: updated.role
+    });
+    await AuditLogService.log(updated, 'UPDATE_PROFILE', 'USER', updated.id, 'Updated own profile');
+    return updated;
   }
 
   static async registerPortalAccount(input: {
@@ -310,8 +450,7 @@ export class AuthService {
       throw Object.assign(new Error('Company / plant name is required for Company Portal accounts.'), { status: 400 });
     }
 
-    const users = (await records.users.list()) as User[];
-    if (users.some((u) => u.email.toLowerCase() === email)) {
+    if (await findUserByEmail(email)) {
       throw Object.assign(new Error('An account with this email already exists. Please sign in instead.'), { status: 409 });
     }
 
@@ -319,10 +458,17 @@ export class AuthService {
     let organizationId: string | undefined;
 
     if (portalType === 'COMPANY' && organizationName) {
-      const existingOrgs = (await records.organizations.list()) as Array<{ id: string; legalName: string }>;
-      const matchedOrg = existingOrgs.find((o) => o.legalName.toLowerCase() === organizationName.toLowerCase());
+      const [matchedOrg] = (await records.organizations.findByField('legalName', organizationName)) as Array<{
+        id: string;
+        legalName: string;
+      }>;
       if (matchedOrg) {
-        organizationId = matchedOrg.id;
+        // Knowing a company's name must never grant access to its records. Additional
+        // users for an existing organization are added by ESSOR or that organization's admin.
+        throw Object.assign(
+          new Error('This company already has an ESSOR portal account. Please ask your company administrator or ESSOR to add you.'),
+          { status: 409 }
+        );
       } else {
         organizationId = `org-${randomUUID()}`;
         const code = organizationName
@@ -439,8 +585,7 @@ export class AuthService {
       throw Object.assign(new Error('Password must be at least 8 characters'), { status: 400 });
     }
 
-    const users = (await records.users.list()) as User[];
-    if (users.some((u) => u.email.toLowerCase() === email)) {
+    if (await findUserByEmail(email)) {
       throw Object.assign(new Error('An account with this email already exists'), { status: 409 });
     }
 

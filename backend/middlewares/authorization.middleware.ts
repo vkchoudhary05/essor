@@ -15,6 +15,30 @@ export function requireRoles(...roles: UserRole[]) {
 
 export const roleGroups = { STAFF, OPERATIONS, REVIEWERS };
 
+/** Roles that work across client organizations (ESSOR staff, trainers, auditors). */
+const CROSS_TENANT: UserRole[] = [...STAFF, 'TRAINER', 'AUDITOR_CONSULTANT'];
+
+export function isCrossTenant(actor: User): boolean {
+  return CROSS_TENANT.includes(actor.role);
+}
+
+export function isStaff(actor: User): boolean {
+  return STAFF.includes(actor.role);
+}
+
+/**
+ * Repository list options for tenant-scoped reads.
+ * - users bound to an organization only see that organization;
+ * - cross-tenant roles without an organization see everything;
+ * - everyone else (e.g. self-registered participants) sees nothing.
+ * Returns null when the actor may not read any tenant records.
+ */
+export function tenantListOptions(actor: User): { organizationId?: string } | null {
+  if (actor.organizationId) return { organizationId: actor.organizationId };
+  if (isCrossTenant(actor)) return {};
+  return null;
+}
+
 /** Enforces tenant ownership for a record that carries an organizationId. */
 export function canAccessOrganization(actor: User, organizationId?: string): boolean {
   if (STAFF.includes(actor.role) || actor.role === 'TRAINER' || actor.role === 'AUDITOR_CONSULTANT') return true;

@@ -15,15 +15,60 @@ import {
   TrainingCourse,
   CMSContent,
   AuditLog,
-  AttendanceStatus
+  AttendanceStatus,
+  StudentBooking,
+  AdminTrainingBooking,
+  LiveClassInfo
 } from '../types';
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string) || '';
 export const API_ROOT_URL = RAW_BASE_URL.replace(/\/$/, '');
 export const API_BASE = API_ROOT_URL ? `${API_ROOT_URL}/api/v1` : '/api/v1';
 
-// Keep JWT bearer token strictly in JavaScript memory (never localStorage or sessionStorage).
-let accessToken: string | null = null;
+// The JWT is kept in localStorage so the login survives a reload, a new tab and the round
+// trip to PayU / UPI apps (which can come back in a different tab). Tokens still expire
+// server-side (8 hours by default) and are revoked on logout; logging out in one tab signs
+// out every tab of this site.
+const TOKEN_STORAGE_KEY = 'essor-session';
+
+function readStoredToken(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const saved = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (saved) return saved;
+    // One-time move from the older per-tab storage.
+    const legacy = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(TOKEN_STORAGE_KEY) : null;
+    if (legacy) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, legacy);
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+    return legacy;
+  } catch {
+    return null;
+  }
+}
+
+let accessToken: string | null = readStoredToken();
+
+function storeToken(token: string | null): void {
+  accessToken = token;
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    /* storage blocked: the session then lasts until the next reload */
+  }
+}
+
+// Keep tabs in step: a login or logout in another tab applies here too.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== TOKEN_STORAGE_KEY || event.newValue === accessToken) return;
+    accessToken = event.newValue;
+    window.dispatchEvent(new Event('essor:auth-changed'));
+  });
+}
 
 export function getApiUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
@@ -31,11 +76,13 @@ export function getApiUrl(path: string): string {
 }
 
 async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+  // Remember which token this request carried, so a late 401 cannot sign out a newer login.
+  const sentToken = accessToken;
   const res = await fetch(url, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}),
       ...(options?.headers || {})
     }
   });
@@ -65,7 +112,14 @@ async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
     } else if (looksLikeHtml) {
       message = 'Service temporarily unavailable. Please try again in a moment.';
     }
-    throw new Error(message);
+    // An expired or revoked token: forget it so the app falls back to signed-out.
+    // Only when the rejected token is still the current one: a request sent while signed out
+    // (or with an older token) that finishes after a fresh login must not log the user out.
+    if (res.status === 401 && sentToken && sentToken === accessToken && !url.includes('/auth/login')) {
+      storeToken(null);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('essor:auth-changed'));
+    }
+    throw Object.assign(new Error(message), { status: res.status });
   }
 
   if (looksLikeHtml) {
@@ -89,11 +143,11 @@ export class BackendApiService {
   }
 
   static setToken(token: string | null): void {
-    accessToken = token;
+    storeToken(token);
   }
 
   static clearToken(): void {
-    accessToken = null;
+    storeToken(null);
   }
 
   /**
@@ -133,21 +187,22 @@ export class BackendApiService {
     return fetchJSON(`${API_BASE}/auth/setup-status`);
   }
 
-  static async setupAdmin(payload: { name?: string; email?: string; password: string }): Promise<User> {
+  static async setupAdmin(payload: { name?: string; email?: string; password: string; setupToken?: string }): Promise<User> {
     const result = await fetchJSON<{ user: User; token: string }>(`${API_BASE}/auth/setup-admin`, {
       method: 'POST',
       body: JSON.stringify(payload)
     });
-    accessToken = result.token;
+    storeToken(result.token);
     return result.user;
   }
 
-  static async login(email: string, password: string): Promise<User> {
+  /** portal = the login tab used; the server refuses accounts that belong to another tab. */
+  static async login(email: string, password: string, portal?: 'STUDENT' | 'COMPANY' | 'ADMIN'): Promise<User> {
     const result = await fetchJSON<{ user: User; token: string }>(`${API_BASE}/auth/login`, {
       method: 'POST',
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, ...(portal ? { portal } : {}) })
     });
-    accessToken = result.token;
+    storeToken(result.token);
     return result.user;
   }
 
@@ -163,7 +218,7 @@ export class BackendApiService {
       method: 'POST',
       body: JSON.stringify(payload)
     });
-    accessToken = result.token;
+    storeToken(result.token);
     return result.user;
   }
 
@@ -173,12 +228,18 @@ export class BackendApiService {
         await fetchJSON<void>(`${API_BASE}/auth/logout`, { method: 'POST' });
       }
     } finally {
-      accessToken = null;
+      storeToken(null);
     }
   }
 
   static async getMe(): Promise<User> {
     return fetchJSON(`${API_BASE}/auth/me`);
+  }
+
+  /** Updates the signed-in user's own profile (name, phone and learner details only). */
+  static async updateMyProfile(payload: Partial<Pick<User,
+    'name' | 'phone' | 'educationBackground' | 'country' | 'city' | 'collegeOrCompany' | 'designation'>>): Promise<User> {
+    return fetchJSON(`${API_BASE}/auth/me`, { method: 'PATCH', body: JSON.stringify(payload) });
   }
 
   static async switchRole(role: UserRole): Promise<User> {
@@ -187,7 +248,7 @@ export class BackendApiService {
       body: JSON.stringify({ role })
     });
     if (result.token) {
-      accessToken = result.token;
+      storeToken(result.token);
     }
     return result.user;
   }
@@ -244,6 +305,11 @@ export class BackendApiService {
     studentEmail: string;
     studentPhone: string;
     collegeOrCompany?: string;
+    educationBackground?: string;
+    country?: string;
+    bookingFor?: 'SELF' | 'COMPANY';
+    companyName?: string;
+    designation?: string;
   }) {
     return fetchJSON<{
       mode: 'PAYU' | 'DIRECT_RESERVATION';
@@ -260,19 +326,37 @@ export class BackendApiService {
       message?: string;
     }>(`${API_BASE}/training/registrations/order`, {
       method: 'POST',
+      // PayU sends the student back to this exact origin, where their login is stored.
+      body: JSON.stringify({ ...payload, returnOrigin: typeof window !== 'undefined' ? window.location.origin : undefined })
+    });
+  }
+
+  /** Admin training desk: every booking, plus the Zoom class saved for each course. */
+  static async getAdminTrainingBookings(): Promise<{ bookings: AdminTrainingBooking[]; liveClasses: Record<string, LiveClassInfo> }> {
+    return fetchJSON(`${API_BASE}/training/admin/bookings`);
+  }
+
+  static async saveCourseLiveClass(
+    courseId: string,
+    payload: LiveClassInfo & { notify?: boolean }
+  ): Promise<{ liveClass: LiveClassInfo; emailed: number; queued: number; failed: number }> {
+    return fetchJSON(`${API_BASE}/training/admin/courses/${encodeURIComponent(courseId)}/live-class`, {
+      method: 'PUT',
       body: JSON.stringify(payload)
     });
   }
 
-  static async getMyTrainingBookings(): Promise<Array<{
-    id: string;
-    registrationNumber: string;
-    courseTitle: string;
-    status: string;
-    emailStatus?: string;
-    createdAt: string;
-    message: string;
-  }>> {
+  static async markTrainingBookingPaid(reference: string): Promise<AdminTrainingBooking> {
+    return fetchJSON(`${API_BASE}/training/admin/bookings/${encodeURIComponent(reference)}/mark-paid`, { method: 'POST' });
+  }
+
+  static async issueBookingCertificate(
+    reference: string
+  ): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
+    return fetchJSON(`${API_BASE}/training/admin/bookings/${encodeURIComponent(reference)}/certificate`, { method: 'POST' });
+  }
+
+  static async getMyTrainingBookings(): Promise<StudentBooking[]> {
     return fetchJSON(`${API_BASE}/training/my-bookings`);
   }
 

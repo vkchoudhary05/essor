@@ -1,28 +1,33 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Sparkles, 
-  X, 
-  Send, 
-  CheckCircle2, 
-  RefreshCw,
-  Phone,
-  Building,
-  User as UserIcon,
-  ShieldCheck,
-  Award,
-  Copy,
-  Check,
-  Mail,
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
   ArrowRight,
-  ExternalLink,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  Headset,
+  Loader2,
+  Mail,
+  MessageCircle,
   MessageSquare,
-  HelpCircle,
-  FileText,
-  SlidersHorizontal
+  Phone,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { BackendApiService, getApiUrl } from '../../services/api';
 import { getLenis } from '../../hooks/useSmoothScroll';
-import youngWomanAvatar from '../../assets/images/young_woman_advisor_1792303487989.jpg';
+import { AdvisorMark } from './AdvisorMark';
+import {
+  FAQ_CATEGORIES,
+  FOOD_SAFETY_FAQS,
+  LEAD_INTERESTS,
+  type FaqCategory,
+  type FoodSafetyFaq,
+  type LeadInterest
+} from '../../data/foodSafetyFaqs';
 
 interface ChatMessage {
   id: string;
@@ -30,85 +35,87 @@ interface ChatMessage {
   text: string;
   timestamp: string;
   topic?: string;
+  link?: { label: string; path: string };
 }
 
-const QUICK_TOPICS = [
-  { label: 'FSSAI License Checklist', query: 'What are the mandatory requirements and documents for FSSAI State and Central licenses?' },
-  { label: 'ISO 22000 vs HACCP', query: 'What is the practical difference between ISO 22000:2018 and HACCP?' },
-  { label: 'BRCGS Issue 9 Audit Prep', query: 'How should our plant prepare for an unannounced BRCGS Food Safety Issue 9 audit?' },
-  { label: 'Hygiene Swabs & EMP', query: 'What is the required frequency for ATP hygiene swabs and environmental pathogen testing?' },
-  { label: 'FoSTaC Mandatory Training', query: 'What are the rules for FSSAI FoSTaC supervisor training in food factories?' },
-  { label: 'US FDA FSMA & PCQI', query: 'What are the US FDA FSMA and PCQI compliance requirements for food export?' }
+type AdvisorTab = 'CHAT' | 'FAQ' | 'EXPERT';
+type LeadRole = 'BUSINESS' | 'STUDENT' | 'CONSULTANT';
+
+const LEAD_ROLES: Array<{ id: LeadRole; label: string }> = [
+  { id: 'BUSINESS', label: 'Food business' },
+  { id: 'STUDENT', label: 'Student / learner' },
+  { id: 'CONSULTANT', label: 'QA professional' }
 ];
+
+const POPULAR_FAQ_IDS = ['fssai-type', 'haccp-principles', 'cert-time', 'training-start'];
+const HELPLINE = '+91 6395843850';
+const WHATSAPP_URL = 'https://wa.me/916395843850';
+
+const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const WELCOME: ChatMessage = {
+  id: 'welcome',
+  sender: 'advisor',
+  text: `### Hi, I'm the ESSOR Compliance Assistant
+I answer questions on **FSSAI**, **HACCP**, **ISO 22000 / FSSC 22000**, hygiene and training.
+
+Pick a popular question below or type your own. For advice on your own site, an ESSOR expert can call you back free of charge.`,
+  timestamp: 'Now'
+};
 
 interface FoodSafetyAiAdvisorProps {
   onOpenEnquiry?: (service?: string) => void;
   onNavigate?: (path: string) => void;
 }
 
-export const FoodSafetyAiAdvisor: React.FC<FoodSafetyAiAdvisorProps> = ({
-  onOpenEnquiry,
-  onNavigate
-}) => {
+export const FoodSafetyAiAdvisor: React.FC<FoodSafetyAiAdvisorProps> = ({ onNavigate }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'CHAT' | 'CALLBACK'>('CHAT');
-  const [showProactiveBubble, setShowProactiveBubble] = useState(false);
+  const [tab, setTab] = useState<AdvisorTab>('CHAT');
+  const [showBubble, setShowBubble] = useState(false);
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [bufferingStep, setBufferingStep] = useState(0);
-  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
-  const [visitorName, setVisitorName] = useState('');
-  const [conversationId] = useState(() => {
-    const storageKey = 'essor-ai-conversation-id';
-    const savedId = sessionStorage.getItem(storageKey);
-    if (savedId) return savedId;
-    const newId = crypto.randomUUID();
-    sessionStorage.setItem(storageKey, newId);
-    return newId;
-  });
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const [inlineLeadDismissed, setInlineLeadDismissed] = useState(false);
 
-  // Lead Callback State
+  const [faqCategory, setFaqCategory] = useState<FaqCategory>('FSSAI');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+
+  // Lead capture
   const [leadName, setLeadName] = useState('');
   const [leadPhone, setLeadPhone] = useState('');
-  const [leadCompany, setLeadCompany] = useState('');
-  const [selectedService, setSelectedService] = useState('Audit & Certification Readiness (ISO/BRCGS/FSSC)');
-  const [isSavingLead, setIsSavingLead] = useState(false);
-  const [leadSavedSuccess, setLeadSavedSuccess] = useState(false);
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadOrg, setLeadOrg] = useState('');
+  const [leadRole, setLeadRole] = useState<LeadRole>('BUSINESS');
+  const [leadInterest, setLeadInterest] = useState<LeadInterest>(LEAD_INTERESTS[0]);
+  const [leadNote, setLeadNote] = useState('');
+  const [leadStatus, setLeadStatus] = useState<'IDLE' | 'SAVING' | 'SAVED'>('IDLE');
+  const [leadReference, setLeadReference] = useState('');
   const [leadError, setLeadError] = useState('');
+  const prefilledRef = useRef(false);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      sender: 'advisor',
-      text: `### Welcome to ESSOR Compliance AI
-Hello, I’m **Dr. Priya**. I can help with FSSAI, food-safety audits, plant hygiene, and training.
-
-What is your name?`,
-      timestamp: 'Just now'
-    }
-  ]);
+  const [conversationId] = useState(() => {
+    const storageKey = 'essor-ai-conversation-id';
+    const saved = sessionStorage.getItem(storageKey);
+    if (saved) return saved;
+    const created = crypto.randomUUID();
+    sessionStorage.setItem(storageKey, created);
+    return created;
+  });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isLoadingRef = useRef(false);
+  const recentQuestionsRef = useRef<string[]>([]);
 
-  // Proactive greeting bubble appears after 4 seconds if chat is closed
+  // Proactive greeting after a short delay
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowProactiveBubble(true);
-    }, 4000);
+    const timer = setTimeout(() => setShowBubble(true), 5000);
     return () => clearTimeout(timer);
   }, []);
 
-  // Cycling buffer text for realistic AI thinking feedback
-  useEffect(() => {
-    if (!isLoading) return;
-    const interval = setInterval(() => {
-      setBufferingStep((prev) => (prev + 1) % 3);
-    }, 900);
-    return () => clearInterval(interval);
-  }, [isLoading]);
-
-  // Keep the website fixed while the assistant is open; only the drawer content scrolls.
+  // Keep the page fixed while the assistant is open; only the panel scrolls.
   useEffect(() => {
     if (!isOpen) return;
     const scrollY = window.scrollY;
@@ -119,9 +126,6 @@ What is your name?`,
       width: document.body.style.width
     };
     const previousHtmlOverflow = document.documentElement.style.overflow;
-
-    // Lenis listens to wheel events at document level. Pause it so the native
-    // scroll area inside the assistant receives the gesture instead.
     getLenis()?.stop();
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
@@ -129,7 +133,13 @@ What is your name?`,
     document.body.style.top = `-${scrollY}px`;
     document.body.style.width = '100%';
 
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+
     return () => {
+      window.removeEventListener('keydown', onKey);
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBody.overflow;
       document.body.style.position = previousBody.position;
@@ -140,600 +150,419 @@ What is your name?`,
     };
   }, [isOpen]);
 
-  const visitorNameRef = useRef(visitorName);
-  visitorNameRef.current = visitorName;
+  useEffect(() => {
+    // With only the greeting on screen, keep it at the top so it is read first.
+    if (isOpen && tab === 'CHAT' && (messages.length > 1 || isLoading)) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isOpen, tab, messages, isLoading, answeredCount]);
 
-  const isLoadingRef = useRef(isLoading);
-  isLoadingRef.current = isLoading;
+  // Prefill the lead form for signed-in users (once).
+  const prefillLead = useCallback(() => {
+    if (prefilledRef.current || !BackendApiService.getToken()) return;
+    prefilledRef.current = true;
+    BackendApiService.getMe()
+      .then((user) => {
+        setLeadName((value) => value || user.name || '');
+        setLeadEmail((value) => value || user.email || '');
+        setLeadPhone((value) => value || user.phone || '');
+        setLeadOrg((value) => value || user.collegeOrCompany || '');
+        if (user.role === 'PARTICIPANT') {
+          setLeadRole('STUDENT');
+          setLeadInterest('Training course for me (student / professional)');
+        }
+      })
+      .catch(() => {
+        /* anonymous visitor */
+      });
+  }, []);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const openPanel = (nextTab: AdvisorTab = 'CHAT') => {
+    setIsOpen(true);
+    setTab(nextTab);
+    setShowBubble(false);
+    if (nextTab === 'EXPERT') prefillLead();
   };
 
-  useEffect(() => {
-    if (isOpen && activeTab === 'CHAT') {
-      scrollToBottom();
-      setTimeout(() => inputRef.current?.focus(), 200);
-    }
-  }, [isOpen, activeTab, messages, isLoading]);
+  const rememberQuestion = (question: string) => {
+    recentQuestionsRef.current = [...recentQuestionsRef.current, question].slice(-4);
+  };
 
-  const handleSendQuery = async (queryText?: string, forceQuestionIntent = false) => {
-    const textToSend = (queryText || inputQuery).trim();
-    if (!textToSend || isLoadingRef.current) return;
+  const pushAnswer = (message: ChatMessage) => {
+    setMessages((prev) => [...prev, message]);
+    setAnsweredCount((count) => count + 1);
+  };
 
-    const currentVisitorName = visitorNameRef.current;
-    const isNameStep = !currentVisitorName && !forceQuestionIntent;
-    const effectiveVisitorName = isNameStep ? textToSend : currentVisitorName || 'Visitor';
-
-    if (forceQuestionIntent && !currentVisitorName) {
-      setVisitorName('Visitor');
-      visitorNameRef.current = 'Visitor';
-    }
-
-    const userMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: textToSend,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    if (!queryText) setInputQuery('');
+  const askFaq = (faq: FoodSafetyFaq) => {
+    if (isLoadingRef.current) return;
+    setTab('CHAT');
+    rememberQuestion(faq.question);
+    setLeadInterest(faq.interest);
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text: faq.question, timestamp: nowTime() }]);
     setIsLoading(true);
     isLoadingRef.current = true;
-    setBufferingStep(0);
+    window.setTimeout(() => {
+      pushAnswer({
+        id: `advisor-${Date.now()}`,
+        sender: 'advisor',
+        text: faq.answer,
+        timestamp: nowTime(),
+        topic: faq.question,
+        link: faq.link
+      });
+      setIsLoading(false);
+      isLoadingRef.current = false;
+    }, 450);
+  };
 
+  const handleSendQuery = async (queryText?: string) => {
+    const text = (queryText ?? inputQuery).trim();
+    if (!text || isLoadingRef.current) return;
+
+    setTab('CHAT');
+    rememberQuestion(text);
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text, timestamp: nowTime() }]);
+    if (queryText === undefined) setInputQuery('');
+    setIsLoading(true);
+    isLoadingRef.current = true;
+
+    let answer = '';
     try {
       const response = await fetch(getApiUrl('/api/ai/query'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          query: textToSend,
+          query: text,
           conversationId,
-          visitorName: effectiveVisitorName,
-          intent: isNameStep ? 'name' : 'question'
+          visitorName: leadName.trim() || 'Visitor',
+          intent: 'question'
         })
       });
-
-      let answer = '';
       if (response.ok) {
         const data = await response.json();
         answer = data.answer || '';
       }
-
-      if (isNameStep) {
-        setVisitorName(textToSend);
-        visitorNameRef.current = textToSend;
-      }
-
-      if (!answer) {
-        // High quality contextual fallback answer based on query
-        answer = isNameStep
-          ? `Thanks, ${textToSend}. What would you like help with today—FSSAI licensing, an audit standard, training, or plant hygiene?`
-          : `I can help with that. Please share your facility type and the audit or food-safety requirement you are working on.`;
-      }
-
-      const advisorMessage: ChatMessage = {
-        id: `advisor-${Date.now()}`,
-        sender: 'advisor',
-        text: answer,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        topic: textToSend
-      };
-
-      setMessages((prev) => [...prev, advisorMessage]);
     } catch {
-      const fallbackAnswer: ChatMessage = {
-        id: `advisor-${Date.now()}`,
-        sender: 'advisor',
-        text: `I’m sorry, I could not reach the advisor service just now. Please tell me your facility type and requirement, and I’ll help with the next step.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        topic: textToSend
-      };
-      setMessages((prev) => [...prev, fallbackAnswer]);
-    } finally {
-      setIsLoading(false);
-      isLoadingRef.current = false;
+      answer = '';
     }
+
+    pushAnswer({
+      id: `advisor-${Date.now()}`,
+      sender: 'advisor',
+      text:
+        answer ||
+        `I couldn't reach the assistant service just now. You can browse the **FAQs** tab, or ask an ESSOR expert to call you back — it's free.`,
+      timestamp: nowTime(),
+      topic: text
+    });
+    setIsLoading(false);
+    isLoadingRef.current = false;
   };
 
   const handleSendQueryRef = useRef(handleSendQuery);
   handleSendQueryRef.current = handleSendQuery;
 
-  // Open advisor and run query when triggered from UniversalSearchBar or SearchResultsPage
+  // Opened from the search bar / search page with a question
   useEffect(() => {
     const onAskAi = (event: Event) => {
-      const customEvent = event as CustomEvent<{ query?: string }>;
-      const q = customEvent.detail?.query?.trim();
+      const q = (event as CustomEvent<{ query?: string }>).detail?.query?.trim();
       setIsOpen(true);
-      setActiveTab('CHAT');
-      setShowProactiveBubble(false);
-      if (q) {
-        setTimeout(() => {
-          handleSendQueryRef.current(q, true);
-        }, 60);
-      }
+      setTab('CHAT');
+      setShowBubble(false);
+      if (q) window.setTimeout(() => handleSendQueryRef.current(q), 60);
     };
     window.addEventListener('essor:ask-ai', onAskAi);
     return () => window.removeEventListener('essor:ask-ai', onAskAi);
   }, []);
 
-  const handleCopyText = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedMessageId(id);
-    setTimeout(() => setCopiedMessageId(null), 2000);
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text.replace(/\*\*|###\s?/g, '')).catch(() => undefined);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(null), 1800);
   };
 
-  const handleSaveLeadFromChat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!leadName.trim() || !leadPhone.trim()) {
-      setLeadError('Please provide your full name and phone number.');
+  const handleReset = () => {
+    setMessages([{ ...WELCOME, id: `welcome-${Date.now()}` }]);
+    setAnsweredCount(0);
+    setInlineLeadDismissed(false);
+    recentQuestionsRef.current = [];
+  };
+
+  const submitLead = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = leadName.trim();
+    const phone = leadPhone.trim();
+    const email = leadEmail.trim();
+    if (!name || !phone || !email) {
+      setLeadError('Please enter your name, phone number and email.');
+      return;
+    }
+    if (!/^[+\d][\d\s-]{7,16}$/.test(phone)) {
+      setLeadError('Please enter a valid phone number.');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setLeadError('Please enter a valid email address.');
       return;
     }
 
-    setIsSavingLead(true);
+    setLeadStatus('SAVING');
     setLeadError('');
+    const roleLabel = LEAD_ROLES.find((role) => role.id === leadRole)?.label || leadRole;
+    const recent = recentQuestionsRef.current;
+    const message = [
+      `Lead from the ESSOR AI assistant.`,
+      `Interest: ${leadInterest}.`,
+      `Visitor type: ${roleLabel}.`,
+      leadNote.trim() ? `Note: ${leadNote.trim()}` : '',
+      recent.length ? `Questions asked: ${recent.join(' | ')}` : ''
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 1800);
 
     try {
-      await BackendApiService.createEnquiry({
-        name: leadName.trim(),
-        companyName: leadCompany.trim() || 'Food Facility / Business',
-        email: `${leadName.toLowerCase().replace(/\s+/g, '')}@client-inquiry.com`,
-        phone: leadPhone.trim(),
-        serviceTitle: selectedService,
-        facilitySize: 'Standard Food Facility',
-        message: `Lead captured via AI Assistant (Dr. Priya Sharma) for: ${selectedService}. Company: ${leadCompany || 'Not specified'}`,
+      const result = await BackendApiService.createEnquiry({
+        name,
+        email,
+        phone,
+        companyName: leadOrg.trim() || (leadRole === 'STUDENT' ? 'Individual learner' : 'Not specified'),
+        category: leadRole === 'STUDENT' ? 'STUDENT_TRAINING' : 'BUSINESS',
+        enquiryType: 'AI_ASSISTANT_LEAD',
+        serviceTitle: leadInterest,
         preferredContactMethod: 'PHONE',
+        message,
+        sourcePage: '/ai-assistant',
         privacyAcknowledged: true
       });
-
-      setLeadSavedSuccess(true);
-      const confirmationMsg: ChatMessage = {
-        id: `advisor-lead-saved-${Date.now()}`,
-        sender: 'advisor',
-        text: `### Callback Request Confirmed!
-Thank you, **${leadName}**! Your request for **${selectedService}** has been registered in our central audit portal.
-
-Our lead auditor will contact you shortly at **${leadPhone}** to discuss your facility roadmap and technical readiness.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, confirmationMsg]);
-      setActiveTab('CHAT');
-    } catch {
-      setLeadError('Unable to record request right now. Please call or WhatsApp +91 6395843850 directly.');
-    } finally {
-      setIsSavingLead(false);
+      setLeadReference(result.referenceNumber || '');
+      setLeadStatus('SAVED');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `advisor-lead-${Date.now()}`,
+          sender: 'advisor',
+          text: `### Request received
+Thank you, **${name}**. An ESSOR expert will call you on **${phone}** within one working day about **${leadInterest}**.${
+            result.referenceNumber ? `\n\nYour reference: **${result.referenceNumber}**` : ''
+          }`,
+          timestamp: nowTime()
+        }
+      ]);
+    } catch (error) {
+      setLeadStatus('IDLE');
+      setLeadError(
+        error instanceof Error && error.message
+          ? `${error.message}. You can also call or WhatsApp ${HELPLINE}.`
+          : `We couldn't send your request. Please call or WhatsApp ${HELPLINE}.`
+      );
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendQuery();
-    }
+  const goTo = (path: string) => {
+    setIsOpen(false);
+    onNavigate?.(path);
   };
 
-  // Explicitly claim wheel input for the drawer. This avoids requiring a click
-  // inside the conversation before a mouse wheel or trackpad can scroll it.
-  const handleDrawerWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const scrollArea = e.currentTarget;
-    if (scrollArea.scrollHeight <= scrollArea.clientHeight) return;
+  const showInlineLead = answeredCount >= 2 && leadStatus !== 'SAVED' && !inlineLeadDismissed && !isLoading;
+  const popularFaqs = FOOD_SAFETY_FAQS.filter((faq) => POPULAR_FAQ_IDS.includes(faq.id));
+  const visibleFaqs = FOOD_SAFETY_FAQS.filter((faq) => faq.category === faqCategory);
 
-    e.preventDefault();
-    e.stopPropagation();
-    scrollArea.scrollTop += e.deltaY;
-  };
-
-  const handleResetChat = () => {
-    setVisitorName('');
-    setMessages([
-      {
-        id: 'welcome-reset',
-        sender: 'advisor',
-        text: `### New conversation
-Hello, I’m **Dr. Priya**. What is your name?`,
-        timestamp: 'Just now'
-      }
-    ]);
-  };
-
-  // Helper to format text with Markdown bold, headers, and bullet lists cleanly
-  const renderFormattedText = (raw: string) => {
-    const lines = raw.split('\n');
-    return (
-      <div className="space-y-1.5 text-xs text-neutral-800 leading-relaxed font-normal">
-        {lines.map((line, idx) => {
-          const trimmed = line.trim();
-          if (!trimmed) return <div key={idx} className="h-1" />;
-
-          // Header ###
-          if (trimmed.startsWith('###')) {
-            return (
-              <h4 key={idx} className="text-sm font-extrabold text-[#012B53] pt-1 pb-0.5 tracking-tight flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#3E7D25] shrink-0" />
-                <span>{trimmed.replace(/^###\s*/, '')}</span>
-              </h4>
-            );
-          }
-
-          // Bullet points • or -
-          if (trimmed.startsWith('•') || trimmed.startsWith('-') || trimmed.startsWith('*')) {
-            const content = trimmed.replace(/^[•\-*]\s*/, '');
-            return (
-              <div key={idx} className="flex items-start gap-2 pl-1 py-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#3E7D25] mt-1.5 shrink-0" />
-                <span className="flex-1">
-                  {renderInlineFormatting(content)}
-                </span>
-              </div>
-            );
-          }
-
-          // Numbered lists 1. 2.
-          if (/^\d+\.\s/.test(trimmed)) {
-            const numberMatch = trimmed.match(/^(\d+)\.\s*(.*)/);
-            if (numberMatch) {
-              return (
-                <div key={idx} className="flex items-start gap-2 pl-1 py-0.5">
-                  <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
-                    {numberMatch[1]}
-                  </span>
-                  <span className="flex-1">
-                    {renderInlineFormatting(numberMatch[2])}
-                  </span>
-                </div>
-              );
-            }
-          }
-
-          return <p key={idx}>{renderInlineFormatting(trimmed)}</p>;
-        })}
-      </div>
-    );
-  };
-
-  // Inline bold **bold** helper
-  const renderInlineFormatting = (text: string) => {
-    const parts = text.split(/(\*\*.*?\*\*)/g);
-    return parts.map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={i} className="font-extrabold text-[#012B53]">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return part;
-    });
-  };
-
-  const bufferingSteps = [
-    'Scanning statutory clauses & audit syllabus...',
-    'Cross-referencing FSSAI, ISO & GFSI benchmarks...',
-    'Synthesizing verified compliance blueprint...'
-  ];
+  const inputClass =
+    'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0C5A91] focus:outline-none focus:ring-2 focus:ring-[#0C5A91]/20';
 
   return (
     <>
-      {/* ========================================================================= */}
-      {/* FLOATING AI ADVISOR */}
-      {/* ========================================================================= */}
-      <div className="fixed bottom-4 right-3 sm:bottom-5 sm:right-6 z-40 flex flex-col items-end select-none pointer-events-auto">
-        
-        {/* 1. TOP: AI Assistant Button ("ai in uper of that") */}
-        <div className="relative flex items-center">
-          
-          {/* Proactive Speech Bubble (appears after 4s, dismissible) */}
-          {showProactiveBubble && !isOpen && (
-            <div 
-              className="absolute bottom-14 right-0 w-64 sm:bottom-16 sm:w-80 bg-white/95 backdrop-blur-md border border-[#0C5A91]/15 rounded-2xl p-3.5 shadow-2xl shadow-[#012B53]/25 animate-in fade-in slide-in-from-bottom-3 duration-300 z-50 text-left"
-              role="alert"
+      {/* Launcher */}
+      <div className="fixed bottom-4 right-3 z-40 flex flex-col items-end sm:bottom-5 sm:right-6">
+        {showBubble && !isOpen && (
+          <div className="relative mb-3 w-72 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-2xl shadow-[#012B53]/20 animate-in fade-in slide-in-from-bottom-3 duration-300">
+            <button
+              type="button"
+              onClick={() => setShowBubble(false)}
+              className="absolute right-2 top-2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              aria-label="Dismiss"
             >
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-emerald-100">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-                  <span className="text-xs font-black text-[#012B53]">Dr. Priya Sharma · Compliance AI</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowProactiveBubble(false);
-                  }}
-                  className="text-neutral-400 hover:text-neutral-700 p-1 rounded-md hover:bg-neutral-100 transition-colors cursor-pointer"
-                  aria-label="Close message"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+              <X className="h-3.5 w-3.5" />
+            </button>
+            <div className="flex items-center gap-2.5">
+              <AdvisorMark className="h-9 w-9 shrink-0" />
+              <div>
+                <p className="text-sm font-bold" style={{ color: '#012B53' }}>Food safety question?</p>
+                <p className="text-xs" style={{ color: '#64748B' }}>Instant answers · free expert call</p>
               </div>
-
-              <div 
-                onClick={() => {
-                  setIsOpen(true);
-                  setShowProactiveBubble(false);
-                }}
-                className="pt-2 text-xs text-neutral-700 cursor-pointer hover:text-emerald-900 transition-colors"
-              >
-                <p className="font-semibold text-neutral-900 leading-snug">
-                  Need help with FSSAI licensing, ISO 22000, or audit readiness? Click to ask our verified Food Safety AI!
-                </p>
-                <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-[#3E7D25]">
-                  <span className="inline-flex items-center gap-1">
-                    <span>Ask Dr. Priya</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </span>
-                  <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    Online Now
-                  </span>
-                </div>
-              </div>
-
-              {/* Speech bubble pointer */}
-              <div className="absolute -bottom-1.5 right-6 w-3 h-3 bg-white border-b border-r border-emerald-900/15 transform rotate-45" />
             </div>
-          )}
+            <div className="mt-3 flex flex-col gap-1.5">
+              {popularFaqs.slice(0, 2).map((faq) => (
+                <button
+                  key={faq.id}
+                  type="button"
+                  onClick={() => {
+                    openPanel('CHAT');
+                    askFaq(faq);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-[#0C5A91] hover:border-[#0C5A91]/40 hover:bg-[#0C5A91]/5 cursor-pointer"
+                >
+                  {faq.question}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-          {/* AI Trigger Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsOpen(true);
-              setShowProactiveBubble(false);
-            }}
-            className="group relative h-14 w-14 sm:h-16 sm:w-16 overflow-visible rounded-full bg-transparent p-1 shadow-xl shadow-[#012B53]/30 hover:-translate-y-1 hover:shadow-2xl hover:shadow-[#0C5A91]/40 active:scale-95 transition-all duration-300 cursor-pointer"
-            aria-label="Open Food Safety AI Advisor"
-            title="Chat with Dr. Priya Sharma, Food Safety Compliance AI"
-          >
-            <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_210deg,#3BA3E5,#0C5A91,#012B53,#3BA3E5)] opacity-90 animate-[spin_3.5s_linear_infinite] pointer-events-none" />
-            <span className="absolute -inset-2 rounded-full border border-[#0C5A91]/50 animate-pulse pointer-events-none" />
-            <span className="relative block h-full w-full overflow-hidden rounded-full border-[3px] border-white bg-[#012B53] p-0.5 ring-2 ring-[#0C5A91]/25">
-              <img
-                src={youngWomanAvatar}
-                alt="Dr. Priya Sharma, ESSOR AI advisor"
-                className="h-full w-full rounded-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                referrerPolicy="no-referrer"
-              />
-            </span>
-            <span className="absolute -bottom-1 -right-1 grid h-5 w-5 sm:h-6 sm:w-6 place-items-center rounded-full border-2 border-white bg-[#0C5A91] text-white shadow-md">
-              <Sparkles className="h-3 w-3 animate-pulse" strokeWidth={2.5} />
-            </span>
-            <span className="absolute right-[calc(100%+1rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-2xl border border-white/30 bg-[#012542]/95 px-3 py-2 text-left text-white opacity-0 shadow-xl backdrop-blur-md translate-x-1 pointer-events-none group-hover:translate-x-0 group-hover:opacity-100 transition-all duration-200">
-              <span className="block text-[11px] font-extrabold">Ask Dr. Priya</span>
-              <span className="mt-0.5 flex items-center gap-1 text-[9px] font-medium text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />AI advisor online</span>
-            </span>
-          </button>
-        </div>
-
+        <button
+          type="button"
+          onClick={() => openPanel('CHAT')}
+          className="group flex items-center gap-2.5 rounded-2xl bg-[#012B53] p-1.5 shadow-xl shadow-[#012B53]/30 ring-1 ring-white/10 transition-all hover:-translate-y-0.5 hover:bg-[#0C5A91] active:scale-95 cursor-pointer sm:pr-4"
+          aria-label="Open ESSOR AI assistant"
+        >
+          <span className="relative">
+            <AdvisorMark className="h-11 w-11" />
+            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-[#012B53] bg-[#75B72B]" />
+          </span>
+          <span className="hidden text-left sm:block">
+            <span className="block text-sm font-bold leading-tight" style={{ color: '#FFFFFF' }}>Ask ESSOR AI</span>
+            <span className="block text-[11px] leading-tight" style={{ color: '#A4D65E' }}>Food safety answers</span>
+          </span>
+        </button>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 2. REIMAGINED AI ADVISOR DRAWER / WINDOW                                  */}
-      {/* ========================================================================= */}
+      {/* Panel */}
       {isOpen && (
         <aside
           role="dialog"
-          aria-label="Food Safety AI Compliance Assistant"
-          className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-50 w-[96vw] max-w-[450px] max-h-[88vh] h-[650px] bg-white rounded-3xl shadow-2xl shadow-emerald-950/30 border border-emerald-900/15 flex flex-col overflow-hidden overscroll-contain animate-in fade-in slide-in-from-bottom-5 duration-300"
+          aria-label="ESSOR AI assistant"
+          className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl shadow-[#012B53]/30 animate-in fade-in slide-in-from-bottom-5 duration-300 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:h-[680px] sm:max-h-[90vh] sm:w-[440px] sm:rounded-3xl"
         >
           {/* Header */}
-          <div className="p-3.5 sm:p-4 bg-gradient-to-r from-[#012B53] via-[#042A1D] to-[#012B53] text-white border-b border-emerald-800/40 shrink-0">
+          <div className="shrink-0 bg-[#012B53] px-4 pb-3 pt-4" style={{ background: 'linear-gradient(135deg, #012B53 0%, #0C5A91 100%)' }}>
             <div className="flex items-center justify-between gap-2">
-              
-              {/* Doctor Avatar & Identity */}
-              <div className="flex items-center gap-3">
-                <div className="relative h-11 w-11 shrink-0">
-                  <span className="absolute -inset-1 rounded-full bg-[conic-gradient(from_180deg,#75B72B,#0C5A91,#75B72B)] animate-[spin_4s_linear_infinite]" />
-                  <span className="relative block h-full w-full overflow-hidden rounded-full border-2 border-white bg-white p-0.5">
-                    <img
-                      src={youngWomanAvatar}
-                      alt="Dr. Priya Sharma"
-                      className="h-full w-full rounded-full object-cover object-top"
-                    />
-                  </span>
-                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#012B53]" />
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-2xl bg-white/10 p-1 ring-1 ring-white/20">
+                  <AdvisorMark className="h-10 w-10" />
                 </div>
-
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-black text-white tracking-tight">Dr. Priya Sharma</h3>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#75B72B]" />
-                    <span className="text-[9.5px] font-black uppercase tracking-wider bg-[#3E7D25] text-white px-1.5 py-0.2 rounded-md">
-                      AI Lead
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-emerald-200/90 font-medium">
-                    Food Safety &amp; Audit Compliance Specialist
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-bold" style={{ color: '#FFFFFF' }}>ESSOR Compliance Assistant</p>
+                  <p className="flex items-center gap-1.5 text-[11px]" style={{ color: '#CFE3F5' }}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#75B72B]" />
+                    AI · FSSAI, HACCP, ISO &amp; training
                   </p>
-                  <div className="flex items-center gap-1.5 text-[10px] text-emerald-300 font-medium mt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>ACTIVE · FSSAI, ISO 22000 &amp; GFSI GROUNDED</span>
-                  </div>
                 </div>
               </div>
-
-              {/* Header Actions: WhatsApp, Gmail, Reset, Close */}
-              <div className="flex items-center gap-1">
-                {/* WhatsApp header direct icon */}
-                <a
-                  href="https://wa.me/916395843850?text=Hello%20Dr.%20Priya%2C%20I%20have%20an%20urgent%20food%20safety%20audit%20question."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1.5 rounded-lg bg-[#25D366]/20 hover:bg-[#25D366] text-white transition-colors cursor-pointer"
-                  title="Switch to WhatsApp"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                </a>
-
-                {/* Gmail header direct icon */}
-                <a
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=business@essorcompliance.com&su=Compliance%20Advisory%20Inquiry"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                  title="Email via Gmail"
-                >
-                  <Mail className="w-4 h-4" />
-                </a>
-
-                {/* Reset Chat */}
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
-                  onClick={handleResetChat}
-                  className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Restart chat"
+                  onClick={handleReset}
+                  className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
+                  title="New conversation"
+                  aria-label="New conversation"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="h-4 w-4" />
                 </button>
-
-                {/* Close Drawer */}
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Close assistant"
+                  className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
+                  title="Close"
+                  aria-label="Close assistant"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
-
             </div>
 
-            {/* Navigation Tabs (AI Chat vs Callback Request) */}
-            <div className="mt-3 flex items-center gap-1.5 p-1 bg-black/25 rounded-xl border border-white/10 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setActiveTab('CHAT')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'CHAT'
-                    ? 'bg-white text-[#012B53] shadow-xs'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <span>AI Advisory Chat</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('CALLBACK')}
-                className={`flex-1 py-1 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'CALLBACK'
-                    ? 'bg-white text-[#012B53] shadow-xs'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
-              >
-                <Phone className="w-3.5 h-3.5 text-[#3E7D25]" />
-                <span>Request Auditor Call</span>
-              </button>
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1 text-xs font-semibold">
+              {([
+                { id: 'CHAT', label: 'Chat', icon: <MessageCircle className="h-3.5 w-3.5" /> },
+                { id: 'FAQ', label: 'FAQs', icon: <BookOpen className="h-3.5 w-3.5" /> },
+                { id: 'EXPERT', label: 'Talk to expert', icon: <Headset className="h-3.5 w-3.5" /> }
+              ] as Array<{ id: AdvisorTab; label: string; icon: React.ReactNode }>).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openPanel(item.id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 transition-colors cursor-pointer ${
+                    tab === item.id ? 'bg-white text-[#012B53] shadow-sm' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  {item.icon}
+                  <span className="truncate">{item.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* ===================================================================== */}
-          {/* TAB 1: AI ADVISORY CHAT STREAM                                        */}
-          {/* ===================================================================== */}
-          {activeTab === 'CHAT' ? (
+          {/* CHAT */}
+          {tab === 'CHAT' && (
             <>
-              {/* Message Stream */}
-              <div
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3.5 bg-[#FAFBF9]"
-                onWheel={handleDrawerWheel}
-              >
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50 p-4" data-lenis-prevent>
                 {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex gap-2.5 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {/* Priya Avatar for Advisor messages */}
-                    {msg.sender === 'advisor' && (
-                      <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 border border-[#3E7D25]/40 mt-1 bg-white">
-                        <img
-                          src={youngWomanAvatar}
-                          alt="Dr. Priya"
-                          className="w-full h-full object-cover object-top"
-                        />
-                      </div>
-                    )}
-
-                    <div className="max-w-[88%] space-y-1.5">
-                      {/* Message Bubble */}
+                  <div key={msg.id} className={`flex gap-2.5 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    {msg.sender === 'advisor' && <AdvisorMark className="mt-0.5 h-7 w-7 shrink-0" />}
+                    <div className={`max-w-[85%] ${msg.sender === 'user' ? '' : 'space-y-1.5'}`}>
                       <div
-                        className={`p-3.5 rounded-2xl shadow-xs leading-relaxed ${
+                        className={`rounded-2xl px-3.5 py-3 ${
                           msg.sender === 'user'
-                            ? 'bg-gradient-to-r from-[#012B53] to-[#0C5A91] text-white rounded-tr-none text-xs font-medium'
-                            : 'bg-white text-neutral-800 border border-emerald-900/10 rounded-tl-none'
+                            ? 'rounded-tr-md bg-[#012B53]'
+                            : 'rounded-tl-md border border-slate-200 bg-white shadow-sm'
                         }`}
                       >
                         {msg.sender === 'user' ? (
-                          <p className="whitespace-pre-wrap">{msg.text}</p>
+                          <p className="whitespace-pre-wrap text-sm" style={{ color: '#FFFFFF' }}>{msg.text}</p>
                         ) : (
-                          renderFormattedText(msg.text)
+                          <FormattedText raw={msg.text} />
                         )}
-
-                        <span
-                          className={`block text-[9.5px] mt-1.5 text-right font-mono ${
-                            msg.sender === 'user' ? 'text-emerald-200' : 'text-neutral-400'
-                          }`}
-                        >
-                          {msg.timestamp}
-                        </span>
+                        {msg.link && (
+                          <button
+                            type="button"
+                            onClick={() => goTo(msg.link!.path)}
+                            className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-[#75B72B]/15 px-2.5 py-1.5 text-xs font-bold text-[#2E6B1F] hover:bg-[#75B72B]/25 cursor-pointer"
+                          >
+                            {msg.link.label}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
 
-                      {/* AI Response Quick Action Bar (Copy, WhatsApp, Gmail, Callback) */}
-                      {msg.sender === 'advisor' && msg.id !== 'welcome' && (
-                        <div className="flex flex-wrap items-center gap-1.5 pl-1 pt-0.5">
-                          {/* Copy Button */}
+                      {msg.sender === 'advisor' && !msg.id.startsWith('welcome') && !msg.id.startsWith('advisor-lead') && (
+                        <div className="flex flex-wrap items-center gap-1.5 pl-1">
+                          <ActionChip onClick={() => handleCopy(msg.id, msg.text)}>
+                            {copiedId === msg.id ? <Check className="h-3 w-3 text-[#3E7D25]" /> : <Copy className="h-3 w-3" />}
+                            {copiedId === msg.id ? 'Copied' : 'Copy'}
+                          </ActionChip>
+                          <ActionChip
+                            href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Hi ESSOR team, I have a question about: ${msg.topic || 'food safety compliance'}`)}`}
+                          >
+                            <MessageSquare className="h-3 w-3 text-[#25D366]" />
+                            WhatsApp
+                          </ActionChip>
+                          <ActionChip onClick={() => openPanel('EXPERT')} strong>
+                            <Phone className="h-3 w-3" />
+                            Expert call
+                          </ActionChip>
+                        </div>
+                      )}
+
+                      {msg.id.startsWith('welcome') && messages.length === 1 && (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="pl-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: '#64748B' }}>Popular questions</p>
+                          {popularFaqs.map((faq) => (
+                            <button
+                              key={faq.id}
+                              type="button"
+                              onClick={() => askFaq(faq)}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[13px] font-semibold text-[#012B53] transition-colors hover:border-[#0C5A91]/40 hover:bg-[#0C5A91]/5 cursor-pointer"
+                            >
+                              <span>{faq.question}</span>
+                              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#0C5A91]" />
+                            </button>
+                          ))}
                           <button
                             type="button"
-                            onClick={() => handleCopyText(msg.id, msg.text)}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-neutral-600 bg-white hover:bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                            title="Copy advice to clipboard"
+                            onClick={() => setTab('FAQ')}
+                            className="pl-1 text-xs font-bold text-[#0C5A91] hover:underline cursor-pointer"
                           >
-                            {copiedMessageId === msg.id ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" />
-                                <span className="text-emerald-700">Copied!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-
-                          {/* WhatsApp this specific advice */}
-                          <a
-                            href={`https://wa.me/916395843850?text=${encodeURIComponent(`Hi ESSOR Team, I was discussing "${msg.topic || 'Food Safety Compliance'}" with Dr. Priya and need consultation.`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                          >
-                            <MessageSquare className="w-3 h-3 text-[#25D366]" />
-                            <span>WhatsApp</span>
-                          </a>
-
-                          {/* Email this advice */}
-                          <a
-                            href={`https://mail.google.com/mail/?view=cm&fs=1&to=business@essorcompliance.com&su=${encodeURIComponent(`Audit Guidance: ${msg.topic || 'Compliance Inquiry'}`)}&body=${encodeURIComponent(msg.text)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-neutral-700 bg-white hover:bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                          >
-                            <Mail className="w-3 h-3 text-red-500" />
-                            <span>Email</span>
-                          </a>
-
-                          {/* Request Auditor Follow-up */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedService('Audit & Certification Readiness (ISO/BRCGS/FSSC)');
-                              setActiveTab('CALLBACK');
-                            }}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-[#012B53] bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                          >
-                            <Phone className="w-3 h-3 text-[#012B53]" />
-                            <span>Book Call</span>
+                            See all {FOOD_SAFETY_FAQS.length} FAQs →
                           </button>
                         </div>
                       )}
@@ -741,62 +570,58 @@ Hello, I’m **Dr. Priya**. What is your name?`,
                   </div>
                 ))}
 
-                {/* =================================================================== */}
-                {/* REIMAGINED DELIGHTFUL AI THINKING / BUFFERING STATE                */}
-                {/* =================================================================== */}
                 {isLoading && (
-                  <div className="flex gap-2.5 justify-start animate-in fade-in duration-200">
-                    <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 border border-[#3E7D25] mt-1 bg-white relative">
-                      <img
-                        src={youngWomanAvatar}
-                        alt="Dr. Priya"
-                        className="w-full h-full object-cover object-top"
-                      />
-                      <span className="absolute inset-0 bg-[#3E7D25]/15 animate-pulse" />
+                  <div className="flex items-center gap-2.5">
+                    <AdvisorMark className="h-7 w-7 shrink-0" />
+                    <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#0C5A91] [animation-delay:-0.3s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#0C5A91] [animation-delay:-0.15s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#75B72B]" />
                     </div>
+                  </div>
+                )}
 
-                    <div className="p-3.5 rounded-2xl bg-white border border-emerald-500/30 rounded-tl-none shadow-md max-w-[85%] space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-[#3E7D25] animate-spin [animation-duration:3s]" />
-                        <span className="text-xs font-black text-[#012B53]">
-                          Dr. Priya is formulating response...
-                        </span>
+                {showInlineLead && (
+                  <div className="rounded-2xl border border-[#75B72B]/40 bg-white p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold" style={{ color: '#012B53' }}>Want this checked for your site?</p>
+                        <p className="mt-0.5 text-xs" style={{ color: '#64748B' }}>
+                          Leave your number and an ESSOR expert will call you. Free, no obligation.
+                        </p>
                       </div>
-
-                      {/* Step cycling feedback */}
-                      <p className="text-[11px] text-emerald-900 font-medium tracking-tight">
-                        {bufferingSteps[bufferingStep]}
-                      </p>
-
-                      {/* Fluid shimmering wave indicator */}
-                      <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden relative">
-                        <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#012B53] via-[#75B72B] to-[#012B53] rounded-full animate-[pulse_1.5s_infinite]" />
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setInlineLeadDismissed(true)}
+                        className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                        aria-label="Dismiss"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     </div>
+                    <form onSubmit={submitLead} onFocus={prefillLead} className="mt-3 space-y-2">
+                      <input className={inputClass} placeholder="Your name *" value={leadName} onChange={(e) => setLeadName(e.target.value)} autoComplete="name" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input className={inputClass} type="tel" placeholder="Phone *" value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} autoComplete="tel" />
+                        <input className={inputClass} type="email" placeholder="Email *" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} autoComplete="email" />
+                      </div>
+                      {leadError && <p className="text-xs font-semibold text-red-600">{leadError}</p>}
+                      <button
+                        type="submit"
+                        disabled={leadStatus === 'SAVING'}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#75B72B] px-4 py-2.5 text-sm font-bold text-[#012B53] hover:bg-[#A4D65E] disabled:opacity-60 cursor-pointer"
+                      >
+                        {leadStatus === 'SAVING' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}
+                        Request a free call
+                      </button>
+                    </form>
                   </div>
                 )}
 
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Quick Suggestion Pills */}
-              <div className="px-3 py-2 bg-white border-t border-neutral-200/90 overflow-x-auto whitespace-nowrap flex gap-1.5 scrollbar-none shrink-0">
-                {visitorName ? QUICK_TOPICS.map((topic, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => handleSendQuery(topic.query)}
-                    className="px-2.5 py-1.5 rounded-full bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold transition-all cursor-pointer shrink-0 flex items-center gap-1 active:scale-95"
-                  >
-                    <span>{topic.label}</span>
-                  </button>
-                )) : (
-                  <span className="px-1 text-[11px] font-medium text-neutral-500">Start by sharing your name to see suggested topics.</span>
-                )}
-              </div>
-
-              {/* Input Area */}
-              <div className="p-3 bg-white border-t border-neutral-200 shrink-0">
+              <div className="shrink-0 border-t border-slate-200 bg-white p-3">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -809,166 +634,244 @@ Hello, I’m **Dr. Priya**. What is your name?`,
                     type="text"
                     value={inputQuery}
                     onChange={(e) => setInputQuery(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder={visitorName ? 'Ask about FSSAI, ISO 22000, BRCGS, hygiene...' : 'Enter your name to begin...'}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-neutral-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#3E7D25] focus:border-[#3E7D25] bg-neutral-50/60 text-neutral-900 placeholder:text-neutral-400 font-medium"
+                    placeholder="Ask about FSSAI, HACCP, hygiene…"
+                    className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0C5A91] focus:outline-none focus:ring-2 focus:ring-[#0C5A91]/20"
                   />
                   <button
                     type="submit"
                     disabled={!inputQuery.trim() || isLoading}
-                    className="p-2.5 rounded-xl bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] hover:from-[#0C5A91] hover:to-[#2e611c] text-white disabled:opacity-40 transition-all shadow-sm cursor-pointer shrink-0 active:scale-95"
-                    title="Send query"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#012B53] text-white hover:bg-[#0C5A91] disabled:opacity-40 cursor-pointer"
+                    aria-label="Send"
                   >
-                    <Send className="w-4 h-4" />
+                    <Send className="h-4 w-4" />
                   </button>
                 </form>
-
-                {/* Bottom Micro Support Bar */}
-                <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500 font-medium px-1">
-                  <span>Helpline: <strong className="text-neutral-800">+91 6395843850</strong></span>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href="https://wa.me/916395843850"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#25D366] hover:underline font-bold"
-                    >
-                      WhatsApp
-                    </a>
-                    <span>·</span>
-                    <a
-                      href="mailto:business@essorcompliance.com"
-                      className="text-neutral-600 hover:text-neutral-900"
-                    >
-                      business@essorcompliance.com
-                    </a>
-                  </div>
-                </div>
+                <p className="mt-2 px-1 text-[10.5px]" style={{ color: '#94A3B8' }}>
+                  AI answers are general guidance. For decisions on your site, talk to an ESSOR expert.
+                </p>
               </div>
             </>
-          ) : (
-            /* ===================================================================== */
-            /* TAB 2: DIRECT AUDITOR CALLBACK FORM                                    */
-            /* ===================================================================== */
-            <div
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 bg-[#FAFBF9]"
-              onWheel={handleDrawerWheel}
-            >
-              <div className="max-w-md mx-auto space-y-4">
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#012B53]">
-                    <ShieldCheck className="w-4 h-4 text-[#3E7D25]" />
-                    <span>Direct Auditor Technical Assessment</span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-neutral-600 leading-relaxed">
-                    Leave your contact details and our lead food safety specialist will call you directly to discuss audit readiness, fees, and implementation timelines.
-                  </p>
-                </div>
+          )}
 
-                <form onSubmit={handleSaveLeadFromChat} className="space-y-3 bg-white p-4 rounded-2xl border border-neutral-200 shadow-xs">
-                  <div>
-                    <label className="block text-[11px] font-bold text-neutral-800 mb-1">
-                      Full Name *
-                    </label>
-                    <div className="relative">
-                      <UserIcon className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Rajesh Sharma"
-                        value={leadName}
-                        onChange={(e) => setLeadName(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#3E7D25] bg-neutral-50/50"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-neutral-800 mb-1">
-                      Contact Telephone *
-                    </label>
-                    <div className="relative">
-                      <Phone className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="tel"
-                        required
-                        placeholder="e.g. +91 9876543210"
-                        value={leadPhone}
-                        onChange={(e) => setLeadPhone(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#3E7D25] bg-neutral-50/50"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-neutral-800 mb-1">
-                      Company / Food Facility Name
-                    </label>
-                    <div className="relative">
-                      <Building className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="e.g. Apex Dairy / Shahi Food Products"
-                        value={leadCompany}
-                        onChange={(e) => setLeadCompany(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#3E7D25] bg-neutral-50/50"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-neutral-800 mb-1">
-                      Service Requirement
-                    </label>
-                    <select
-                      value={selectedService}
-                      onChange={(e) => setSelectedService(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-neutral-300 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#3E7D25] bg-neutral-50/50 cursor-pointer"
-                    >
-                      <option value="Audit & Certification Readiness (ISO/BRCGS/FSSC)">Audit &amp; Certification (ISO 22000 / BRCGS / FSSC)</option>
-                      <option value="FSSAI & Regulatory Licensing">FSSAI State &amp; Central Licensing (FoSCoS)</option>
-                      <option value="Hygiene Inspection & Microbial Swabs">Hygiene Inspection &amp; Microbial Swabbing</option>
-                      <option value="Accredited Workforce Training & FoSTaC">Staff Training &amp; FoSTaC Supervisors</option>
-                      <option value="US FDA FSMA & Export Compliance">US FDA FSMA &amp; Export PCQI Blueprint</option>
-                      <option value="Halal / Kosher Scheme Certification">Halal / Kosher Scheme Certification</option>
-                    </select>
-                  </div>
-
-                  {leadError && (
-                    <p className="text-xs text-red-600 font-semibold">{leadError}</p>
-                  )}
-
+          {/* FAQ */}
+          {tab === 'FAQ' && (
+            <div className="flex min-h-0 flex-1 flex-col bg-slate-50">
+              <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2.5">
+                {FAQ_CATEGORIES.map((category) => (
                   <button
-                    type="submit"
-                    disabled={isSavingLead}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#3E7D25] hover:from-[#0C5A91] hover:to-[#2e611c] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50"
+                    key={category.id}
+                    type="button"
+                    onClick={() => {
+                      setFaqCategory(category.id);
+                      setOpenFaqId(null);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      faqCategory === category.id
+                        ? 'bg-[#012B53] text-white'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:border-[#0C5A91]/40'
+                    }`}
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{isSavingLead ? 'Connecting to Auditor...' : 'Submit Callback Request'}</span>
+                    {category.label}
                   </button>
-                </form>
-
-                {/* Direct alternative options */}
-                <div className="pt-2 flex items-center justify-between gap-2">
-                  <a
-                    href="https://wa.me/916395843850?text=Hi%20ESSOR%20Team%2C%20I%20would%20like%20to%20schedule%20an%20auditor%20callback."
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 py-2 px-3 rounded-xl bg-[#25D366] text-white text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>WhatsApp Us</span>
-                  </a>
-
-                  <a
-                    href="tel:+916395843850"
-                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#3E7D25]" />
-                    <span>Call 6395843850</span>
-                  </a>
-                </div>
+                ))}
               </div>
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3" data-lenis-prevent>
+                {visibleFaqs.map((faq) => {
+                  const open = openFaqId === faq.id;
+                  return (
+                    <div key={faq.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqId(open ? null : faq.id)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer"
+                        aria-expanded={open}
+                      >
+                        <span className="text-[13px] font-bold" style={{ color: '#012B53' }}>{faq.question}</span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 text-[#0C5A91] transition-transform ${open ? 'rotate-180' : ''}`} />
+                      </button>
+                      {open && (
+                        <div className="border-t border-slate-100 px-4 pb-4 pt-3">
+                          <FormattedText raw={faq.answer} />
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLeadInterest(faq.interest);
+                                openPanel('EXPERT');
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#012B53] px-3 py-2 text-xs font-bold text-white hover:bg-[#0C5A91] cursor-pointer"
+                            >
+                              <Headset className="h-3.5 w-3.5" />
+                              Get expert help
+                            </button>
+                            {faq.link && (
+                              <button
+                                type="button"
+                                onClick={() => goTo(faq.link!.path)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-[#0C5A91] hover:bg-slate-50 cursor-pointer"
+                              >
+                                {faq.link.label}
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('CHAT');
+                    window.setTimeout(() => inputRef.current?.focus(), 50);
+                  }}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#0C5A91]/40 px-3 py-3 text-xs font-bold text-[#0C5A91] hover:bg-white cursor-pointer"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Didn't find it? Ask the assistant
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* EXPERT (lead capture) */}
+          {tab === 'EXPERT' && (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 p-4" data-lenis-prevent>
+              {leadStatus === 'SAVED' ? (
+                <div className="rounded-2xl border border-[#75B72B]/40 bg-white p-6 text-center">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#75B72B]/15">
+                    <CheckCircle2 className="h-8 w-8 text-[#3E7D25]" />
+                  </div>
+                  <p className="mt-3 text-lg font-bold" style={{ color: '#012B53' }}>Thank you, {leadName.split(' ')[0]}!</p>
+                  <p className="mt-1 text-sm" style={{ color: '#475569' }}>
+                    An ESSOR expert will call you on <strong>{leadPhone}</strong> within one working day.
+                  </p>
+                  {leadReference && (
+                    <p className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 font-mono text-xs" style={{ color: '#012B53' }}>
+                      Reference: {leadReference}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setTab('CHAT')}
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#012B53] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0C5A91] cursor-pointer"
+                  >
+                    Back to chat
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#75B72B]/15">
+                      <ShieldCheck className="h-5 w-5 text-[#3E7D25]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold" style={{ color: '#012B53' }}>Free call with a food safety expert</p>
+                      <p className="mt-0.5 text-xs leading-relaxed" style={{ color: '#64748B' }}>
+                        Audits, FSSAI, HACCP or training — tell us what you need and we'll call you within one working day.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={submitLead} className="mt-3 space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                    <div>
+                      <p className="mb-1.5 text-xs font-bold" style={{ color: '#334155' }}>I am a</p>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {LEAD_ROLES.map((role) => (
+                          <button
+                            key={role.id}
+                            type="button"
+                            onClick={() => {
+                              setLeadRole(role.id);
+                              if (role.id === 'STUDENT') setLeadInterest('Training course for me (student / professional)');
+                            }}
+                            className={`rounded-xl border px-2 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                              leadRole === role.id
+                                ? 'border-[#012B53] bg-[#012B53] text-white'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-[#0C5A91]/40'
+                            }`}
+                          >
+                            {role.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <LeadField label="Full name *">
+                      <input className={inputClass} value={leadName} onChange={(e) => setLeadName(e.target.value)} placeholder="e.g. Rajesh Sharma" autoComplete="name" />
+                    </LeadField>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <LeadField label="Phone *">
+                        <input className={inputClass} type="tel" value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} placeholder="+91 98765 43210" autoComplete="tel" />
+                      </LeadField>
+                      <LeadField label="Email *">
+                        <input className={inputClass} type="email" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+                      </LeadField>
+                    </div>
+                    <LeadField label={leadRole === 'STUDENT' ? 'College / organisation' : 'Company / food unit'}>
+                      <input
+                        className={inputClass}
+                        value={leadOrg}
+                        onChange={(e) => setLeadOrg(e.target.value)}
+                        placeholder={leadRole === 'STUDENT' ? 'e.g. GB Pant University' : 'e.g. Himalayan Dairy Foods'}
+                        autoComplete="organization"
+                      />
+                    </LeadField>
+                    <LeadField label="I need help with">
+                      <select className={`${inputClass} cursor-pointer`} value={leadInterest} onChange={(e) => setLeadInterest(e.target.value as LeadInterest)}>
+                        {LEAD_INTERESTS.map((interest) => (
+                          <option key={interest} value={interest}>
+                            {interest}
+                          </option>
+                        ))}
+                      </select>
+                    </LeadField>
+                    <LeadField label="Anything else? (optional)">
+                      <textarea
+                        className={`${inputClass} min-h-[72px] resize-none`}
+                        value={leadNote}
+                        onChange={(e) => setLeadNote(e.target.value)}
+                        placeholder="e.g. Dairy plant, BRCGS audit due in March"
+                        maxLength={500}
+                      />
+                    </LeadField>
+
+                    {leadError && <p className="text-xs font-semibold text-red-600">{leadError}</p>}
+
+                    <button
+                      type="submit"
+                      disabled={leadStatus === 'SAVING'}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-4 text-sm font-bold text-white hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
+                    >
+                      {leadStatus === 'SAVING' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      {leadStatus === 'SAVING' ? 'Sending…' : 'Request my free call'}
+                    </button>
+                    <p className="text-center text-[10.5px]" style={{ color: '#94A3B8' }}>
+                      We use your details only to contact you about this request.
+                    </p>
+                  </form>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <a
+                      href={`${WHATSAPP_URL}?text=${encodeURIComponent('Hi ESSOR team, I would like to talk to a food safety expert.')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-bold text-white"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </a>
+                    <a
+                      href="mailto:business@essorcompliance.com"
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-[#012B53]"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Email us
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </aside>
@@ -976,3 +879,91 @@ Hello, I’m **Dr. Priya**. What is your name?`,
     </>
   );
 };
+
+const LeadField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <label className="block">
+    <span className="mb-1 block text-xs font-bold" style={{ color: '#334155' }}>{label}</span>
+    {children}
+  </label>
+);
+
+const ActionChip: React.FC<{ children: React.ReactNode; onClick?: () => void; href?: string; strong?: boolean }> = ({
+  children,
+  onClick,
+  href,
+  strong
+}) => {
+  const className = `inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+    strong
+      ? 'border-[#012B53]/20 bg-[#012B53]/5 text-[#012B53] hover:bg-[#012B53]/10'
+      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+  }`;
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {children}
+    </button>
+  );
+};
+
+/** Renders the assistant's markdown-lite: ### headings, **bold**, bullets and numbered lists. */
+const FormattedText: React.FC<{ raw: string }> = ({ raw }) => {
+  const inline = (text: string) =>
+    text.split(/(\*\*.*?\*\*)/g).map((part, index) =>
+      part.startsWith('**') && part.endsWith('**') ? (
+        <strong key={index} className="font-bold" style={{ color: '#012B53' }}>
+          {part.slice(2, -2)}
+        </strong>
+      ) : (
+        <React.Fragment key={index}>{part}</React.Fragment>
+      )
+    );
+
+  return (
+    <div className="space-y-1.5 text-[13px] leading-relaxed" style={{ color: '#334155' }}>
+      {raw.split('\n').map((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={index} className="h-1" />;
+        if (trimmed.startsWith('###')) {
+          return (
+            <p key={index} className="pb-0.5 text-sm font-bold" style={{ color: '#012B53' }}>
+              {trimmed.replace(/^###\s*/, '')}
+            </p>
+          );
+        }
+        if (/^[•\-*]\s/.test(trimmed)) {
+          return (
+            <div key={index} className="flex items-start gap-2 pl-0.5">
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#75B72B]" />
+              <span className="flex-1">{inline(trimmed.replace(/^[•\-*]\s*/, ''))}</span>
+            </div>
+          );
+        }
+        const numbered = trimmed.match(/^(\d+)\.\s*(.*)/);
+        if (numbered) {
+          return (
+            <div key={index} className="flex items-start gap-2 pl-0.5">
+              <span className="mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#0C5A91]/10 text-[10px] font-bold text-[#0C5A91]">
+                {numbered[1]}
+              </span>
+              <span className="flex-1">{inline(numbered[2])}</span>
+            </div>
+          );
+        }
+        return (
+          <p key={index} style={{ color: '#334155' }}>
+            {inline(trimmed)}
+          </p>
+        );
+      })}
+    </div>
+  );
+};
+
+export default FoodSafetyAiAdvisor;

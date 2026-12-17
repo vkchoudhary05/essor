@@ -23,6 +23,12 @@ export interface User {
   avatarUrl?: string;
   phone?: string;
   lastLoginAt?: string;
+  /** Learner profile, used to prefill course bookings. */
+  educationBackground?: string;
+  country?: string;
+  city?: string;
+  collegeOrCompany?: string;
+  designation?: string;
 }
 
 export type AdminUser = User;

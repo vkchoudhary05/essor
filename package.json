@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx backend/server.ts",
+    "dev": "node backend/run-tsx.cjs backend/server.ts",
     "build": "vite build frontend",
-    "start": "NODE_ENV=production tsx backend/server.ts",
+    "start": "node backend/run-tsx.cjs backend/server.ts --production",
     "lint": "tsc -p frontend/tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit"
   },
   "dependencies": {

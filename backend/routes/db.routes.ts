@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { dbManager } from '../db/mysql';
-import fs from 'fs';
-import path from 'path';
+import { readMigrationScripts } from '../db/migrate';
 import { requireRoles } from '../middlewares/authorization.middleware';
 import { asyncHandler } from './async-handler';
 
@@ -56,15 +55,13 @@ dbRouter.post('/sync', requireRoles('SUPER_ADMIN'), asyncHandler(async (_req: Re
 
 /**
  * GET /api/db/schema-sql
- * Returns the raw SQL schema for direct copy/paste into Hostinger phpMyAdmin
+ * Returns the schema for direct copy/paste into Hostinger phpMyAdmin. This is the set of
+ * additive migrations the server itself applies, so it matches what the code expects and
+ * never drops existing tables (the legacy hostinger_schema.sql did).
  */
-dbRouter.get('/schema-sql', requireRoles('SUPER_ADMIN'), (_req: Request, res: Response) => {
-  const schemaPath = path.resolve(process.cwd(), 'backend', 'db', 'hostinger_schema.sql');
-  if (fs.existsSync(schemaPath)) {
-    const sql = fs.readFileSync(schemaPath, 'utf-8');
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    return res.send(sql);
-  }
-  return res.status(404).send('-- Schema file not found');
-});
+dbRouter.get('/schema-sql', requireRoles('SUPER_ADMIN'), asyncHandler(async (_req: Request, res: Response) => {
+  const sql = await readMigrationScripts();
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(sql);
+}));
 

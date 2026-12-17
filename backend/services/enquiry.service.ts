@@ -39,8 +39,15 @@ export class EnquiryService {
 
     const id = `enq-${randomUUID()}`;
     const now = new Date().toISOString();
-    const count = (await enquiries.count()) + 1;
-    const referenceNumber = payload.referenceNumber?.trim() || `ECS-${new Date().getFullYear()}-${String(count).padStart(4, '0')}`;
+    let referenceNumber = payload.referenceNumber?.trim();
+    if (!referenceNumber) {
+      const count = (await enquiries.count()) + 1;
+      referenceNumber = `ECS-${new Date().getFullYear()}-${String(count).padStart(4, '0')}`;
+      // Counts are not unique under concurrent submissions or after deletions.
+      if (await enquiries.findByReference(referenceNumber)) {
+        referenceNumber = `${referenceNumber}-${randomUUID().slice(0, 4).toUpperCase()}`;
+      }
+    }
     const messageText = payload.message?.trim() || `${payload.serviceTitle || 'Compliance Advisory'} enquiry submitted via ${payload.sourcePage || '/contact'}`;
 
     const category: EnquiryCategory = classifyEnquiryCategory({
@@ -175,8 +182,7 @@ export class EnquiryService {
     noteText?: string,
     nextStatus?: EnquiryStatus
   ): Promise<Enquiry | undefined> {
-    const all = await enquiries.list();
-    const target = all.find((e) => e.referenceNumber === referenceNumber);
+    const target = await enquiries.findByReference(referenceNumber);
     if (!target) return undefined;
     const now = new Date().toISOString();
     target.emailStatus = emailStatus;
@@ -207,6 +213,35 @@ export class EnquiryService {
     target.updatedAt = now;
     await enquiries.save(target);
     return target;
+  }
+
+  /** Records a verified PayU failure/cancellation on the booking so the student and admins see it. */
+  static async markBookingPaymentFailed(referenceNumber: string, reason: string): Promise<void> {
+    const target = await enquiries.findByReference(referenceNumber);
+    if (!target || target.status === 'CONVERTED' || target.status === 'CLOSED') return;
+    const now = new Date().toISOString();
+    const note = `PayU payment not completed: ${reason}`.slice(0, 500);
+    target.statusHistory.unshift({
+      id: `hist-${randomUUID()}`,
+      enquiryId: target.id,
+      previousStatus: target.status,
+      newStatus: 'CLOSED',
+      changedByName: 'PayU Payment Gateway',
+      changedByEmail: 'training@essorcompliance.com',
+      reason: note,
+      createdAt: now
+    });
+    target.status = 'CLOSED';
+    target.notes.unshift({
+      id: `note-${randomUUID()}`,
+      enquiryId: target.id,
+      authorName: 'ESSOR Booking System',
+      authorEmail: 'training@essorcompliance.com',
+      note,
+      createdAt: now
+    });
+    target.updatedAt = now;
+    await enquiries.save(target);
   }
 
   static async generateCsvExport(): Promise<string> {

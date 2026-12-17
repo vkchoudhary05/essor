@@ -19,9 +19,12 @@ export class CatalogService {
   }
   static async getAllCourses(): Promise<TrainingCourse[]> {
     const existing = await records.courses.list();
-    if (existing.length) return existing;
-    await Promise.all(INITIAL_COURSES.map((course) => records.courses.save(course, { status: course.status })));
-    return INITIAL_COURSES;
+    // Add any seed course that is not stored yet (e.g. a newly launched course) without touching admin edits.
+    const known = new Set(existing.map((course) => course.id));
+    const missing = INITIAL_COURSES.filter((course) => !known.has(course.id));
+    if (!missing.length) return existing;
+    await Promise.all(missing.map((course) => records.courses.save(course, { status: course.status })));
+    return [...existing, ...missing].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   }
   static async upsertCourse(course: TrainingCourse, actor: User): Promise<TrainingCourse> {
     if (!course.id || !course.title || !course.slug) throw Object.assign(new Error('Course id, title, and slug are required'), { status: 400 });

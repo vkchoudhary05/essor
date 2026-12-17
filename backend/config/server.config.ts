@@ -31,11 +31,30 @@ function getCorsOrigins(): string | string[] {
   return envOrigin.split(',').map(s => s.trim()).filter(Boolean);
 }
 
+const runningInProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+
+/**
+ * Express "trust proxy" setting. TRUST_PROXY accepts a hop count ("1"), "true"/"false",
+ * or a subnet list. Defaults to one proxy hop in production (Hostinger fronts Node apps
+ * with a reverse proxy) and to no proxy in development.
+ */
+function getTrustProxy(): boolean | number | string {
+  const raw = process.env.TRUST_PROXY?.trim();
+  if (!raw) return runningInProduction ? 1 : false;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  const hops = Number(raw);
+  return Number.isInteger(hops) && hops >= 0 ? hops : raw;
+}
+
 export const config = {
+  trustProxy: getTrustProxy(),
   port: getPort(),
   host: getHost(),
-  env: process.env.NODE_ENV || 'development',
-  isProduction: process.env.NODE_ENV === 'production',
+  // `--production` keeps the npm start command portable across Windows,
+  // macOS, and Linux without requiring a shell-specific environment assignment.
+  env: process.env.NODE_ENV || (process.argv.includes('--production') ? 'production' : 'development'),
+  isProduction: process.env.NODE_ENV === 'production' || process.argv.includes('--production'),
   apiPrefix: '/api/v1',
   apiVersion: '1.0.0',
   serviceName: 'ESSOR Compliance Solutions Enterprise Backend API',

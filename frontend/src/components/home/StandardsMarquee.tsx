@@ -1,5 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { AUDIT_STANDARDS, AuditStandard } from '../../data/standardsData';
+import { groupCoursesByStandard } from '../../data/courseStandards';
+import { INITIAL_COURSES } from '../../data/initialData';
+import { TrainingCourse } from '../../types';
 import { CertificationBadge } from './CertificationBadge';
 import { StandardDetailModal } from './StandardDetailModal';
 import {
@@ -12,13 +15,16 @@ import {
   Headset,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
   Pause,
   Play
 } from 'lucide-react';
 
 const BUSINESS = {
-  heading: 'Get audit-ready with certified, experienced auditors',
-  intro: 'Essor Compliance Solutions offers expert audit and certification support, from your first gap analysis to the final audit, across all 17 GFSI, ISO, hygiene, statutory and dietary schemes.',
+  eyebrow: 'Audit & certification support',
+  headingLead: 'Get audit-ready with',
+  headingAccent: 'certified, experienced auditors',
+  intro: 'From your first gap analysis to the final certification audit, ESSOR lead auditors prepare your site for all 17 GFSI, ISO, hygiene, statutory and dietary schemes, with documentation, team training and corrective-action support in one place.',
   footer: 'Not sure which scheme you need? Our auditors can guide you.',
   cta: 'Talk to an auditor',
   enquiryLabel: 'Enquire',
@@ -30,6 +36,8 @@ const TRUST_POINTS = [
   { Icon: ClipboardCheck, title: 'Mock audits and gap analysis', text: 'Find and fix issues before audit day' },
   { Icon: Headset, title: 'End-to-end support', text: 'Documents, training and corrective actions' },
 ];
+
+const AUDIT_JOURNEY = ['Gap analysis', 'Documentation', 'Team training', 'Mock audit', 'Certification audit', 'CAPA closure'];
 
 /* Latest scheme version notes as of December 2026 */
 const VERSION_NOTES: { match: RegExp; note: string }[] = [
@@ -61,11 +69,22 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const CARD_STEP_PX = 310;
 
 interface StandardsMarqueeProps {
+  courses?: TrainingCourse[];
   onNavigate?: (path: string) => void;
   onOpenEnquiry?: (standardName?: string) => void;
 }
 
-export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, onOpenEnquiry }) => {
+export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onNavigate, onOpenEnquiry }) => {
+  const publishedCourses = useMemo(() => {
+    const list = courses && courses.length ? courses : INITIAL_COURSES;
+    return list.filter((c) => !c.status || c.status === 'PUBLISHED');
+  }, [courses]);
+  const courseCountBySlug = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const { standard, courses: mapped } of groupCoursesByStandard(publishedCourses)) counts[standard.slug] = mapped.length;
+    return counts;
+  }, [publishedCourses]);
+  const gfsiCount = AUDIT_STANDARDS.filter((s) => s.gfsiBenchmarked).length;
   const [selected, setSelected] = useState<AuditStandard | null>(null);
   const [category, setCategory] = useState<Category>('ALL');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -184,22 +203,84 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
       className="py-10 sm:py-14 lg:py-20 bg-[#F5F9FD] border-b border-[#0C5A91]/10 overflow-hidden"
     >
       <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
-        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-          <div className="max-w-2xl">
-            <h2 id="audit-standards-title" className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-[#012B53]">
-              {BUSINESS.heading}
+        <header className="mb-6 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#3E7D25]/25 bg-white px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#2E6B1F]">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {BUSINESS.eyebrow} · {AUDIT_STANDARDS.length} schemes
+            </p>
+            <h2 id="audit-standards-title" className="mt-3 text-2xl sm:text-3xl lg:text-[2.6rem] lg:leading-[1.1] font-black tracking-tight text-[#012B53]">
+              {BUSINESS.headingLead}{' '}
+              <span className="bg-gradient-to-r from-[#0C5A91] to-[#3E7D25] bg-clip-text text-transparent">
+                {BUSINESS.headingAccent}
+              </span>
             </h2>
-            <p className="mt-2 text-sm sm:text-base text-neutral-600">{BUSINESS.intro}</p>
+            <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-neutral-600">{BUSINESS.intro}</p>
+
+            {/* Audit journey: gap analysis to certificate */}
+            <ol className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-2" aria-label="How we take you from gap analysis to certification">
+              {AUDIT_JOURNEY.map((step, i) => (
+                <li key={step} className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#0C5A91]/15 px-2.5 py-1 text-xs font-bold text-[#012B53] shadow-2xs">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#0C5A91] text-[9px] font-black text-white">{i + 1}</span>
+                    {step}
+                  </span>
+                  {i < AUDIT_JOURNEY.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />}
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {onOpenEnquiry && (
+                <button
+                  type="button"
+                  onClick={() => onOpenEnquiry()}
+                  className={`min-h-11 px-5 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold inline-flex items-center gap-2 transition-colors ${FOCUS}`}
+                >
+                  Book a gap analysis <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/standards')}
+                  className={`min-h-11 px-5 rounded-xl border border-[#0C5A91]/25 bg-white text-[#0C5A91] text-sm font-bold inline-flex items-center gap-1.5 hover:bg-[#EAF4FB] transition-colors ${FOCUS}`}
+                >
+                  View all {AUDIT_STANDARDS.length} schemes
+                </button>
+              )}
+            </div>
           </div>
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('/standards')}
-              className={`self-start md:self-auto shrink-0 min-h-11 flex items-center gap-1.5 text-sm font-bold text-[#0C5A91] hover:text-[#012B53] hover:underline whitespace-nowrap ${FOCUS}`}
-            >
-              View all {AUDIT_STANDARDS.length} schemes <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { value: AUDIT_STANDARDS.length, label: 'Schemes covered', sub: 'GFSI, ISO, hygiene, statutory & dietary' },
+              { value: gfsiCount, label: 'GFSI-benchmarked', sub: 'FSSC 22000, BRCGS, SQF, IFS & more' },
+              { value: publishedCourses.length, label: 'Training courses', sub: 'Mapped to every standard →', path: '/training' },
+              { value: AUDIT_JOURNEY.length, label: 'Step audit roadmap', sub: 'Gap analysis to CAPA closure' },
+            ].map(({ value, label, sub, path }) => {
+              const body = (
+                <>
+                  <span className="block text-3xl sm:text-4xl font-black tabular-nums text-[#012B53]">{value}</span>
+                  <span className="mt-1 block text-sm font-black text-[#0C5A91]">{label}</span>
+                  <span className="mt-0.5 block text-xs text-neutral-500">{sub}</span>
+                </>
+              );
+              const box = 'rounded-2xl border border-[#0C5A91]/15 bg-white p-4 shadow-2xs text-left';
+              return path && onNavigate ? (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => onNavigate(path)}
+                  className={`${box} hover:border-[#0C5A91] hover:shadow-md transition-all cursor-pointer ${FOCUS}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div key={label} className={box}>{body}</div>
+              );
+            })}
+          </div>
         </header>
 
         <ul
@@ -328,6 +409,21 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, 
                       </p>
                     )}
                   </div>
+
+                  {onNavigate && (courseCountBySlug[std.slug] || 0) > 0 && (
+                    <button
+                      type="button"
+                      tabIndex={isClone ? -1 : 0}
+                      onClick={() => onNavigate(`/training?standard=${encodeURIComponent(std.slug)}`)}
+                      className={`mx-3 mb-2 inline-flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-[#2E6B1F] hover:bg-emerald-100 ${FOCUS}`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                        {courseCountBySlug[std.slug]} training {courseCountBySlug[std.slug] === 1 ? 'course' : 'courses'}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
 
                   <div className="px-3 py-2.5 border-t border-neutral-100 flex gap-2">
                     <button

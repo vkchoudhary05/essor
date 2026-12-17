@@ -18,19 +18,104 @@ import {
   MapPin,
   Search
 } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, LogOut, UserRound } from 'lucide-react';
 import { scrollToElement } from '../../hooks/useSmoothScroll';
+import { User } from '../../types';
+import { getDefaultRouteForRole, getWorkspaceLabel } from '../../utils/portalRoutes';
 
 interface NavbarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
   onOpenEnquiry: (initialService?: string) => void;
+  /** The signed-in user, or null/undefined when signed out. */
+  currentUser?: User | null;
+  onLogout?: () => void;
 }
+
+const initialsOf = (user: User) =>
+  (user.name || user.email || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+
+/** Where "My profile" opens: students have a profile tab in their portal. */
+const profilePathFor = (user: User) =>
+  user.role === 'PARTICIPANT' ? '/participant?tab=profile' : getDefaultRouteForRole(user.role);
+
+/** Avatar button + dropdown that replaces "Portal Login" once someone is signed in. */
+const ProfileMenu: React.FC<{ user: User; onNavigate: (path: string) => void; onLogout?: () => void }> = ({ user, onNavigate, onLogout }) => {
+  const [open, setOpen] = useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+
+  const go = (path: string) => {
+    setOpen(false);
+    onNavigate(path);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex items-center gap-2 rounded-full border border-[#0C5A91]/20 bg-white py-1 pl-1 pr-3 text-[13px] font-bold text-[#012B53] shadow-xs hover:bg-[#EAF4FB] cursor-pointer"
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-black" style={{ background: '#012B53', color: '#B7E56F' }}>
+          {initialsOf(user)}
+        </span>
+        <span className="max-w-[9rem] truncate">{(user.name || user.email).split(' ')[0]}</span>
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-100 bg-[#F4F7FA] p-4">
+            <p className="truncate text-sm font-black text-[#012B53]">{user.name}</p>
+            <p className="truncate text-xs text-slate-500">{user.email}</p>
+          </div>
+          <div className="p-1.5">
+            <button type="button" role="menuitem" onClick={() => go(getDefaultRouteForRole(user.role))} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-[#012B53] hover:bg-[#EAF4FB] cursor-pointer">
+              <LayoutDashboard className="h-4 w-4 text-[#0C5A91]" /> {getWorkspaceLabel(user.role)}
+            </button>
+            <button type="button" role="menuitem" onClick={() => go(profilePathFor(user))} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-[#012B53] hover:bg-[#EAF4FB] cursor-pointer">
+              <UserRound className="h-4 w-4 text-[#0C5A91]" /> My profile
+            </button>
+            {onLogout && (
+              <button type="button" role="menuitem" onClick={() => { setOpen(false); onLogout(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-red-700 hover:bg-red-50 cursor-pointer">
+                <LogOut className="h-4 w-4" /> Sign out
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentPath,
   onNavigate,
-  onOpenEnquiry
+  onOpenEnquiry,
+  currentUser,
+  onLogout
 }) => {
+  const signedIn = !!currentUser?.id;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -470,7 +555,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <Search className="w-4 h-4" />
               </button>
-              {/* Secure client, trainer and consultant workspace */}
+              {/* Signed in: profile menu. Signed out: portal login. */}
+              {signedIn && currentUser ? (
+                <ProfileMenu user={currentUser} onNavigate={handleLinkClick} onLogout={onLogout} />
+              ) : (
               <button
                 onClick={() => handleLinkClick('/login')}
                 className="group relative inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 text-[13px] font-bold text-white rounded-full bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] active:scale-95 transition-all duration-300 shadow-md shadow-emerald-900/20 ring-1 ring-emerald-400/30 cursor-pointer 2xl:gap-2.5 2xl:px-5 2xl:py-3 2xl:text-sm"
@@ -479,6 +567,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Lock className="w-4 h-4" />
                 <span>Portal Login</span>
               </button>
+              )}
             </div>
 
             {/* Mobile Search + Animated Hamburger Button */}
@@ -633,7 +722,33 @@ export const Navbar: React.FC<NavbarProps> = ({
             mobileMenuOpen ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
         >
-          {/* Portal access */}
+          {/* Portal access: profile card when signed in */}
+          {signedIn && currentUser ? (
+            <div className="rounded-2xl border border-slate-200 bg-[#F4F7FA] p-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-black" style={{ background: '#012B53', color: '#B7E56F' }}>
+                  {initialsOf(currentUser)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-black text-[#012B53]">{currentUser.name}</p>
+                  <p className="truncate text-xs text-slate-500">{currentUser.email}</p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => handleLinkClick(getDefaultRouteForRole(currentUser.role))} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#012B53] px-3 text-xs font-bold text-white cursor-pointer">
+                  <LayoutDashboard className="h-4 w-4" /> {getWorkspaceLabel(currentUser.role)}
+                </button>
+                <button type="button" onClick={() => handleLinkClick(profilePathFor(currentUser))} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#012B53] cursor-pointer">
+                  <UserRound className="h-4 w-4" /> My profile
+                </button>
+              </div>
+              {onLogout && (
+                <button type="button" onClick={() => { setMobileMenuOpen(false); onLogout(); }} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-red-700 hover:bg-red-50 cursor-pointer">
+                  <LogOut className="h-4 w-4" /> Sign out
+                </button>
+              )}
+            </div>
+          ) : (
           <button
             onClick={() => handleLinkClick('/login')}
             className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] hover:from-[#0C5A91] hover:via-[#012B53] hover:to-[#3E7D25] shadow-md shadow-emerald-950/20 active:scale-95 transition-all cursor-pointer"
@@ -641,6 +756,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Lock className="w-4 h-4" />
             <span>Portal Login</span>
           </button>
+          )}
 
           {/* Direct Phone & Email Assistance for Mobile */}
           <div className="space-y-1.5 pt-1">

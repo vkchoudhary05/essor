@@ -1,7 +1,13 @@
 import nodemailer from 'nodemailer';
 import { randomUUID } from 'crypto';
 import { ServerStore } from '../store';
+import { isMySqlConnected } from '../config/database';
+import { records } from '../repositories/mysql-record.repository';
+import { enquiries } from '../repositories/enquiry.repository';
 import { EmailLogEntry, EnquiryCategory } from '../types';
+
+/** Email log entries returned to the admin screen (and kept in the JSON fallback store). */
+const MAX_LISTED_EMAIL_LOGS = 500;
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -24,6 +30,47 @@ export interface SendEnquiryEmailInput {
   standardOrCourse?: string;
   message: string;
   sourcePage?: string;
+}
+
+/** Online class details (Zoom) that paid students receive. Never shown publicly. */
+export interface LiveClassInfo {
+  joinUrl: string;
+  meetingId?: string;
+  passcode?: string;
+  /** Free text, e.g. "Mon 14 Dec 2026 · 10:00 AM – 1:00 PM IST". */
+  classTime?: string;
+  notes?: string;
+}
+
+function liveClassHtml(live: LiveClassInfo): string {
+  const url = escapeHtml(live.joinUrl);
+  return `
+          <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; margin: 18px 0;">
+            <p style="margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #012B53;">Your online class (Zoom)</p>
+            <table cellpadding="4" cellspacing="0" style="font-size: 13px; border-collapse: collapse;">
+              ${live.classTime ? `<tr><td style="color: #64748b; padding-right: 12px;">When</td><td><strong>${escapeHtml(live.classTime)}</strong></td></tr>` : ''}
+              ${live.meetingId ? `<tr><td style="color: #64748b; padding-right: 12px;">Meeting ID</td><td><strong>${escapeHtml(live.meetingId)}</strong></td></tr>` : ''}
+              ${live.passcode ? `<tr><td style="color: #64748b; padding-right: 12px;">Passcode</td><td><strong>${escapeHtml(live.passcode)}</strong></td></tr>` : ''}
+            </table>
+            <p style="margin: 12px 0 0;">
+              <a href="${url}" style="display: inline-block; background: #0C5A91; color: #ffffff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 8px;">Join Zoom class</a>
+            </p>
+            <p style="margin: 8px 0 0; font-size: 12px; color: #64748b; word-break: break-all;">Link: ${url}</p>
+            ${live.notes ? `<p style="margin: 8px 0 0; font-size: 12px; color: #334155;">${escapeHtml(live.notes)}</p>` : ''}
+          </div>`;
+}
+
+function liveClassText(live: LiveClassInfo): string {
+  return [
+    'Your online class (Zoom):',
+    live.classTime ? `When: ${live.classTime}` : '',
+    `Join link: ${live.joinUrl}`,
+    live.meetingId ? `Meeting ID: ${live.meetingId}` : '',
+    live.passcode ? `Passcode: ${live.passcode}` : '',
+    live.notes || ''
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export interface SendEnquiryEmailResult {
@@ -120,17 +167,30 @@ export class EmailService {
     };
   }
 
-  static getEmailLogs(): EmailLogEntry[] {
-    return (ServerStore.getState().emailLogs || []).map(({ htmlBody: _h, textBody: _t, ...rest }) => ({ ...rest }));
+  static async getEmailLogs(): Promise<EmailLogEntry[]> {
+    const logs = (await records.emailLogs.list()) as EmailLogEntry[];
+    return logs
+      .slice(0, MAX_LISTED_EMAIL_LOGS)
+      .map(({ htmlBody: _h, textBody: _t, ...rest }) => ({ ...rest }));
   }
 
-  private static appendLog(entry: EmailLogEntry): void {
-    const state = ServerStore.getState();
-    state.emailLogs.unshift(entry);
-    if (state.emailLogs.length > 500) {
-      state.emailLogs.pop();
+  /**
+   * Stores an email log entry (MySQL when connected, otherwise the JSON store).
+   * Logging must never break the request that sent the email, so failures are only reported.
+   */
+  private static async appendLog(entry: EmailLogEntry): Promise<void> {
+    try {
+      await records.emailLogs.save(entry, { email: entry.toAddress, status: entry.status });
+      if (!isMySqlConnected()) {
+        const state = ServerStore.getState();
+        if (state.emailLogs.length > MAX_LISTED_EMAIL_LOGS) {
+          state.emailLogs.length = MAX_LISTED_EMAIL_LOGS;
+          ServerStore.saveState();
+        }
+      }
+    } catch (error) {
+      console.error('[EmailService] Could not store email log entry:', error);
     }
-    ServerStore.saveState();
   }
 
   static async sendEnquiryEmails(input: SendEnquiryEmailInput): Promise<SendEnquiryEmailResult> {
@@ -203,7 +263,7 @@ export class EmailService {
     const customerText = `Dear ${input.recipientName},\n\nThank you for contacting ESSOR Compliance Solutions.\nReference Number: ${input.referenceNumber}\nProgram/Service: ${input.subjectTopic || ''}\n\nRegards,\nESSOR Compliance Solutions (${cfg.notifyAddress})`;
 
     if (!cfg.host || !cfg.user || !cfg.pass) {
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.referenceNumber,
@@ -257,7 +317,7 @@ export class EmailService {
         text: `New lead ${input.referenceNumber} from ${input.recipientName} (${input.recipientEmail}, ${input.phone || 'N/A'}).\nCompany/College: ${input.organizationOrCollege || 'N/A'}\nMessage:\n${input.message}`
       });
 
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.referenceNumber,
@@ -281,7 +341,7 @@ export class EmailService {
     } catch (error: any) {
       const message = error?.message || 'SMTP delivery failed';
       console.error('[EmailService] Failed to send email:', message);
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.referenceNumber,
@@ -320,9 +380,13 @@ export class EmailService {
     paymentStatus: 'PAID' | 'RESERVED';
     transactionId?: string;
     payuMihpayId?: string;
+    /** Included for paid bookings when the admin has set the course's Zoom class. */
+    liveClass?: LiveClassInfo;
   }): Promise<SendEnquiryEmailResult> {
     const cfg = this.getMailboxConfig('STUDENT_TRAINING');
     const isPaid = input.paymentStatus === 'PAID';
+    const viaPayu = input.paymentMode === 'PAYU';
+    const live = isPaid && input.liveClass?.joinUrl ? input.liveClass : undefined;
 
     const customerSubject = isPaid
       ? `ESSOR Academy | Payment & Seat Confirmed (${input.registrationNumber}) — ${input.courseTitle}`
@@ -359,7 +423,7 @@ export class EmailService {
           <p>
             ${
               isPaid
-                ? `Your payment of <strong>${safePrice}</strong> via <strong>PayU</strong> has been verified and your seat is confirmed for <strong>${safeCourse}</strong>.`
+                ? `Your payment of <strong>${safePrice}</strong>${viaPayu ? ' via <strong>PayU</strong>' : ''} has been ${viaPayu ? 'verified' : 'received'} and your seat is confirmed for <strong>${safeCourse}</strong>.`
                 : `Your seat and special batch fee of <strong>${safePrice}</strong> have been reserved for <strong>${safeCourse}</strong>.`
             }
           </p>
@@ -369,17 +433,23 @@ export class EmailService {
               <tr><td style="color: #64748b; width: 42%;">Registration Number</td><td><strong style="color: #012B53;">${safeReg}</strong></td></tr>
               <tr><td style="color: #64748b;">Course Title</td><td><strong>${safeCourse}</strong></td></tr>
               <tr><td style="color: #64748b;">Duration &amp; Batch</td><td>${safeDuration} · ${safeBatch}</td></tr>
-              <tr><td style="color: #64748b;">Fee ${isPaid ? 'Paid' : 'Locked'}</td><td><strong style="color: #166534;">${safePrice}</strong> (${isPaid ? 'Paid via PayU' : 'Offer Reserved'})</td></tr>
-              ${isPaid ? `<tr><td style="color: #64748b;">PayU Transaction ID</td><td><code>${safeTxn}</code>${safeMih ? ` / PayU Ref: <code>${safeMih}</code>` : ''}</td></tr>` : ''}
+              <tr><td style="color: #64748b;">Fee ${isPaid ? 'Paid' : 'Locked'}</td><td><strong style="color: #166534;">${safePrice}</strong> (${isPaid ? (viaPayu ? 'Paid via PayU' : 'Paid') : 'Offer Reserved'})</td></tr>
+              ${isPaid && viaPayu ? `<tr><td style="color: #64748b;">PayU Transaction ID</td><td><code>${safeTxn}</code>${safeMih ? ` / PayU Ref: <code>${safeMih}</code>` : ''}</td></tr>` : ''}
               <tr><td style="color: #64748b;">Organisation / College</td><td>${safeOrg}</td></tr>
             </table>
           </div>
 
-          <h3 style="font-size: 14px; color: #012B53; margin: 20px 0 10px;">Your Training Mail Flow — What Happens Next</h3>
+          ${live ? liveClassHtml(live) : ''}
+
+          <h3 style="font-size: 14px; color: #012B53; margin: 20px 0 10px;">What happens next</h3>
           <ol style="margin: 0; padding-left: 18px; color: #334155; font-size: 13px;">
             <li style="margin-bottom: 8px;"><strong>Step 1 (Completed):</strong> Registration receipt &amp; seat ID (<code>${safeReg}</code>) sent to <strong>${safeEmail}</strong>.</li>
-            <li style="margin-bottom: 8px;"><strong>Step 2 (24h Before Batch):</strong> Live session joining link, study manual, and calendar invite dispatched from <strong>${safeMailbox}</strong>.</li>
-            <li style="margin-bottom: 8px;"><strong>Step 3 (Training Day):</strong> Interactive live training with certified lead auditors + online assessment.</li>
+            <li style="margin-bottom: 8px;"><strong>Step 2 (Before the class):</strong> ${
+              live
+                ? 'Your Zoom link is above and in your Student Portal. Join 10 minutes early.'
+                : `Your Zoom joining link will be emailed from <strong>${safeMailbox}</strong> before the class and will also appear in your Student Portal.`
+            }</li>
+            <li style="margin-bottom: 8px;"><strong>Step 3 (Training Day):</strong> Live online training on Zoom with certified food safety trainers.</li>
             <li><strong>Step 4 (After Completion):</strong> Official QR-verifiable ESSOR certificate issued &amp; accessible in your Student Portal.</li>
           </ol>
 
@@ -410,10 +480,10 @@ export class EmailService {
       </div>
     `;
 
-    const studentText = `Dear ${input.studentName},\n\nRegistration Confirmed: ${input.registrationNumber}\nCourse: ${input.courseTitle} (${input.trainingDate || 'Next Live Batch'})\nFee: ${input.priceLabel} (${isPaid ? `Paid via PayU · TXN: ${input.transactionId}` : 'Seat Reserved'})\n\nNext Steps:\n1. Your seat is registered under ${input.registrationNumber}.\n2. Joining link & study materials arrive 24 hours before the session from ${cfg.notifyAddress}.\n3. Complete the session & assessment to earn your QR-verifiable ESSOR certificate.\n\nESSOR Compliance Academy (${cfg.notifyAddress})`;
+    const studentText = `Dear ${input.studentName},\n\nRegistration Confirmed: ${input.registrationNumber}\nCourse: ${input.courseTitle} (${input.trainingDate || 'Next Live Batch'})\nFee: ${input.priceLabel} (${isPaid ? (viaPayu ? `Paid via PayU · TXN: ${input.transactionId}` : 'Paid') : 'Seat Reserved'})\n\n${live ? `${liveClassText(live)}\n\n` : ''}Next Steps:\n1. Your seat is registered under ${input.registrationNumber}.\n2. ${live ? 'Join the Zoom class with the link above (also in your Student Portal).' : `Your Zoom joining link will be emailed from ${cfg.notifyAddress} before the class.`}\n3. Complete the training to receive your QR-verifiable ESSOR certificate.\n\nESSOR Compliance Academy (${cfg.notifyAddress})`;
 
     if (!cfg.host || !cfg.user || !cfg.pass) {
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.registrationNumber,
@@ -466,7 +536,7 @@ export class EmailService {
         text: `${isPaid ? 'Paid via PayU' : 'Reserved'} — ${input.registrationNumber}\nStudent: ${input.studentName} (${input.studentEmail}, ${input.studentPhone || 'N/A'})\nCourse: ${input.courseTitle} — ${input.priceLabel}`
       });
 
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.registrationNumber,
@@ -490,7 +560,7 @@ export class EmailService {
     } catch (error: any) {
       const message = error?.message || 'SMTP delivery failed';
       console.error('[EmailService] Failed to send training confirmation email:', message);
-      this.appendLog({
+      await this.appendLog({
         id: `mail-${randomUUID()}`,
         enquiryId: input.enquiryId,
         referenceNumber: input.registrationNumber,
@@ -514,9 +584,145 @@ export class EmailService {
     }
   }
 
+  /**
+   * Sends one email to a student from the training mailbox and records it in the email log.
+   * Without SMTP settings the message is logged as QUEUED_NO_SMTP so it can be retried later.
+   */
+  private static async deliverStudentMail(mail: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    referenceNumber: string;
+    enquiryId?: string;
+  }): Promise<SendEnquiryEmailResult> {
+    const cfg = this.getMailboxConfig('STUDENT_TRAINING');
+    const base = {
+      id: `mail-${randomUUID()}`,
+      enquiryId: mail.enquiryId,
+      referenceNumber: mail.referenceNumber,
+      category: 'STUDENT_TRAINING' as EnquiryCategory,
+      fromAddress: cfg.from,
+      toAddress: mail.to,
+      notifyAddress: cfg.notifyAddress,
+      subject: mail.subject,
+      textBody: mail.text,
+      htmlBody: mail.html,
+      createdAt: new Date().toISOString()
+    };
+
+    if (!cfg.host || !cfg.user || !cfg.pass) {
+      await this.appendLog({ ...base, status: 'QUEUED_NO_SMTP', error: 'SMTP credentials not configured in environment (.env)' });
+      return { status: 'QUEUED_NO_SMTP', fromAddress: cfg.from, notifyAddress: cfg.notifyAddress };
+    }
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        auth: { user: cfg.user, pass: cfg.pass }
+      });
+      const info = await transporter.sendMail({
+        from: cfg.from,
+        to: mail.to,
+        replyTo: cfg.notifyAddress,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text
+      });
+      await this.appendLog({ ...base, status: 'SENT', messageId: info.messageId });
+      return { status: 'SENT', fromAddress: cfg.from, notifyAddress: cfg.notifyAddress };
+    } catch (error: any) {
+      const message = error?.message || 'SMTP delivery failed';
+      console.error('[EmailService] Failed to send student email:', message);
+      await this.appendLog({ ...base, status: 'FAILED', error: message });
+      return { status: 'FAILED', fromAddress: cfg.from, notifyAddress: cfg.notifyAddress, error: message };
+    }
+  }
+
+  private static studentMailShell(title: string, kicker: string, body: string): string {
+    const mailbox = escapeHtml(this.getMailboxConfig('STUDENT_TRAINING').notifyAddress);
+    return `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; max-width: 640px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #ffffff;">
+        <div style="background: #012B53; color: #ffffff; padding: 24px;">
+          <p style="margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #a4d65e;">${kicker}</p>
+          <h2 style="margin: 6px 0 0; font-size: 20px;">${title}</h2>
+        </div>
+        <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
+          ${body}
+          <p style="margin-top: 22px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
+            Training Coordinator Desk: <a href="mailto:${mailbox}" style="color: #012B53;">${mailbox}</a> · +91 63958 43850<br/>
+            ESSOR Compliance Solutions · Doon IT Park, Sahastradhara Road, Dehradun, Uttarakhand
+          </p>
+        </div>
+      </div>`;
+  }
+
+  /** Zoom class details for a paid student (sent when the admin saves or updates the class). */
+  static async sendLiveClassEmail(input: {
+    studentName: string;
+    studentEmail: string;
+    registrationNumber: string;
+    courseTitle: string;
+    enquiryId?: string;
+    liveClass: LiveClassInfo;
+  }): Promise<SendEnquiryEmailResult> {
+    const subject = `ESSOR Academy | Your Zoom class link — ${input.courseTitle}`;
+    const html = this.studentMailShell(
+      'Your online class details',
+      'ESSOR Compliance Academy · Live on Zoom',
+      `<p style="margin-top: 0;">Dear ${escapeHtml(input.studentName)},</p>
+       <p>Here are the joining details for <strong>${escapeHtml(input.courseTitle)}</strong> (registration <code>${escapeHtml(input.registrationNumber)}</code>).</p>
+       ${liveClassHtml(input.liveClass)}
+       <p style="font-size: 13px; color: #475569;">Please join 10 minutes early with your full name as the display name, so we can mark your attendance. The link is also in your Student Portal under My Trainings.</p>`
+    );
+    const text = `Dear ${input.studentName},\n\nJoining details for ${input.courseTitle} (${input.registrationNumber}):\n\n${liveClassText(input.liveClass)}\n\nPlease join 10 minutes early with your full name as the display name.\n\nESSOR Compliance Academy`;
+    return this.deliverStudentMail({ to: input.studentEmail, subject, html, text, referenceNumber: input.registrationNumber, enquiryId: input.enquiryId });
+  }
+
+  /** Tells a student their certificate is ready, with the public verification link. */
+  static async sendCertificateIssuedEmail(input: {
+    studentName: string;
+    studentEmail: string;
+    courseTitle: string;
+    certificateNumber: string;
+    verifyUrl: string;
+    portalUrl: string;
+    referenceNumber?: string;
+  }): Promise<SendEnquiryEmailResult> {
+    const subject = `ESSOR Academy | Your certificate is ready — ${input.courseTitle}`;
+    const verify = escapeHtml(input.verifyUrl);
+    const portal = escapeHtml(input.portalUrl);
+    const html = this.studentMailShell(
+      'Congratulations! Your certificate is ready',
+      'ESSOR Compliance Academy · Certificate issued',
+      `<p style="margin-top: 0;">Dear ${escapeHtml(input.studentName)},</p>
+       <p>Congratulations on completing <strong>${escapeHtml(input.courseTitle)}</strong>. Your ESSOR certificate has been issued.</p>
+       <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 16px; margin: 18px 0;">
+         <p style="margin: 0; font-size: 13px; color: #64748b;">Certificate number</p>
+         <p style="margin: 2px 0 0; font-size: 18px; font-weight: 700; color: #012B53;">${escapeHtml(input.certificateNumber)}</p>
+       </div>
+       <p>
+         <a href="${portal}" style="display: inline-block; background: #012B53; color: #ffffff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 8px; margin-right: 8px;">Download certificate</a>
+         <a href="${verify}" style="display: inline-block; background: #75B72B; color: #012B53; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 8px;">Verify online</a>
+       </p>
+       <p style="font-size: 13px; color: #475569;">Employers can verify your certificate by scanning its QR code or visiting the verification link. Sign in to your Student Portal with ${escapeHtml(input.studentEmail)} to download the PDF.</p>`
+    );
+    const text = `Dear ${input.studentName},\n\nCongratulations on completing ${input.courseTitle}. Your ESSOR certificate has been issued.\n\nCertificate number: ${input.certificateNumber}\nDownload: ${input.portalUrl}\nVerify: ${input.verifyUrl}\n\nESSOR Compliance Academy`;
+    return this.deliverStudentMail({
+      to: input.studentEmail,
+      subject,
+      html,
+      text,
+      referenceNumber: input.referenceNumber || input.certificateNumber
+    });
+  }
+
   static async retryEmailLog(id: string): Promise<EmailLogEntry> {
-    const state = ServerStore.getState();
-    const entry = state.emailLogs.find((l) => l.id === id);
+    const entry = (await records.emailLogs.find(id)) as EmailLogEntry | undefined;
     if (!entry) {
       throw Object.assign(new Error('Email log entry not found.'), { status: 404 });
     }
@@ -556,7 +762,7 @@ export class EmailService {
       entry.fromAddress = cfg.from;
       entry.status = 'FAILED';
       entry.error = msg;
-      ServerStore.saveState();
+      await this.appendLog(entry);
       throw Object.assign(new Error(msg), { status: 502 });
     }
 
@@ -564,13 +770,17 @@ export class EmailService {
     entry.status = 'SENT';
     entry.error = undefined;
     entry.messageId = info.messageId;
-    ServerStore.saveState();
+    await this.appendLog(entry);
 
-    const enq = state.enquiries.find((e) => e.id === entry.enquiryId || e.referenceNumber === entry.referenceNumber);
+    // Reflect the delivery on the enquiry (works in MySQL and JSON mode alike).
+    const enq =
+      (entry.enquiryId ? await enquiries.find(entry.enquiryId) : undefined) ||
+      (entry.referenceNumber ? await enquiries.findByReference(entry.referenceNumber) : undefined);
     if (enq) {
       enq.emailStatus = 'SENT';
       enq.emailFrom = cfg.from;
-      ServerStore.saveState();
+      enq.updatedAt = new Date().toISOString();
+      await enquiries.save(enq);
     }
 
     const { htmlBody: _h, textBody: _t, ...sanitized } = entry;
@@ -578,8 +788,11 @@ export class EmailService {
   }
 
   static async retryQueuedEmails(): Promise<{ attempted: number; sent: number; failed: number }> {
-    const state = ServerStore.getState();
-    const targets = state.emailLogs.filter((l) => l.status === 'QUEUED_NO_SMTP' || l.status === 'FAILED');
+    const [queued, failedLogs] = await Promise.all([
+      records.emailLogs.list({ status: 'QUEUED_NO_SMTP' }),
+      records.emailLogs.list({ status: 'FAILED' })
+    ]);
+    const targets = [...queued, ...failedLogs] as EmailLogEntry[];
     let sent = 0;
     let failed = 0;
     for (const entry of targets) {

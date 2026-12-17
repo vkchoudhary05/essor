@@ -2,7 +2,7 @@ import { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { db, isMySqlConnected } from '../config/database';
 import { ServerStore, ServerState } from '../store';
 
-export type EntityType = 'users' | 'organizations' | 'visits' | 'capas' | 'sessions' | 'certificates' | 'services' | 'courses' | 'enquiries' | 'cms' | 'audit_logs' | 'documents' | 'notifications';
+export type EntityType = 'users' | 'organizations' | 'visits' | 'capas' | 'sessions' | 'certificates' | 'services' | 'courses' | 'enquiries' | 'cms' | 'audit_logs' | 'documents' | 'notifications' | 'email_logs';
 type StoredRecord<T> = RowDataPacket & { id: string; payload: T; };
 
 function clone<T>(value: T): T {
@@ -23,6 +23,9 @@ function getStoreCollection(state: ServerState, entityType: EntityType): any[] {
     case 'audit_logs': return state.auditLogs;
     case 'documents': return state.documents;
     case 'notifications': return state.notifications;
+    case 'email_logs':
+      if (!Array.isArray(state.emailLogs)) state.emailLogs = [];
+      return state.emailLogs;
     case 'cms': return [{ id: 'global', ...state.cms }];
   }
 }
@@ -60,6 +63,27 @@ export class MySqlRecordRepository<T extends { id: string }> {
     const [rows] = await this.pool.execute<StoredRecord<T>[]>('SELECT id, payload FROM platform_records WHERE entity_type = ? AND id = ?', [this.entityType, id]);
     const row = rows[0];
     return row ? (typeof row.payload === 'string' ? JSON.parse(row.payload) as T : row.payload) : undefined;
+  }
+
+  /**
+   * Finds records whose top-level JSON field equals a value (case-insensitive).
+   * In MySQL the filter runs in the database, so the whole collection is never loaded.
+   * Field names are restricted to identifiers because they are interpolated into a JSON path.
+   */
+  async findByField(field: string, value: string, limit = 1): Promise<T[]> {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(field)) throw new Error('Invalid field name');
+    const needle = String(value).trim().toLowerCase();
+    if (!isMySqlConnected()) {
+      const state = ServerStore.getState();
+      return clone(getStoreCollection(state, this.entityType)
+        .filter((item: any) => String(item?.[field] ?? '').trim().toLowerCase() === needle)
+        .slice(0, limit)) as T[];
+    }
+    const [rows] = await this.pool.query<StoredRecord<T>[]>(
+      `SELECT id, payload FROM platform_records WHERE entity_type = ? AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.${field}'))) = ? ORDER BY updated_at DESC LIMIT ?`,
+      [this.entityType, needle, Math.max(1, Math.floor(limit))]
+    );
+    return rows.map((row) => typeof row.payload === 'string' ? JSON.parse(row.payload) as T : row.payload);
   }
 
   async save(value: T, meta: { organizationId?: string; email?: string; status?: string } = {}, connection?: PoolConnection): Promise<T> {
@@ -121,5 +145,6 @@ export const records = {
   cms: new MySqlRecordRepository<any>('cms'),
   auditLogs: new MySqlRecordRepository<any>('audit_logs'),
   documents: new MySqlRecordRepository<any>('documents'),
-  notifications: new MySqlRecordRepository<any>('notifications')
+  notifications: new MySqlRecordRepository<any>('notifications'),
+  emailLogs: new MySqlRecordRepository<any>('email_logs')
 };

@@ -1,6 +1,9 @@
 import { records } from '../repositories/mysql-record.repository';
 import { enquiries as enquiryRepo } from '../repositories/enquiry.repository';
+import { isStaff, tenantListOptions } from '../middlewares/authorization.middleware';
 import { User } from '../types';
+import { CertificateService } from './certificate.service';
+import { TrainingService } from './training.service';
 
 export interface DashboardStats {
   totalOrgs: number;
@@ -18,13 +21,14 @@ export interface DashboardStats {
 
 export class StatsService {
   static async getDashboardStats(actor: User): Promise<DashboardStats> {
-    const orgs = await records.organizations.list(actor.organizationId ? { organizationId: actor.organizationId } : {});
-    const [visits, sessions, certs, capas, enquiries] = await Promise.all([
-      records.visits.list(actor.organizationId ? { organizationId: actor.organizationId } : {}),
-      records.sessions.list(actor.organizationId ? { organizationId: actor.organizationId } : {}),
-      records.certificates.list(),
-      records.capas.list(actor.organizationId ? { organizationId: actor.organizationId } : {}),
-      actor.organizationId ? Promise.resolve([]) : enquiryRepo.list()
+    const scope = tenantListOptions(actor);
+    const [orgs, visits, capas, sessions, certs, enquiries] = await Promise.all([
+      scope ? (scope.organizationId ? records.organizations.find(scope.organizationId).then((o) => (o ? [o] : [])) : records.organizations.list()) : Promise.resolve([]),
+      scope ? records.visits.list(scope) : Promise.resolve([]),
+      scope ? records.capas.list(scope) : Promise.resolve([]),
+      TrainingService.getAllSessions(actor),
+      CertificateService.getAllCertificates(actor),
+      isStaff(actor) && !actor.organizationId ? enquiryRepo.list() : Promise.resolve([])
     ]);
 
     return {
@@ -34,7 +38,7 @@ export class StatsService {
       visitsAwaitingReview: visits.filter((v: any) => v.status === 'SUBMITTED_FOR_REVIEW').length,
       scheduledSessions: sessions.filter((s: any) => ['PUBLISHED', 'IN_PROGRESS'].includes(s.status)).length,
       pendingApprovals: sessions.reduce(
-        (n: number, s: any) => n + s.enrollments.filter((e: any) => e.completionStatus === 'SUBMITTED_FOR_APPROVAL').length,
+        (n: number, s: any) => n + (s.enrollments || []).filter((e: any) => e.completionStatus === 'SUBMITTED_FOR_APPROVAL').length,
         0
       ),
       issuedCerts: certs.filter((c: any) => c.status === 'ISSUED').length,

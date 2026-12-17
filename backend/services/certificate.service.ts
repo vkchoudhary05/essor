@@ -1,16 +1,43 @@
 import { records } from '../repositories/mysql-record.repository';
 import { AuditLogService } from './auditLog.service';
-import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
+import { assertOrganizationAccess, isCrossTenant } from '../middlewares/authorization.middleware';
 import { Certificate, Organization, User } from '../types';
+
+/** Minimum characters for the public name/organization search, to prevent listing everyone. */
+const MIN_PUBLIC_SEARCH_LENGTH = 3;
+
+/**
+ * Certificate fields that may be shown to anonymous visitors.
+ * Excludes the participant's email, internal IDs and the full verification token
+ * (the printed certificate only carries its first 16 characters).
+ */
+export type PublicCertificate = Omit<Certificate, 'participantEmail' | 'participantId' | 'sessionId' | 'courseId' | 'pdfStorageKey'>;
+
+function toPublicCertificate(c: Certificate): PublicCertificate {
+  const { participantEmail: _e, participantId: _p, sessionId: _s, courseId: _c, pdfStorageKey: _k, ...rest } = c;
+  return { ...rest, verificationToken: (c.verificationToken || '').slice(0, 16) };
+}
 
 export class CertificateService {
   static async getAllCertificates(actor?: User): Promise<Certificate[]> {
-    const all = (await records.certificates.list()) as Certificate[];
-    if (!actor) return all;
+    if (!actor) return [];
+    const ownEmail = actor.email.toLowerCase();
 
     if (actor.role === 'PARTICIPANT') {
-      return all.filter((c) => c.participantEmail.toLowerCase() === actor.email.toLowerCase());
+      // A student's certificates: everything issued to their email, plus anything linked to
+      // their account id (e.g. issued before they changed the email on their profile).
+      const [byEmail, byId] = await Promise.all([
+        records.certificates.findByField('participantEmail', ownEmail, 500),
+        actor.id ? records.certificates.findByField('participantId', actor.id, 500) : Promise.resolve([]),
+      ]);
+      const merged = new Map<string, Certificate>();
+      for (const cert of [...byEmail, ...byId] as Certificate[]) merged.set(cert.id || cert.certificateNumber, cert);
+      return [...merged.values()].sort(
+        (a, b) => new Date(b.issueDate || 0).getTime() - new Date(a.issueDate || 0).getTime()
+      );
     }
+
+    const all = (await records.certificates.list()) as Certificate[];
 
     if (actor.organizationId) {
       const org = (await records.organizations.find(actor.organizationId)) as Organization | undefined;
@@ -19,11 +46,14 @@ export class CertificateService {
         (c) =>
           (orgNameLower && c.organizationName?.toLowerCase() === orgNameLower) ||
           c.organizationName === actor.organizationId ||
-          c.participantEmail.toLowerCase() === actor.email.toLowerCase()
+          c.participantEmail.toLowerCase() === ownEmail
       );
     }
 
-    return all;
+    if (isCrossTenant(actor)) return all;
+
+    // Client users without an organization only see certificates issued to themselves.
+    return all.filter((c) => c.participantEmail.toLowerCase() === ownEmail);
   }
 
   static async searchPublicCertificates(query: string): Promise<Array<{
@@ -37,35 +67,39 @@ export class CertificateService {
     status: string;
   }>> {
     const clean = query.trim().toLowerCase();
-    if (!clean) return [];
-    const all = (await records.certificates.list()) as Certificate[];
-    return all
-      .filter((c) =>
-        [c.certificateNumber, c.participantName, c.organizationName, c.courseTitle]
-          .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(clean))
-      )
-      .slice(0, 10)
-      .map((c) => ({
-        id: c.id,
-        certificateNumber: c.certificateNumber,
-        participantName: c.participantName,
-        organizationName: c.organizationName,
-        courseTitle: c.courseTitle,
-        issueDate: c.issueDate,
-        durationHours: c.durationHours,
-        status: c.status
-      }));
+    if (clean.length < MIN_PUBLIC_SEARCH_LENGTH) return [];
+
+    // An exact certificate number is the common case: look it up directly.
+    const exact = (await records.certificates.findByField('certificateNumber', clean)) as Certificate[];
+    const matches = exact.length
+      ? exact
+      : ((await records.certificates.list()) as Certificate[]).filter((c) =>
+          [c.certificateNumber, c.participantName, c.organizationName, c.courseTitle]
+            .filter(Boolean)
+            .some((field) => String(field).toLowerCase().includes(clean))
+        );
+
+    return matches.slice(0, 10).map((c) => ({
+      id: c.id,
+      certificateNumber: c.certificateNumber,
+      participantName: c.participantName,
+      organizationName: c.organizationName,
+      courseTitle: c.courseTitle,
+      issueDate: c.issueDate,
+      durationHours: c.durationHours,
+      status: c.status
+    }));
   }
 
-  static async verifyCertificate(certNumber: string): Promise<{ valid: boolean; certificate?: Certificate }> {
-    const all = (await records.certificates.list()) as Certificate[];
-    const certificate = all.find((c) => c.certificateNumber.toLowerCase() === certNumber.trim().toLowerCase());
+  static async verifyCertificate(certNumber: string): Promise<{ valid: boolean; certificate?: PublicCertificate }> {
+    const clean = (certNumber || '').trim();
+    if (!clean) return { valid: false };
+    const [certificate] = (await records.certificates.findByField('certificateNumber', clean)) as Certificate[];
     if (!certificate) return { valid: false };
     certificate.verificationCount = (certificate.verificationCount || 0) + 1;
     certificate.updatedAt = new Date().toISOString();
     await records.certificates.save(certificate, { status: certificate.status });
-    return { valid: certificate.status === 'ISSUED', certificate };
+    return { valid: certificate.status === 'ISSUED', certificate: toPublicCertificate(certificate) };
   }
 
   static async revokeCertificate(id: string, reason: string, actor: User): Promise<Certificate> {

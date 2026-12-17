@@ -11,7 +11,7 @@ export class EnquiryController {
   }
 
   static async getEmailLogs(_req: AuthenticatedRequest, res: Response): Promise<void> {
-    res.json(EmailService.getEmailLogs());
+    res.json(await EmailService.getEmailLogs());
   }
 
   static async getSmtpStatus(_req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -29,7 +29,9 @@ export class EnquiryController {
   }
 
   static async create(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const result = await EnquiryService.createEnquiry(req.body);
+    // Public form: reference numbers and internal flags are always assigned by the server.
+    const { referenceNumber: _ref, skipAutoEmail: _skip, ...payload } = (req.body || {}) as Record<string, unknown>;
+    const result = await EnquiryService.createEnquiry(payload);
     res.status(201).json(result);
   }
 

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { TrainingSession, User, TrainingCourse, Organization, Certificate } from '../../types';
 import { BackendApiService } from '../../services/api';
-import { PDFGeneratorService } from '../../services/pdfGenerator';
+import { PDFGeneratorService, getCertificateFileName } from '../../services/pdfGenerator';
 
 interface AdminSessionsProps {
   currentUser: User;
@@ -166,7 +166,7 @@ export const AdminSessions: React.FC<AdminSessionsProps> = ({ currentUser, onRef
     setIsGeneratingCert(certNumber);
     try {
       const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
-      pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
+      pdf.save(getCertificateFileName(cert));
       showToast('Certificate PDF generated successfully');
     } catch {
       showToast('Error generating PDF');

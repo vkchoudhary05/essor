@@ -90,4 +90,25 @@ export class TrainingController {
     const bookings = await TrainingService.getStudentBookings(actor);
     res.json(bookings);
   }
+
+  // ---- Online training desk (admin) ----
+  static async listAdminBookings(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    const [bookings, liveClasses] = await Promise.all([TrainingService.listBookingsForAdmin(), TrainingService.listLiveClasses()]);
+    res.json({ bookings, liveClasses });
+  }
+
+  static async saveLiveClass(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const { notify, ...liveClass } = req.body || {};
+    const result = await TrainingService.saveLiveClass(req.params.courseId, liveClass, notify === true, getActor(req));
+    res.json(result);
+  }
+
+  static async markBookingPaid(req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.json(await TrainingService.markBookingPaid(req.params.reference, getActor(req)));
+  }
+
+  static async issueBookingCertificate(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const base = process.env.PUBLIC_SITE_URL?.trim() || process.env.APP_URL?.trim() || 'https://www.essorcompliance.com';
+    res.json(await TrainingService.issueCertificateForBooking(req.params.reference, getActor(req), base));
+  }
 }

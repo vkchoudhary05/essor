@@ -13,6 +13,29 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
+      // Never let two copies of React load (that causes "Invalid hook call").
+      dedupe: ['react', 'react-dom'],
+    },
+    optimizeDeps: {
+      // Many pages are lazy-loaded. Scan all of them at startup so Vite pre-bundles every
+      // library up front, instead of re-bundling mid-session when a page is first opened.
+      // The backend runs Vite without HMR, so the browser would never be told to reload and
+      // would mix old and new copies of React.
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'motion/react',
+        'lucide-react',
+        'gsap',
+        'gsap/ScrollTrigger',
+        'lenis',
+        'jspdf',
+        'qrcode',
+      ],
     },
     server: {
       host: '0.0.0.0',

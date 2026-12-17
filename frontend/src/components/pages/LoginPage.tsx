@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { User, UserRole } from '../../types';
 import { BackendApiService } from '../../services/api';
+import { BOOKING_EMAIL_KEY } from '../common/TrainingBookingModal';
+import { ADMIN_PANEL_ROLES, getDefaultRouteForRole } from '../../utils/portalRoutes';
 
 type PortalTab = 'STUDENT' | 'COMPANY' | 'ADMIN';
 type AuthMode = 'LOGIN' | 'REGISTER';
@@ -85,18 +87,10 @@ function getInitialTab(requestedPath?: string): PortalTab {
   return 'STUDENT';
 }
 
-function getDefaultRouteForRole(role: UserRole): string {
-  if (['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'SALES', 'CONTENT_MANAGER'].includes(role)) {
-    return '/admin';
-  }
-  if (role === 'TRAINER') return '/trainer';
-  if (role === 'AUDITOR_CONSULTANT') return '/consultant';
-  if (['CLIENT_ADMIN', 'CLIENT_STAFF'].includes(role)) return '/client';
-  return '/participant';
-}
+export { ADMIN_PANEL_ROLES, getDefaultRouteForRole };
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0C5A91] focus:ring-2 focus:ring-blue-100';
+  'w-full min-h-12 rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0C5A91] focus:ring-4 focus:ring-blue-100';
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   currentUser,
@@ -116,15 +110,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [adminEmail, setAdminEmail] = useState('');
   const [setupPassword, setSetupPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
+
+  // A student who just booked a course gets their booking email filled in for them.
+  const [bookingEmail] = useState(() => {
+    if (getInitialTab(requestedPath) !== 'STUDENT') return '';
+    try {
+      return localStorage.getItem(BOOKING_EMAIL_KEY) || sessionStorage.getItem(BOOKING_EMAIL_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   // Standard sign-in state
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(bookingEmail);
   const [password, setPassword] = useState('');
 
   // Self-registration state (Student / Company)
   const [regName, setRegName] = useState('');
   const [regOrgName, setRegOrgName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
+  const [regEmail, setRegEmail] = useState(bookingEmail);
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
 
@@ -137,8 +142,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       .then((status) => {
         if (!active) return;
         setRequiresSetup(status.requiresSetup);
-        setAdminEmail(status.defaultAdminEmail || 'iamvivekbaliyan07@gmail.com');
-        setAdminName(status.defaultAdminName || 'Vivek Baliyan');
+        // The server only shares these during first-run setup; never fall back to a real person's details.
+        setAdminEmail(status.defaultAdminEmail || '');
+        setAdminName(status.defaultAdminName || '');
       })
       .catch(() => {
         if (active) setRequiresSetup(false);
@@ -189,7 +195,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
     setSubmitting(true);
     try {
-      const user = await BackendApiService.login(email.trim(), password);
+      const user = await BackendApiService.login(email.trim(), password, portalTab);
       await onLoginSuccess(user);
       routeAfterAuth(user);
     } catch (err: any) {
@@ -250,6 +256,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         name: adminName.trim(),
         email: adminEmail.trim(),
         password: setupPassword,
+        setupToken: setupToken.trim() || undefined,
       });
       await onLoginSuccess(user);
       routeAfterAuth(user);
@@ -263,21 +270,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const activePortal = PORTAL_INFO[portalTab];
 
   return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] py-10 sm:py-14">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="min-h-screen w-full bg-[#F4F7FA] py-4 sm:py-10">
+      <div className="mx-auto max-w-5xl px-3 sm:px-6 lg:px-8 space-y-3 sm:space-y-5">
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#012B53] transition-colors cursor-pointer"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#012B53] transition-colors cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
           <span>Back to Website</span>
         </button>
 
-        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-12">
+        <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-[#012B53]/5 lg:grid-cols-12">
           {/* Left Panel: Clean Institutional Context */}
-          <div className="flex flex-col justify-between bg-[#012B53] p-7 text-white sm:p-9 lg:col-span-5">
-            <div className="space-y-6">
+          <div className="relative hidden flex-col justify-between overflow-hidden p-9 text-white lg:col-span-5 lg:flex" style={{ background: 'linear-gradient(160deg, #012B53 0%, #0C5A91 70%, #2E6B1F 140%)' }}>
+            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#75B72B]/25 blur-3xl" />
+            <div className="relative space-y-6">
               <div className="inline-block rounded-xl bg-white px-3 py-2">
                 <Logo size="sm" />
               </div>
@@ -287,17 +295,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   {activePortal.icon}
                   <span>ESSOR Portal Access</span>
                 </div>
-                <h1 className="text-2xl font-bold tracking-tight text-white">
+                <h1 className="text-3xl font-black tracking-tight" style={{ color: '#FFFFFF' }}>
                   {activePortal.title}
                 </h1>
-                <p className="text-sm leading-relaxed text-slate-300">
+                <p className="text-sm leading-relaxed" style={{ color: '#DCE8F5' }}>
                   {activePortal.subtitle}
                 </p>
               </div>
 
               <ul className="space-y-3 border-t border-white/15 pt-5">
                 {activePortal.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-200">
+                  <li key={item} className="flex items-start gap-2.5 text-sm leading-relaxed" style={{ color: '#F1F5F9' }}>
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#A4D65E]" />
                     <span>{item}</span>
                   </li>
@@ -307,9 +315,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             {currentUser.id && BackendApiService.getToken() ? (
               <div className="mt-8 rounded-xl border border-white/20 bg-white/10 p-4">
-                <p className="text-xs font-semibold text-emerald-200">Active Session</p>
-                <p className="mt-0.5 truncate text-sm font-bold text-white">{currentUser.name}</p>
-                <p className="truncate text-xs text-slate-300">{currentUser.email}</p>
+                <p className="text-xs font-semibold" style={{ color: '#B7E56F' }}>Active Session</p>
+                <p className="mt-0.5 truncate text-sm font-bold" style={{ color: '#FFFFFF' }}>{currentUser.name}</p>
+                <p className="truncate text-xs" style={{ color: '#DCE8F5' }}>{currentUser.email}</p>
                 <button
                   type="button"
                   onClick={() => routeAfterAuth(currentUser)}
@@ -321,16 +329,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             ) : (
               <div className="mt-8 border-t border-white/15 pt-5 text-xs text-slate-300 space-y-1">
-                <p className="font-semibold text-white">Need assistance accessing your portal?</p>
-                <p>Student Desk: training@essorcompliance.com</p>
-                <p>Corporate Desk: business@essorcompliance.com</p>
+                <p className="font-semibold" style={{ color: '#FFFFFF' }}>Need assistance accessing your portal?</p>
+                <p style={{ color: '#DCE8F5' }}>Student Desk: training@essorcompliance.com</p>
+                <p style={{ color: '#DCE8F5' }}>Corporate Desk: business@essorcompliance.com</p>
               </div>
             )}
           </div>
 
           {/* Right Panel: Segmented Student / Company / Admin Auth */}
-          <div className="p-7 sm:p-10 lg:col-span-7 flex flex-col justify-between">
-            <div className="space-y-6">
+          <div className="p-4 sm:p-8 lg:p-10 lg:col-span-7 flex flex-col justify-between">
+            <div className="space-y-5">
+              {/* Phones and tablets: a compact brand header instead of the side panel */}
+              <div className="-mx-4 -mt-4 mb-1 px-4 pb-5 pt-4 sm:-mx-8 sm:-mt-8 sm:px-8 lg:hidden" style={{ background: 'linear-gradient(135deg, #012B53 0%, #0C5A91 100%)' }}>
+                <div className="inline-block rounded-lg bg-white px-2.5 py-1.5">
+                  <Logo size="sm" />
+                </div>
+                <p className="mt-3 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[.16em]" style={{ color: '#A4D65E' }}>
+                  {activePortal.icon} {activePortal.label} portal
+                </p>
+                <p className="mt-1 text-xl font-black" style={{ color: '#FFFFFF' }}>{activePortal.title}</p>
+                <p className="mt-1 text-sm" style={{ color: '#CFE3F3' }}>{activePortal.subtitle}</p>
+              </div>
               {/* 3-Portal Switcher */}
               <div>
                 <p className="text-xs font-semibold text-slate-500 mb-2">Select Portal</p>
@@ -344,9 +363,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         role="tab"
                         aria-selected={active}
                         onClick={() => switchPortalTab(tab)}
-                        className={`rounded-lg py-2.5 px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`min-h-11 rounded-lg px-2 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-white text-[#012B53] shadow-xs'
+                            ? 'bg-[#012B53] text-white shadow-sm'
                             : 'text-slate-600 hover:text-[#012B53]'
                         }`}
                       >
@@ -360,7 +379,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               {/* Header & Sign In / Register Toggle */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                 <div>
-                  <h2 className="text-lg font-bold text-[#012B53]">
+                  <h2 className="text-xl font-black text-[#012B53]">
                     {portalTab === 'ADMIN'
                       ? requiresSetup
                         ? 'Initialize Primary Admin'
@@ -369,7 +388,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         ? `Create ${PORTAL_INFO[portalTab].label} Account`
                         : `${PORTAL_INFO[portalTab].label} Sign In`}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-sm text-slate-500 mt-0.5">
                     {portalTab === 'ADMIN'
                       ? requiresSetup
                         ? 'Set a password to claim the primary administrator workspace.'
@@ -383,27 +402,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </div>
 
                 {portalTab !== 'ADMIN' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg(null);
-                      setAuthMode((m) => (m === 'LOGIN' ? 'REGISTER' : 'LOGIN'));
-                    }}
-                    className="text-xs font-bold text-[#0C5A91] hover:text-[#012B53] underline cursor-pointer whitespace-nowrap"
-                  >
-                    {authMode === 'LOGIN'
-                      ? portalTab === 'COMPANY'
-                        ? 'Register Company'
-                        : 'Create Account'
-                      : 'Already registered? Sign In'}
-                  </button>
+                  <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 p-1 sm:w-auto" role="group" aria-label="Sign in or create an account">
+                    {(['LOGIN', 'REGISTER'] as AuthMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={authMode === mode}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setAuthMode(mode);
+                        }}
+                        className={`min-h-10 rounded-lg px-3 text-sm font-bold whitespace-nowrap cursor-pointer ${
+                          authMode === mode ? 'bg-[#75B72B] text-[#012B53]' : 'text-slate-600 hover:text-[#012B53]'
+                        }`}
+                      >
+                        {mode === 'LOGIN' ? 'Sign in' : portalTab === 'COMPANY' ? 'Register' : 'New account'}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                   <span>{errorMsg}</span>
@@ -418,7 +441,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               ) : portalTab === 'ADMIN' && requiresSetup ? (
                 <form onSubmit={handleSetupAdmin} className="space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Administrator Name</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Administrator Name</label>
                     <div className="relative">
                       <UserIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -432,7 +455,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Primary Admin Email</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Primary Admin Email</label>
                     <div className="relative">
                       <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -446,7 +469,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Password (minimum 8 characters)</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Password (minimum 8 characters)</label>
                     <div className="relative">
                       <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -462,7 +485,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -470,7 +493,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Confirm Password</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Confirm Password</label>
                     <div className="relative">
                       <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -485,10 +508,28 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
                   </div>
 
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Setup Token</label>
+                    <div className="relative">
+                      <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={setupToken}
+                        onChange={(e) => setSetupToken(e.target.value)}
+                        placeholder="ADMIN_SETUP_TOKEN from the server settings"
+                        className={inputClass}
+                      />
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Required on the live site. It is the value of ADMIN_SETUP_TOKEN in the server environment.
+                    </p>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 text-base font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     <span>{submitting ? 'Initializing Account...' : 'Initialize Admin Account'}</span>
@@ -498,12 +539,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <form onSubmit={handlePortalRegister} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className={portalTab === 'COMPANY' ? '' : 'sm:col-span-2'}>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Full Name *</label>
+                      <label className="mb-1.5 block text-sm font-semibold text-slate-700">Full Name *</label>
                       <div className="relative">
                         <UserIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <input
                           type="text"
                           required
+                          autoComplete="name"
                           value={regName}
                           onChange={(e) => setRegName(e.target.value)}
                           placeholder="Enter full name"
@@ -514,7 +556,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                     {portalTab === 'COMPANY' && (
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">Company / Plant Name *</label>
+                        <label className="mb-1.5 block text-sm font-semibold text-slate-700">Company / Plant Name *</label>
                         <div className="relative">
                           <Building2 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                           <input
@@ -532,7 +574,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                         {portalTab === 'COMPANY' ? 'Work Email *' : 'Email Address *'}
                       </label>
                       <div className="relative">
@@ -540,6 +582,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         <input
                           type="email"
                           required
+                          autoComplete="email"
+                          inputMode="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
                           placeholder="you@example.com"
@@ -549,11 +593,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mobile Number</label>
+                      <label className="mb-1.5 block text-sm font-semibold text-slate-700">Mobile Number</label>
                       <div className="relative">
                         <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <input
                           type="tel"
+                          autoComplete="tel"
+                          inputMode="tel"
                           value={regPhone}
                           onChange={(e) => setRegPhone(e.target.value)}
                           placeholder="+91 98XXX XXXXX"
@@ -564,13 +610,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Password (minimum 8 characters) *</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Password (minimum 8 characters) *</label>
                     <div className="relative">
                       <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
                         minLength={8}
+                        autoComplete="new-password"
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="Create a password"
@@ -580,7 +627,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -590,7 +637,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 text-base font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     <span>
@@ -605,7 +652,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               ) : (
                 <form onSubmit={handleFormLogin} className="space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                       {portalTab === 'COMPANY' ? 'Work Email' : portalTab === 'ADMIN' ? 'Staff / Admin Email' : 'Email Address'}
                     </label>
                     <div className="relative">
@@ -614,6 +661,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         type="email"
                         required
                         autoComplete="email"
+                        inputMode="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={
@@ -629,7 +677,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">Password</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">Password</label>
                     <div className="relative">
                       <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -645,7 +693,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -655,16 +703,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] px-5 text-base font-bold text-white transition-colors hover:bg-[#0C5A91] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     <span>{submitting ? 'Signing In...' : `Sign In to ${PORTAL_INFO[portalTab].label} Portal`}</span>
                   </button>
+                  <p className="text-center text-sm text-slate-500">
+                    Forgot your password?{' '}
+                    <a
+                      href={`mailto:${portalTab === 'COMPANY' ? 'business' : 'training'}@essorcompliance.com?subject=${encodeURIComponent('Portal password reset')}`}
+                      className="font-bold text-[#0C5A91] hover:underline"
+                    >
+                      Ask the {portalTab === 'COMPANY' ? 'business' : 'training'} desk
+                    </a>
+                  </p>
+                  {portalTab === 'STUDENT' && (
+                    <p className="rounded-xl bg-emerald-50 p-3 text-center text-sm text-emerald-900">
+                      Booked a course but no account yet?{' '}
+                      <button type="button" onClick={() => { setErrorMsg(null); setAuthMode('REGISTER'); }} className="font-bold underline cursor-pointer">
+                        Create one with the same email
+                      </button>{' '}
+                      to see your bookings and certificates.
+                    </p>
+                  )}
                 </form>
               )}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-sm text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <Award className="h-3.5 w-3.5 text-[#3E7D25]" />
                 Server-verified session

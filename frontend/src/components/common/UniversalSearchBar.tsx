@@ -397,7 +397,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="h-4 w-4 text-[#A4D65E] shrink-0" />
                 <span className="text-xs font-bold truncate">
-                  Ask Dr. Priya (Food Safety AI): &ldquo;{trimmed}&rdquo;
+                  Ask ESSOR AI: &ldquo;{trimmed}&rdquo;
                 </span>
               </div>
               <ArrowRight className="h-4 w-4 shrink-0" />

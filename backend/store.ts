@@ -525,7 +525,18 @@ export class ServerStore {
       if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
       }
-      fs.writeFileSync(STORE_FILE, JSON.stringify(this.state, null, 2), 'utf-8');
+      const contents = JSON.stringify(this.state, null, 2);
+      // Write to a temporary file and rename it over the store, so a crash or power
+      // loss mid-write can never leave a truncated (unreadable) essor_store.json.
+      const tempFile = `${STORE_FILE}.${process.pid}.tmp`;
+      fs.writeFileSync(tempFile, contents, 'utf-8');
+      try {
+        fs.renameSync(tempFile, STORE_FILE);
+      } catch {
+        // Windows can refuse the rename while another process has the file open.
+        fs.writeFileSync(STORE_FILE, contents, 'utf-8');
+        fs.rmSync(tempFile, { force: true });
+      }
     } catch (e) {
       console.error('Failed to write server store to disk', e);
     }

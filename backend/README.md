@@ -29,10 +29,10 @@ copy .env.example .env
 npm run dev
 ```
 
-The API will be live at:
-- **Base URL:** `http://localhost:5000`
-- **Health check:** `http://localhost:5000/health`
-- **API v1 Base:** `http://localhost:5000/api/v1`
+The API will be live at (unless `PORT` is set):
+- **Base URL:** `http://localhost:3000`
+- **Health check:** `http://localhost:3000/health`
+- **API v1 Base:** `http://localhost:3000/api/v1`
 
 ---
 

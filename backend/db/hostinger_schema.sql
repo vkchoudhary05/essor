@@ -1,3 +1,11 @@
+-- ############################################################################
+-- WARNING: LEGACY FILE - DO NOT RUN AGAINST A LIVE DATABASE.
+-- It DROPS and recreates tables (all data in them is lost), and its tables do not
+-- match what the application uses. The server creates and upgrades its schema
+-- automatically from backend/db/migrations/*.sql at startup; the admin
+-- "schema SQL" download returns those migrations. Kept for reference only.
+-- ############################################################################
+
 -- ============================================================================
 -- ESSOR COMPLIANCE SOLUTIONS - COMPLETE HOSTINGER MYSQL / MARIADB SCHEMA
 -- Designed for production deployment on Hostinger cPanel / hPanel phpMyAdmin

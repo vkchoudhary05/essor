@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { AuthenticatedRequest, ComplianceDocument } from '../types';
 import { records } from '../repositories/mysql-record.repository';
 import { getActor } from '../middlewares/auth.middleware';
-import { assertOrganizationAccess, requireRoles, roleGroups } from '../middlewares/authorization.middleware';
+import { assertOrganizationAccess, requireRoles, roleGroups, tenantListOptions } from '../middlewares/authorization.middleware';
 import { asyncHandler } from './async-handler';
 
 export const documentRouter = Router();
@@ -12,9 +12,12 @@ documentRouter.get(
   '/',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const actor = getActor(req);
-    const docs = (await records.documents.list(
-      actor.organizationId ? { organizationId: actor.organizationId } : {}
-    )) as ComplianceDocument[];
+    const scope = tenantListOptions(actor);
+    if (!scope) {
+      res.json([]);
+      return;
+    }
+    const docs = (await records.documents.list(scope)) as ComplianceDocument[];
     res.json(docs);
   })
 );

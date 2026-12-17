@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Award, Calendar, CheckCircle2, ChevronRight, Clock3, Flame, LayoutGrid, Mail, MessageCircle, Search, Table2, Timer, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Award, BookOpen, Calendar, CheckCircle2, ChevronRight, Clock3, Flame, GraduationCap, LayoutGrid, Mail, MessageCircle, Search, ShieldCheck, Table2, Timer, X } from 'lucide-react';
+import { BackendApiService } from '../../services/api';
 import { motion } from 'motion/react';
 import { TrainingCourse } from '../../types';
+import { AUDIT_STANDARDS } from '../../data/standardsData';
+import { getCourseStandardSlugs, groupCoursesByStandard } from '../../data/courseStandards';
+import { CertificationBadge } from '../home/CertificationBadge';
 import { CertificatePreview } from '../common/CertificatePreview';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { GuidanceModal } from '../common/GuidanceModal';
@@ -58,8 +62,25 @@ const TIER_OFFERS = [
     finalPrice: '₹4,499',
     dates: '30 Dec 2026 – 08 Jan 2027',
     accent: 'border-amber-200 bg-amber-50/70'
+  },
+  {
+    name: 'Advanced Training Courses',
+    duration: '3 Days · HACCP Level 3',
+    seats: 'New batch · limited seats',
+    original: '₹13,299',
+    offer: '40% OFF · Save ₹5,300',
+    finalPrice: '₹7,999',
+    dates: '11 Jan – 13 Jan 2027',
+    accent: 'border-violet-200 bg-violet-50/70'
   }
 ];
+
+const STANDARD_GROUP_LABEL: Record<string, string> = {
+  GFSI: 'GFSI',
+  ISO: 'ISO',
+  HYGIENE: 'Hygiene & statutory',
+  SPECIALIZED: 'Specialised & dietary',
+};
 
 function formatOfferCountdown(): string {
   const cycle = 6 * 3600;
@@ -73,6 +94,11 @@ function formatOfferCountdown(): string {
 export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [category, setCategory] = useState('ALL');
+  // Deep link from the home page standards cards: /training?standard=haccp
+  const [standardFilter, setStandardFilter] = useState<string | null>(() => {
+    const slug = new URLSearchParams(window.location.search).get('standard');
+    return slug && AUDIT_STANDARDS.some((s) => s.slug === slug) ? slug : null;
+  });
   const [viewMode, setViewMode] = useState<'CARDS' | 'SCHEDULE'>('CARDS');
   const [selected, setSelected] = useState<TrainingCourse | null>(null);
   const [booking, setBooking] = useState<TrainingCourse | null>(null);
@@ -89,10 +115,19 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
     reason?: string;
   } | null>(null);
   const catalogueRef = useRef<HTMLElement>(null);
+  const isSignedIn = !!BackendApiService.getToken();
 
   useEffect(() => {
     const id = window.setInterval(() => setCountdown(formatOfferCountdown()), 1000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!standardFilter) return;
+    // Wait for the router's scroll-to-top to finish before jumping to the filtered list.
+    const id = window.setTimeout(() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth' }), 350);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -127,12 +162,24 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
     return orderedCourses.filter(
       (c) =>
         (category === 'ALL' || c.category === category) &&
+        (!standardFilter || getCourseStandardSlugs(c).includes(standardFilter)) &&
         (!q ||
           [c.title, c.category, c.summary, c.trainingDate || '', c.duration || '', ...c.keyTopics].some((text) =>
             text.toLowerCase().includes(q)
           ))
     );
-  }, [orderedCourses, searchTerm, category]);
+  }, [orderedCourses, searchTerm, category, standardFilter]);
+
+  const standardGroups = useMemo(() => groupCoursesByStandard(orderedCourses), [orderedCourses]);
+  const activeStandard = standardFilter ? AUDIT_STANDARDS.find((s) => s.slug === standardFilter) : undefined;
+  const standardCode = (slug: string) => AUDIT_STANDARDS.find((s) => s.slug === slug)?.code || slug;
+
+  const showStandardCourses = (slug: string) => {
+    setStandardFilter(slug);
+    setCategory('ALL');
+    setSearchTerm('');
+    catalogueRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
     <div className="min-h-screen bg-[#FAFBF9] pb-12 text-neutral-900">
@@ -147,39 +194,38 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
       {paymentBanner && (
         <section className={`${WRAP} pt-4`}>
           {paymentBanner.status === 'success' ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-slate-900 shadow-xs">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-                    <CheckCircle2 className="h-5 w-5" />
+            <div className="rounded-2xl border-2 border-emerald-500 bg-white p-4 text-slate-900 shadow-md sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                    <CheckCircle2 className="h-7 w-7" />
                   </div>
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-wider text-emerald-800">
-                      PayU Payment Confirmed · Seat Registered
+                  <div className="min-w-0">
+                    <p className="text-xs font-black uppercase tracking-wider text-emerald-700">
+                      Payment successful · Seat booked
                     </p>
-                    <h2 className="mt-0.5 text-lg font-black text-[#012B53]">
+                    <h2 className="mt-0.5 text-lg font-black text-[#012B53] sm:text-xl">
                       {paymentBanner.course || 'Food Safety Training Program'}
                     </h2>
-                    <p className="mt-1 text-sm text-emerald-950">
-                      Registration <strong className="font-mono">{paymentBanner.reg}</strong>
-                      {paymentBanner.amount ? ` · Paid ${paymentBanner.amount}` : ''}
-                      {paymentBanner.txnid ? ` · PayU TXN: ${paymentBanner.txnid}` : ''}
+                    <dl className="mt-2 grid gap-x-5 gap-y-1 text-sm sm:grid-cols-3">
+                      <div><dt className="text-xs text-slate-500">Registration ID</dt><dd className="font-mono font-black break-all">{paymentBanner.reg}</dd></div>
+                      {paymentBanner.amount && <div><dt className="text-xs text-slate-500">Amount paid</dt><dd className="font-black">{paymentBanner.amount}</dd></div>}
+                      {paymentBanner.txnid && <div><dt className="text-xs text-slate-500">PayU transaction</dt><dd className="font-mono text-xs font-bold break-all">{paymentBanner.txnid}</dd></div>}
+                    </dl>
+                    <p className="mt-2 inline-flex items-start gap-1.5 text-xs text-emerald-900">
+                      <Mail className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                      {paymentBanner.mail === 'SENT'
+                        ? 'A confirmation email is on its way from training@essorcompliance.com.'
+                        : 'Your booking is saved. Our training desk will send your joining details.'}
                     </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium text-emerald-900">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5 text-emerald-700" />
-                        {paymentBanner.mail === 'SENT'
-                          ? `Confirmation email sent to ${paymentBanner.email || 'your email'} from training@essorcompliance.com`
-                          : `Confirmation receipt logged for ${paymentBanner.email || 'your account'}`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/login')}
-                        className="font-bold text-[#012B53] underline hover:text-[#0C5A91] cursor-pointer"
-                      >
-                        Open Student Portal
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <button type="button" onClick={() => onNavigate(isSignedIn ? '/participant' : '/login')} className={`${BLUE_BUTTON} px-5`}>
+                        {isSignedIn ? 'View in My Trainings' : 'Sign in / create account to track it'} <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
+                    {!isSignedIn && (
+                      <p className="mt-1.5 text-[11px] text-slate-500">Use the same email you booked with; your booking and certificate will appear there.</p>
+                    )}
                   </div>
                 </div>
                 <button
@@ -198,11 +244,18 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                 <div className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
                   <div>
-                    <p className="text-sm font-black">PayU Payment Not Completed</p>
-                    <p className="mt-1 text-xs leading-relaxed">
+                    <p className="text-base font-black">Payment not completed</p>
+                    <p className="mt-1 text-sm leading-relaxed">
                       {paymentBanner.reason || 'Your payment was cancelled or declined.'}{' '}
-                      {paymentBanner.txnid ? `(Reference: ${paymentBanner.txnid})` : ''} You can retry booking below or contact training@essorcompliance.com.
+                      {paymentBanner.txnid ? `(Reference: ${paymentBanner.txnid})` : ''} No money is taken for a failed payment. If your account was debited, it is refunded automatically by your bank, or email training@essorcompliance.com.
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                      className={`mt-3 ${BLUE_BUTTON} px-5`}
+                    >
+                      Try booking again <ArrowRight className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
                 <button
@@ -227,36 +280,44 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
           <div className="relative flex flex-col justify-between gap-5 px-4 py-5 sm:px-7 sm:py-7 lg:flex-row lg:items-center">
             <div>
               {/* Inline colours stop global CSS from hiding text on the photo */}
-              <h1 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: '#FFFFFF' }}>
-                Food safety training for students and teams
+              <h1 className="text-2xl font-black tracking-tight sm:text-4xl" style={{ color: '#FFFFFF' }}>
+                Food safety courses with a certificate
               </h1>
               <p className="mt-1.5 max-w-xl text-sm sm:text-base" style={{ color: '#E6F4EC' }}>
-                Start your food safety career or upskill your team, with certified, experienced auditors.
+                HACCP, GMP, FSSAI, ISO 22000 and more, taught by certified auditors. Book online in 2 minutes.
               </p>
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 <button
                   type="button"
                   onClick={() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-bold hover:brightness-95 ${FOCUS}`}
+                  className={`col-span-2 inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-6 text-base font-black hover:brightness-95 sm:col-span-1 ${FOCUS}`}
                   style={{ background: '#B7E56F', color: '#012B53' }}
                 >
-                  View courses <ArrowRight className="h-4 w-4" />
+                  Book a course <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(isSignedIn ? '/participant' : '/login')}
+                  className={`inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-white/50 px-4 text-sm font-bold hover:bg-white/10 ${FOCUS}`}
+                  style={{ color: '#FFFFFF' }}
+                >
+                  <GraduationCap className="h-4 w-4" /> My trainings
                 </button>
                 <button
                   type="button"
                   onClick={() => setGuidanceOpen(true)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/50 px-5 text-sm font-bold hover:bg-white/10 ${FOCUS}`}
+                  className={`inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-white/50 px-4 text-sm font-bold hover:bg-white/10 ${FOCUS}`}
                   style={{ color: '#FFFFFF' }}
                 >
-                  <MessageCircle className="h-4 w-4" /> Get guidance
+                  <MessageCircle className="h-4 w-4" /> Need help?
                 </button>
               </div>
             </div>
 
-            <ol className="hidden shrink-0 space-y-2.5 rounded-xl bg-white p-4 shadow-lg sm:block lg:w-72">
-              {['Choose your course', 'Learn with real workplace examples', 'Earn your ESSOR certificate'].map((step, i) => (
-                <li key={step} className="flex items-center gap-2.5 text-sm font-bold" style={{ color: '#012B53' }}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs" style={{ background: '#2E6B1F', color: '#FFFFFF' }}>{i + 1}</span>
+            <ol className="grid shrink-0 grid-cols-3 gap-2 rounded-xl bg-white p-3 shadow-lg lg:w-80 lg:grid-cols-1 lg:gap-2.5 lg:p-4" aria-label="How booking works">
+              {['Choose a course', 'Pay securely online', 'Attend & get certified'].map((step, i) => (
+                <li key={step} className="flex flex-col items-center gap-1.5 text-center text-xs font-bold sm:text-sm lg:flex-row lg:text-left" style={{ color: '#012B53' }}>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs" style={{ background: '#2E6B1F', color: '#FFFFFF' }}>{i + 1}</span>
                   {step}
                 </li>
               ))}
@@ -264,33 +325,6 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
           </div>
         </div>
       </header>
-
-      <section className={`${WRAP} pt-4`}>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-6">
-          <h2 className="text-xl font-black text-[#012B53] sm:text-2xl">Are you a student? Start here</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Learn the skills used on real food factory floors, even if you are just starting out.
-          </p>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-3 sm:gap-3">
-            {[
-              ['Learn the basics', 'HACCP, GMP and FSSAI explained in simple steps'],
-              ['See real practice', 'Workplace examples from audits and hygiene checks'],
-              ['Show your skills', 'Add an ESSOR certificate to your resume'],
-            ].map(([title, text]) => (
-              <li key={title} className="flex gap-2.5 rounded-xl bg-white p-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#3E7D25]" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-black text-[#012B53]">{title}</p>
-                  <p className="mt-0.5 text-sm text-slate-600">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={() => setGuidanceOpen(true)} className={`${BLUE_BUTTON} mt-4 w-full px-5 sm:w-auto`}>
-            Get student guidance <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </section>
 
       {/* Special 3-Tier Pricing & Batch Offer Strip */}
       <section className={`${WRAP} pt-4`}>
@@ -308,23 +342,26 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                 </span>
               </div>
               <h2 className="mt-2 text-lg font-black text-[#012B53] sm:text-xl">
-                ECS-Accredited Training Tracks &amp; Offer Pricing (Dec 2026 – Jan 2027)
+                Choose your level
               </h2>
             </div>
             <p className="text-xs font-semibold text-slate-600">
-              All tracks include live auditor guidance &amp; QR-verifiable ECS certificate
+              Every course includes live auditor-led training &amp; a QR-verifiable certificate
             </p>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {TIER_OFFERS.map((tier) => (
-              <div
+              <button
+                type="button"
                 key={tier.name}
+                aria-pressed={category === tier.name}
                 onClick={() => {
                   setCategory(tier.name);
+                  setStandardFilter(null);
                   catalogueRef.current?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className={`offer-sweep cursor-pointer rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-md ${tier.accent}`}
+                className={`offer-sweep text-left cursor-pointer rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-md ${FOCUS} ${tier.accent} ${category === tier.name ? 'ring-2 ring-[#012B53]' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-black uppercase tracking-wide text-[#012B53]">{tier.name}</p>
@@ -341,7 +378,10 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                     {tier.offer}
                   </span>
                 </div>
-              </div>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-black text-[#0C5A91]">
+                  See courses <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </button>
             ))}
           </div>
         </div>
@@ -395,7 +435,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
               key={c}
               type="button"
               aria-pressed={category === c}
-              onClick={() => setCategory(c)}
+              onClick={() => { setCategory(c); if (c === 'ALL') setStandardFilter(null); }}
               className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-bold ${FOCUS} ${
                 category === c ? 'border-[#012B53] bg-[#012B53] text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-[#0C5A91]'
               }`}
@@ -404,6 +444,22 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
             </button>
           ))}
         </div>
+
+        {activeStandard && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
+            <ShieldCheck className="h-4 w-4 text-[#2E6B1F]" aria-hidden="true" />
+            <span className="text-emerald-950">
+              Showing courses for <strong>{activeStandard.code}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setStandardFilter(null)}
+              className={`ml-auto inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-bold text-[#012B53] hover:bg-emerald-100 ${FOCUS}`}
+            >
+              <X className="h-3.5 w-3.5" /> Show all courses
+            </button>
+          </div>
+        )}
 
         <p aria-live="polite" className="my-3 text-sm text-slate-500">
           {filtered.length ? `${filtered.length} courses available` : 'No courses match. Try another word or choose All courses.'}
@@ -480,7 +536,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((course, index) => {
               const pricing = getCoursePricing(course);
               return (
@@ -493,7 +549,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                   className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white hover:border-[#4C8E20] hover:shadow-xl"
                 >
                   <div onClick={() => setSelected(course)} className="flex flex-1 cursor-pointer flex-col">
-                    <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
+                    <div className="relative aspect-[16/9] overflow-hidden bg-neutral-100 sm:aspect-[4/3]">
                       <img src={courseArtwork(course.category)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <span className="absolute top-2 left-2 rounded-full bg-[#012B53]/90 px-2.5 py-0.5 text-[11px] font-black text-white">
                         {course.accreditation || 'ECS'}
@@ -519,6 +575,22 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                         </p>
                       )}
                       <p className="mt-1.5 line-clamp-3 text-xs text-neutral-600 sm:text-sm">{course.summary}</p>
+                      {(() => {
+                        const slugs = getCourseStandardSlugs(course);
+                        if (!slugs.length) return null;
+                        return (
+                          <p className="mt-2 flex flex-wrap gap-1" aria-label="Relevant standards">
+                            {slugs.slice(0, 4).map((slug) => (
+                              <span key={slug} className="rounded-md border border-[#0C5A91]/15 bg-[#EAF4FB] px-1.5 py-0.5 text-[10px] font-bold text-[#0C5A91]">
+                                {standardCode(slug)}
+                              </span>
+                            ))}
+                            {slugs.length > 4 && (
+                              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">+{slugs.length - 4}</span>
+                            )}
+                          </p>
+                        );
+                      })()}
                       <div className="mt-auto pt-3 border-t border-neutral-100">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {pricing.savings > 0 && (
@@ -551,6 +623,85 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
             })}
           </div>
         )}
+      </section>
+
+      {/* Training mapped to all 17 audit standards */}
+      <section id="training-by-standard" aria-labelledby="training-by-standard-title" className={`${WRAP} pb-10`}>
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div className="max-w-2xl">
+            <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#2E6B1F]">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Training by standard
+            </p>
+            <h2 id="training-by-standard-title" className="mt-1 text-xl font-black text-[#012B53] sm:text-2xl">
+              Courses for all {AUDIT_STANDARDS.length} audit standards
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Preparing for a specific scheme? Pick it below to see every ESSOR course that builds the skills its auditors check.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('/standards')}
+            className={`self-start shrink-0 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#0C5A91] hover:text-[#012B53] hover:underline sm:self-auto ${FOCUS}`}
+          >
+            About the standards <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <ul className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {standardGroups.map(({ standard, courses: mapped }) => {
+            const active = standardFilter === standard.slug;
+            return (
+              <li key={standard.slug}>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => (active ? setStandardFilter(null) : showStandardCourses(standard.slug))}
+                  className={`group flex h-full w-full flex-col rounded-2xl border bg-white p-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${FOCUS} ${
+                    active ? 'border-[#3E7D25] ring-2 ring-[#3E7D25]/30' : 'border-slate-200 hover:border-[#0C5A91]'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <CertificationBadge badgeType={standard.badgeType} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        {STANDARD_GROUP_LABEL[standard.category] || standard.categoryLabel}
+                        {standard.gfsiBenchmarked && standard.category !== 'GFSI' ? ' · GFSI' : ''}
+                      </p>
+                      <p className="text-sm font-black leading-tight text-[#012B53]">{standard.code}</p>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-600">{standard.name}</p>
+                    </div>
+                  </div>
+
+                  <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2.5">
+                    {mapped.slice(0, 3).map((course) => (
+                      <li key={course.id} className="flex items-start gap-1.5 text-xs text-slate-700">
+                        <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-[#3E7D25]" aria-hidden="true" />
+                        <span className="line-clamp-1">{course.title.replace(/^Industry-Oriented\s+/i, '')}</span>
+                      </li>
+                    ))}
+                    {mapped.length > 3 && (
+                      <li className="pl-5 text-xs font-semibold text-slate-500">+{mapped.length - 3} more</li>
+                    )}
+                    {mapped.length === 0 && (
+                      <li className="text-xs text-slate-500">Custom in-house training on request</li>
+                    )}
+                  </ul>
+
+                  <span className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs font-black text-[#0C5A91]">
+                    <span className="inline-flex items-center gap-1">
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      {mapped.length} {mapped.length === 1 ? 'course' : 'courses'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 group-hover:underline">
+                      {active ? 'Showing below' : 'View courses'} <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="border-y border-slate-200 bg-white">
@@ -623,7 +774,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
           </div>
         );
       })()}
-      {booking && <TrainingBookingModal course={booking} onClose={() => setBooking(null)} />}
+      {booking && <TrainingBookingModal course={booking} onClose={() => setBooking(null)} onNavigate={onNavigate} />}
       {guidanceOpen && <GuidanceModal kind="student" onClose={() => setGuidanceOpen(false)} />}
     </div>
   );

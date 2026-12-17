@@ -1,47 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { EnquiryModal } from './components/common/EnquiryModal';
 import { FoodSafetyAiAdvisor } from './components/common/FoodSafetyAiAdvisor';
 
-// Public & Portal Pages
+// Main marketing pages load with the app shell; everything else is split into its own
+// chunk so public visitors don't download the admin panel, portals, or the PDF library.
 import { HomePage } from './components/pages/HomePage';
 import { AboutPage } from './components/pages/AboutPage';
 import { ServicesPage } from './components/pages/ServicesPage';
 import { ServiceDetailPage } from './components/pages/ServiceDetailPage';
 import { TrainingPage } from './components/pages/TrainingPage';
-import { DigitalCompliancePage } from './components/pages/DigitalCompliancePage';
-import { ProcessPage } from './components/pages/ProcessPage';
-import { TeamPage } from './components/pages/TeamPage';
 import { ContactPage } from './components/pages/ContactPage';
-import { LegalPage } from './components/pages/LegalPage';
-import { LoginPage } from './components/pages/LoginPage';
-import { CertificateVerifyPage } from './components/pages/CertificateVerifyPage';
-import { StandardDetailPage } from './components/pages/StandardDetailPage';
-import { StandardsDirectoryPage } from './components/pages/StandardsDirectoryPage';
-import { SearchResultsPage } from './components/pages/SearchResultsPage';
+import { LoginPage, ADMIN_PANEL_ROLES, getDefaultRouteForRole } from './components/pages/LoginPage';
 import { getStandardBySlug } from './data/standardsData';
 
+// Secondary public pages
+const DigitalCompliancePage = lazy(() => import('./components/pages/DigitalCompliancePage').then((m) => ({ default: m.DigitalCompliancePage })));
+const ProcessPage = lazy(() => import('./components/pages/ProcessPage').then((m) => ({ default: m.ProcessPage })));
+const TeamPage = lazy(() => import('./components/pages/TeamPage').then((m) => ({ default: m.TeamPage })));
+const LegalPage = lazy(() => import('./components/pages/LegalPage').then((m) => ({ default: m.LegalPage })));
+const CertificateVerifyPage = lazy(() => import('./components/pages/CertificateVerifyPage').then((m) => ({ default: m.CertificateVerifyPage })));
+const StandardDetailPage = lazy(() => import('./components/pages/StandardDetailPage').then((m) => ({ default: m.StandardDetailPage })));
+const StandardsDirectoryPage = lazy(() => import('./components/pages/StandardsDirectoryPage').then((m) => ({ default: m.StandardsDirectoryPage })));
+const SearchResultsPage = lazy(() => import('./components/pages/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
+
 // Portals
-import { ClientPortal } from './components/portals/ClientPortal';
-import { ConsultantPortal } from './components/portals/ConsultantPortal';
-import { TrainerPortal } from './components/portals/TrainerPortal';
-import { ParticipantPortal } from './components/portals/ParticipantPortal';
+const ClientPortal = lazy(() => import('./components/portals/ClientPortal').then((m) => ({ default: m.ClientPortal })));
+const ConsultantPortal = lazy(() => import('./components/portals/ConsultantPortal').then((m) => ({ default: m.ConsultantPortal })));
+const TrainerPortal = lazy(() => import('./components/portals/TrainerPortal').then((m) => ({ default: m.TrainerPortal })));
+const ParticipantPortal = lazy(() => import('./components/portals/ParticipantPortal').then((m) => ({ default: m.ParticipantPortal })));
 
 // Admin Pages
-import { AdminLayout } from './components/admin/AdminLayout';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { AdminOrganizations } from './components/admin/AdminOrganizations';
-import { AdminVisits } from './components/admin/AdminVisits';
-import { AdminSessions } from './components/admin/AdminSessions';
-import { AdminCertificates } from './components/admin/AdminCertificates';
-import { AdminCAPA } from './components/admin/AdminCAPA';
-import { AdminEnquiries } from './components/admin/AdminEnquiries';
-import { AdminServices } from './components/admin/AdminServices';
-import { AdminTraining } from './components/admin/AdminTraining';
-import { AdminContent } from './components/admin/AdminContent';
-import { AdminAuditLogs } from './components/admin/AdminAuditLogs';
-import { AdminApiDocs } from './components/admin/AdminApiDocs';
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const AdminOrganizations = lazy(() => import('./components/admin/AdminOrganizations').then((m) => ({ default: m.AdminOrganizations })));
+const AdminVisits = lazy(() => import('./components/admin/AdminVisits').then((m) => ({ default: m.AdminVisits })));
+const AdminTrainingDesk = lazy(() => import('./components/admin/AdminTrainingDesk').then((m) => ({ default: m.AdminTrainingDesk })));
+const AdminSessions = lazy(() => import('./components/admin/AdminSessions').then((m) => ({ default: m.AdminSessions })));
+const AdminCertificates = lazy(() => import('./components/admin/AdminCertificates').then((m) => ({ default: m.AdminCertificates })));
+const AdminCAPA = lazy(() => import('./components/admin/AdminCAPA').then((m) => ({ default: m.AdminCAPA })));
+const AdminEnquiries = lazy(() => import('./components/admin/AdminEnquiries').then((m) => ({ default: m.AdminEnquiries })));
+const AdminServices = lazy(() => import('./components/admin/AdminServices').then((m) => ({ default: m.AdminServices })));
+const AdminTraining = lazy(() => import('./components/admin/AdminTraining').then((m) => ({ default: m.AdminTraining })));
+const AdminContent = lazy(() => import('./components/admin/AdminContent').then((m) => ({ default: m.AdminContent })));
+const AdminAuditLogs = lazy(() => import('./components/admin/AdminAuditLogs').then((m) => ({ default: m.AdminAuditLogs })));
+const AdminApiDocs = lazy(() => import('./components/admin/AdminApiDocs').then((m) => ({ default: m.AdminApiDocs })));
+
+/** Shown while a lazily loaded screen downloads. */
+const PageLoading: React.FC = () => (
+  <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-[#0C5A91]" />
+    <span className="sr-only">Loading…</span>
+  </div>
+);
 
 // Services & Types
 import { BackendApiService } from './services/api';
@@ -125,7 +137,7 @@ export default function App() {
   const [modalPreselectedService, setModalPreselectedService] = useState<string | undefined>(undefined);
 
   // Admin Section State
-  const [adminSection, setAdminSection] = useState<'DASHBOARD' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS'>('DASHBOARD');
+  const [adminSection, setAdminSection] = useState<'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS'>('DASHBOARD');
   const [selectedEnquiryId, setSelectedEnquiryId] = useState<string | undefined>(undefined);
 
   // Synchronize browser history
@@ -282,6 +294,21 @@ export default function App() {
     loadData();
   }, []);
 
+  // The booking form can create or sign in to a student account; pick that session up here.
+  useEffect(() => {
+    const onAuthChanged = () => {
+      if (!BackendApiService.getToken()) {
+        setCurrentUser(ANONYMOUS_USER);
+        return;
+      }
+      BackendApiService.getMe()
+        .then((user) => setCurrentUser(user))
+        .catch(() => setCurrentUser(ANONYMOUS_USER));
+    };
+    window.addEventListener('essor:auth-changed', onAuthChanged);
+    return () => window.removeEventListener('essor:auth-changed', onAuthChanged);
+  }, []);
+
   const isAuthenticated = Boolean(currentUser.id && BackendApiService.getToken());
 
   const handleLogout = async () => {
@@ -310,7 +337,7 @@ export default function App() {
     if (!isAuthenticated) {
       return (
         <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A1A14]">
-          <Navbar
+          <Navbar currentUser={isAuthenticated ? currentUser : null} onLogout={handleLogout}
             currentPath={currentPath}
             onNavigate={navigateTo}
             onOpenEnquiry={handleOpenEnquiryModal}
@@ -335,7 +362,42 @@ export default function App() {
       );
     }
 
+    // The admin panel is for ESSOR staff. Clients, participants, trainers and auditors have
+    // their own portals; the server enforces this too, so this only avoids a broken screen.
+    if (!ADMIN_PANEL_ROLES.includes(currentUser.role)) {
+      const portalPath = getDefaultRouteForRole(currentUser.role);
+      return (
+        <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A1A14]">
+          <Navbar currentUser={isAuthenticated ? currentUser : null} onLogout={handleLogout} currentPath={currentPath} onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />
+          <main className="flex-1 flex items-center justify-center px-4 py-16">
+            <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+              <h1 className="text-xl font-bold text-[#012B53]">This area is for ESSOR staff</h1>
+              <p className="mt-3 text-sm text-slate-600">
+                You are signed in as {currentUser.name || currentUser.email}. Your account uses a different portal.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <button
+                  onClick={() => navigateTo(portalPath)}
+                  className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#012B53] via-[#0C5A91] to-[#4C8E20] rounded-xl shadow-md cursor-pointer"
+                >
+                  Open my portal
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#012B53] border border-slate-300 rounded-xl cursor-pointer"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          </main>
+          <Footer cms={cms} onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />
+        </div>
+      );
+    }
+
     return (
+      <Suspense fallback={<PageLoading />}>
       <AdminLayout
         currentUser={currentUser}
         activeSection={adminSection}
@@ -348,6 +410,7 @@ export default function App() {
         onLogout={handleLogout}
         unreadCount={unreadEnquiriesCount}
       >
+        <Suspense fallback={<PageLoading />}>
         {adminSection === 'DASHBOARD' && (
           <AdminDashboard
             enquiries={enquiries}
@@ -381,6 +444,8 @@ export default function App() {
             onRefresh={loadData}
           />
         )}
+
+        {adminSection === 'TRAINING_DESK' && <AdminTrainingDesk courses={courses} />}
 
         {adminSection === 'SESSIONS' && (
           <AdminSessions
@@ -437,12 +502,59 @@ export default function App() {
         {adminSection === 'API_DOCS' && (
           <AdminApiDocs />
         )}
+        </Suspense>
       </AdminLayout>
+      </Suspense>
     );
   }
 
   // Determine current public route
   let pageContent = null;
+
+  // Protected portals: sign-in required, and each portal only opens for its own kind of account
+  // (ESSOR staff may open any of them). The server enforces the same rules on every API call.
+  const loginFor = (path: string) => (
+    <LoginPage
+      currentUser={currentUser}
+      requestedPath={path}
+      onLoginSuccess={async (u) => {
+        setCurrentUser(u);
+        await loadData();
+      }}
+      onNavigate={navigateTo}
+    />
+  );
+  const protectedPortal = (path: string, allowed: UserRole[], render: () => React.ReactNode) => {
+    if (!isAuthenticated) return loginFor(path);
+    if (!allowed.includes(currentUser.role) && !ADMIN_PANEL_ROLES.includes(currentUser.role)) {
+      const own = getDefaultRouteForRole(currentUser.role);
+      return (
+        <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
+          <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <h1 className="text-xl font-bold text-[#012B53]">This page is not part of your account</h1>
+            <p className="mt-3 text-sm text-slate-600">
+              You are signed in as {currentUser.name || currentUser.email}. Open your own portal to continue.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => navigateTo(own)}
+                className="min-h-11 px-5 text-sm font-bold text-white bg-[#012B53] hover:bg-[#0C5A91] rounded-xl cursor-pointer"
+              >
+                Open my portal
+              </button>
+              <button
+                onClick={handleLogout}
+                className="min-h-11 px-5 text-sm font-bold text-[#012B53] border border-slate-300 rounded-xl cursor-pointer"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return render();
+  };
 
   if (currentPath === '/') {
     pageContent = (
@@ -592,77 +704,39 @@ export default function App() {
       />
     );
   } else if (currentPath === '/client') {
-    pageContent = isAuthenticated ? (
+    pageContent = protectedPortal('/client', ['CLIENT_ADMIN', 'CLIENT_STAFF'], () => (
       <ClientPortal
         currentUser={currentUser}
         onNavigate={navigateTo}
         onLogout={handleLogout}
       />
-    ) : (
-      <LoginPage
-        currentUser={currentUser}
-        requestedPath={currentPath}
-        onLoginSuccess={async (u) => {
-          setCurrentUser(u);
-          await loadData();
-        }}
-        onNavigate={navigateTo}
-      />
-    );
+    ));
   } else if (currentPath === '/consultant') {
-    pageContent = isAuthenticated ? (
+    pageContent = protectedPortal('/consultant', ['AUDITOR_CONSULTANT'], () => (
       <ConsultantPortal
         currentUser={currentUser}
         onNavigate={navigateTo}
         onLogout={handleLogout}
       />
-    ) : (
-      <LoginPage
-        currentUser={currentUser}
-        requestedPath={currentPath}
-        onLoginSuccess={async (u) => {
-          setCurrentUser(u);
-          await loadData();
-        }}
-        onNavigate={navigateTo}
-      />
-    );
+    ));
   } else if (currentPath === '/trainer') {
-    pageContent = isAuthenticated ? (
+    pageContent = protectedPortal('/trainer', ['TRAINER'], () => (
       <TrainerPortal
         currentUser={currentUser}
         onNavigate={navigateTo}
         onLogout={handleLogout}
       />
-    ) : (
-      <LoginPage
-        currentUser={currentUser}
-        requestedPath={currentPath}
-        onLoginSuccess={async (u) => {
-          setCurrentUser(u);
-          await loadData();
-        }}
-        onNavigate={navigateTo}
-      />
-    );
+    ));
   } else if (currentPath === '/participant') {
-    pageContent = isAuthenticated ? (
+    pageContent = protectedPortal('/participant', ['PARTICIPANT'], () => (
       <ParticipantPortal
         currentUser={currentUser}
         onNavigate={navigateTo}
         onLogout={handleLogout}
+        onProfileUpdated={(u) => setCurrentUser(u)}
+        initialTab={new URLSearchParams(currentSearch).get('tab') || undefined}
       />
-    ) : (
-      <LoginPage
-        currentUser={currentUser}
-        requestedPath={currentPath}
-        onLoginSuccess={async (u) => {
-          setCurrentUser(u);
-          await loadData();
-        }}
-        onNavigate={navigateTo}
-      />
-    );
+    ));
   } else if (currentPath === '/cookies') {
     pageContent = (
       <LegalPage
@@ -690,7 +764,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A1A14]">
       {/* Top Navigation */}
-      <Navbar
+      <Navbar currentUser={isAuthenticated ? currentUser : null} onLogout={handleLogout}
         currentPath={currentPath}
         onNavigate={navigateTo}
         onOpenEnquiry={handleOpenEnquiryModal}
@@ -698,7 +772,7 @@ export default function App() {
 
       {/* Main Page View */}
       <main className="flex-1">
-        {pageContent}
+        <Suspense fallback={<PageLoading />}>{pageContent}</Suspense>
       </main>
 
       {/* Footer */}

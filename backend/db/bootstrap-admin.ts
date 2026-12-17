@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { randomUUID } from 'crypto';
-import { db } from '../config/database';
+import { db, testDatabase } from '../config/database';
 import { records } from '../repositories/mysql-record.repository';
 import { hashPassword } from '../services/auth.service';
 import { User } from '../types';
@@ -10,6 +10,7 @@ import { User } from '../types';
  * only through environment variables and never seeds a default password.
  */
 async function bootstrap(): Promise<void> {
+  if (!(await testDatabase())) throw new Error('MySQL is not reachable. Set DB_HOST, DB_USER, DB_PASSWORD and DB_NAME first.');
   const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
   const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Platform Administrator';

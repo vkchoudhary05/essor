@@ -12,6 +12,10 @@ trainingRouter.post('/payu/failure', asyncHandler(TrainingController.handlePayuC
 trainingRouter.get('/payu/success', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.get('/payu/failure', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.get('/my-bookings', asyncHandler(TrainingController.getMyBookings));
+trainingRouter.get('/admin/bookings', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.listAdminBookings));
+trainingRouter.put('/admin/courses/:courseId/live-class', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.saveLiveClass));
+trainingRouter.post('/admin/bookings/:reference/mark-paid', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.markBookingPaid));
+trainingRouter.post('/admin/bookings/:reference/certificate', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.issueBookingCertificate));
 trainingRouter.get('/sessions', asyncHandler(TrainingController.getAllSessions));
 trainingRouter.post('/sessions', requireRoles(...roleGroups.OPERATIONS, 'TRAINER'), asyncHandler(TrainingController.upsertSession));
 trainingRouter.post('/sessions/:id/enroll', requireRoles(...roleGroups.OPERATIONS, 'TRAINER'), asyncHandler(TrainingController.enrollParticipant));

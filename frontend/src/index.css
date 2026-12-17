@@ -515,3 +515,68 @@ button[class*="bg-emerald-50"][class*="border"]:hover {
 
 
 
+
+/* ---------- Certificate verification report (print only) ---------- */
+#verify-print-report { display: none; }
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm 14mm 12mm; }
+
+  html:has(body.has-verify-report),
+  body.has-verify-report { background: #FFFFFF !important; }
+  body.has-verify-report > *:not(#verify-print-report) { display: none !important; }
+  body.has-verify-report #verify-print-report {
+    display: block !important;
+    font-family: inherit;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #1D2939;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #verify-print-report p { margin: 0; }
+  #verify-print-report .vpr-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 10px; border-bottom: 3px solid #012B53;
+  }
+  #verify-print-report .vpr-logo { height: 44px; width: auto; }
+  #verify-print-report .vpr-org { font-size: 13pt; font-weight: 900; }
+  #verify-print-report .vpr-head p:not(.vpr-org) { font-size: 8.5pt; }
+  #verify-print-report .vpr-titlebar {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    margin: 4px 0 14px; padding: 6px 0; border-bottom: 1px solid #A4D65E; font-size: 9pt;
+  }
+  #verify-print-report .vpr-title { font-size: 16pt; font-weight: 900; letter-spacing: 0.01em; }
+  #verify-print-report .vpr-result {
+    display: flex; align-items: center; gap: 14px;
+    border: 2px solid; border-radius: 8px; padding: 12px 14px; break-inside: avoid;
+  }
+  #verify-print-report .vpr-stamp {
+    flex-shrink: 0; border: 3px double; border-radius: 6px; padding: 6px 10px;
+    font-size: 13pt; font-weight: 900; letter-spacing: 0.16em; transform: rotate(-4deg);
+  }
+  #verify-print-report .vpr-result-title { font-size: 12.5pt; font-weight: 900; }
+  #verify-print-report .vpr-holder {
+    display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 14px 16px;
+    border: 1px solid #D0D5DD; border-left: 5px solid #75B72B; border-radius: 6px; break-inside: avoid;
+  }
+  #verify-print-report .vpr-label { font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; }
+  #verify-print-report .vpr-name { font-size: 18pt; font-weight: 900; line-height: 1.2; }
+  #verify-print-report .vpr-course { font-size: 12pt; font-weight: 800; }
+  #verify-print-report .vpr-qr { text-align: center; font-size: 7.5pt; }
+  #verify-print-report .vpr-qr img { width: 30mm; height: 30mm; display: block; }
+  #verify-print-report .vpr-section {
+    margin: 16px 0 6px; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 0.14em;
+  }
+  #verify-print-report .vpr-table { width: 100%; border-collapse: collapse; break-inside: avoid; }
+  #verify-print-report .vpr-table th,
+  #verify-print-report .vpr-table td {
+    border: 1px solid #E4E7EC; padding: 5px 9px; text-align: left; vertical-align: top;
+  }
+  #verify-print-report .vpr-table th { width: 34%; font-weight: 700; background: #F8FAFC; }
+  #verify-print-report .vpr-table td { font-weight: 700; }
+  #verify-print-report .vpr-note { margin-top: 14px; }
+  #verify-print-report .vpr-foot {
+    margin-top: 18px; padding-top: 8px; border-top: 1px solid #D0D5DD; font-size: 8pt; break-inside: avoid;
+  }
+}

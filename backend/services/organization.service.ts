@@ -1,12 +1,18 @@
 import { randomUUID } from 'crypto';
 import { records } from '../repositories/mysql-record.repository';
 import { AuditLogService } from './auditLog.service';
-import { assertOrganizationAccess } from '../middlewares/authorization.middleware';
+import { assertOrganizationAccess, tenantListOptions } from '../middlewares/authorization.middleware';
 import { Organization, ClientSite, User } from '../types';
 
 export class OrganizationService {
   static async getAllOrganizations(actor: User): Promise<Organization[]> {
-    const values = await records.organizations.list(); return actor.organizationId ? values.filter((value: Organization) => value.id === actor.organizationId) : values;
+    const scope = tenantListOptions(actor);
+    if (!scope) return [];
+    if (scope.organizationId) {
+      const own = (await records.organizations.find(scope.organizationId)) as Organization | undefined;
+      return own ? [own] : [];
+    }
+    return records.organizations.list();
   }
   static async upsertOrganization(org: Organization, actor: User): Promise<Organization> {
     if (!org.id || !org.legalName || !org.code) throw Object.assign(new Error('Organization id, legal name, and code are required'), { status: 400 });

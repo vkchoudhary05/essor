@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { User, Organization, CompanyVisit, CorrectiveAction, Certificate, ComplianceDocument } from '../../types';
 import { BackendApiService } from '../../services/api';
-import { PDFGeneratorService } from '../../services/pdfGenerator';
+import { PDFGeneratorService, getCertificateFileName } from '../../services/pdfGenerator';
 
 interface ClientPortalProps {
   currentUser: User;
@@ -112,7 +112,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
     setIsDownloading(true);
     try {
       const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
-      pdf.save(`${cert.certificateNumber}_Certificate.pdf`);
+      pdf.save(getCertificateFileName(cert));
       showToast('Certificate downloaded successfully');
     } catch (e) {
       showToast('Failed to download certificate');

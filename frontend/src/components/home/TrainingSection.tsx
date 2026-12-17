@@ -424,7 +424,7 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
       </div>
 
       {bookingCourse && (
-        <TrainingBookingModal course={bookingCourse} onClose={() => setBookingCourse(null)} />
+        <TrainingBookingModal course={bookingCourse} onClose={() => setBookingCourse(null)} onNavigate={onNavigate} />
       )}
     </section>
   );

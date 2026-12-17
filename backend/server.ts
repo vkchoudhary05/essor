@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -11,6 +12,7 @@ import { testDatabase } from './config/database';
 import { apiRateLimit } from './middlewares/rateLimit.middleware';
 import { securityHeaders } from './middlewares/security.middleware';
 import { runMigrations } from './db/migrate';
+import { checkAuthConfiguration } from './services/auth.service';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -19,6 +21,10 @@ const frontendRoot = path.resolve(rootDir, 'frontend');
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  // Behind Hostinger's reverse proxy every request would otherwise appear to come from
+  // the proxy, so all visitors would share one rate-limit bucket.
+  app.set('trust proxy', config.trustProxy);
+  checkAuthConfiguration();
   app.use(securityHeaders);
 
   // Basic Body Parsing
@@ -61,7 +67,8 @@ async function startServer() {
 
   // Request Logging
   app.use(requestLogger);
-  app.use(config.apiPrefix, apiRateLimit);
+  // '/api' also covers '/api/v1', so both mounts of the API share one limit.
+  app.use('/api', apiRateLimit);
 
   // Top-level Health Check
   app.get('/health', (_req, res) => {
@@ -99,10 +106,25 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(frontendRoot, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
+    const indexFile = path.resolve(distDir, 'index.html');
+    if (fs.existsSync(indexFile)) {
+      // Vite fingerprints files in /assets, so they can be cached for a long time.
+      app.use(
+        '/assets',
+        express.static(path.resolve(distDir, 'assets'), { maxAge: '365d', immutable: true, fallthrough: false })
+      );
+      app.use(express.static(distDir, { maxAge: '1h' }));
+      app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(indexFile);
+      });
+    } else {
+      // API-only deployment (for example api.essorcompliance.com): no frontend build to serve.
+      console.warn(`[ESSOR Platform] No frontend build at ${distDir}; serving the API only.`);
+      app.get('/', (_req, res) => {
+        res.json({ service: config.serviceName, api: config.apiPrefix });
+      });
+    }
   }
 
   // Centralized Error Handler

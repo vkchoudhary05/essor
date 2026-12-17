@@ -16,13 +16,14 @@ import {
   Calendar,
   Award,
   Server,
-  LogOut
+  LogOut,
+  Video,
 } from 'lucide-react';
 import { User, UserRole } from '../../types';
 
 interface AdminLayoutProps {
   currentUser: User;
-  activeSection: 'DASHBOARD' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS';
+  activeSection: 'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS';
   onSelectSection: (section: any) => void;
   onRoleChange: (role: UserRole) => void;
   onExitAdmin: () => void;
@@ -45,6 +46,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
   const navItems = [
     { id: 'DASHBOARD', label: 'Operations Dashboard', icon: LayoutDashboard },
+    { id: 'TRAINING_DESK', label: 'Online Training Desk', icon: Video },
     { id: 'ORGANIZATIONS', label: 'Client Orgs & Sites', icon: Building2 },
     { id: 'VISITS', label: 'Company Visits & Audits', icon: FileCheck },
     { id: 'CAPA', label: 'Corrective Actions (CAPA)', icon: AlertTriangle },

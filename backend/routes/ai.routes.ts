@@ -33,16 +33,16 @@ aiRouter.post('/query', async (req: Request, res: Response) => {
       answer,
       timestamp: new Date().toISOString(),
       advisor: {
-        name: 'Dr. Priya Sharma',
-        title: 'Lead Food Safety Specialist & Auditor',
-        avatar: '/src/assets/images/young_woman_advisor_1792303487989.jpg'
+        name: 'ESSOR Compliance Assistant',
+        title: 'AI assistant for food safety, FSSAI & audits',
+        avatar: null
       }
     });
   } catch (err: any) {
     console.error('[AI Route] Error handling query:', err);
     return res.status(500).json({ 
       error: 'Failed to process AI query',
-      message: err.message || 'Unknown error' 
+      message: 'The advisor is temporarily unavailable. Please try again in a moment.'
     });
   }
 });
@@ -53,6 +53,7 @@ aiRouter.get('/conversations/:conversationId', async (req: Request, res: Respons
     const messages = await getChatMessages(req.params.conversationId);
     return res.json({ success: true, messages });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve conversation', message: err.message || 'Unknown error' });
+    console.error('[AI Route] Error loading conversation:', err);
+    return res.status(500).json({ error: 'Failed to retrieve conversation' });
   }
 });

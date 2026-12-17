@@ -21,6 +21,12 @@ export interface User {
   avatarUrl?: string;
   phone?: string;
   lastLoginAt?: string;
+  /** Learner profile, used to prefill course bookings. */
+  educationBackground?: string;
+  country?: string;
+  city?: string;
+  collegeOrCompany?: string;
+  designation?: string;
 }
 
 export type AdminUser = User;
@@ -85,6 +91,43 @@ export interface ParticipantEnrollment {
   certificateId?: string;
   certificateNumber?: string;
   enrolledAt: string;
+}
+
+/** A student's course booking, as returned by GET /training/my-bookings. */
+export interface StudentBooking {
+  id: string;
+  registrationNumber: string;
+  courseId?: string;
+  courseTitle: string;
+  trainingDate?: string;
+  duration?: string;
+  amountLabel?: string;
+  paymentMode?: 'PAYU' | 'RESERVATION';
+  transactionId?: string;
+  status: 'PAID' | 'RESERVED' | 'PENDING_PAYMENT' | 'PAYMENT_FAILED';
+  emailStatus?: string;
+  createdAt: string;
+  message: string;
+  /** Zoom class details; only present on the student's own paid bookings. */
+  liveClass?: LiveClassInfo;
+}
+
+export interface LiveClassInfo {
+  joinUrl: string;
+  meetingId?: string;
+  passcode?: string;
+  classTime?: string;
+  notes?: string;
+}
+
+/** A booking as the admin training desk sees it. */
+export interface AdminTrainingBooking extends StudentBooking {
+  studentName: string;
+  studentEmail: string;
+  studentPhone?: string;
+  organization?: string;
+  certificateNumber?: string;
+  certificateId?: string;
 }
 
 export interface TrainingSession {
