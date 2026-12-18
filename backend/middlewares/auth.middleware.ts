@@ -11,6 +11,8 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
     req.path === '/openapi.json' ||
     req.path === '/auth/login' ||
     req.path === '/auth/register' ||
+    req.path === '/auth/forgot-password' ||
+    req.path === '/auth/reset-password' ||
     req.path === '/auth/setup-status' ||
     req.path === '/auth/setup-admin' ||
     (req.path === '/enquiries' && req.method === 'POST') ||
@@ -21,6 +23,7 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
     (req.path === '/certificates/search' && req.method === 'GET') ||
     (req.path === '/certificates/verify' && req.method === 'GET') ||
     req.path.startsWith('/certificates/verify/') ||
+    (req.path === '/certificates/download' && req.method === 'POST') ||
     req.path.startsWith('/ai/') ||
     req.path.startsWith('/guidance/') ||
     req.path === '/training/registrations/order' ||

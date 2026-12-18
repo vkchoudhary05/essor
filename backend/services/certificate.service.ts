@@ -1,7 +1,9 @@
+import { timingSafeEqual } from 'crypto';
 import { records } from '../repositories/mysql-record.repository';
 import { AuditLogService } from './auditLog.service';
 import { assertOrganizationAccess, isCrossTenant } from '../middlewares/authorization.middleware';
 import { Certificate, Organization, User } from '../types';
+import { withOfficialSignatory } from './certificateSignatory';
 
 /** Minimum characters for the public name/organization search, to prevent listing everyone. */
 const MIN_PUBLIC_SEARCH_LENGTH = 3;
@@ -13,13 +15,28 @@ const MIN_PUBLIC_SEARCH_LENGTH = 3;
  */
 export type PublicCertificate = Omit<Certificate, 'participantEmail' | 'participantId' | 'sessionId' | 'courseId' | 'pdfStorageKey'>;
 
-function toPublicCertificate(c: Certificate): PublicCertificate {
+/** What the private download link returns: enough to draw the PDF, without email or account ids. */
+/** Private download link for the certificate email: the verify page plus the certificate's key. */
+export function certificateDownloadUrl(baseUrl: string, certificateNumber: string, verificationToken: string): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  return `${base}/verify-certificate?cert=${encodeURIComponent(certificateNumber)}&key=${encodeURIComponent(verificationToken)}`;
+}
+
+export type DownloadableCertificate = Omit<Certificate, 'participantEmail' | 'participantId' | 'pdfStorageKey'>;
+
+function toPublicCertificate(cert: Certificate): PublicCertificate {
+  const c = withOfficialSignatory(cert);
   const { participantEmail: _e, participantId: _p, sessionId: _s, courseId: _c, pdfStorageKey: _k, ...rest } = c;
   return { ...rest, verificationToken: (c.verificationToken || '').slice(0, 16) };
 }
 
 export class CertificateService {
   static async getAllCertificates(actor?: User): Promise<Certificate[]> {
+    // Every certificate is shown with the academy's official signatory (see certificateSignatory.ts).
+    return (await this.getAllCertificatesRaw(actor)).map(withOfficialSignatory);
+  }
+
+  private static async getAllCertificatesRaw(actor?: User): Promise<Certificate[]> {
     if (!actor) return [];
     const ownEmail = actor.email.toLowerCase();
 
@@ -102,6 +119,24 @@ export class CertificateService {
     return { valid: certificate.status === 'ISSUED', certificate: toPublicCertificate(certificate) };
   }
 
+  /**
+   * Download without an account: the certificate email carries a private link with the
+   * certificate's full verification token as its key (the printed certificate and the public
+   * verify page only ever show its first characters). Number + full key = the holder.
+   */
+  static async getCertificateForDownload(certNumber: string, key: string): Promise<DownloadableCertificate | null> {
+    const number = (certNumber || '').trim();
+    const given = (key || '').trim();
+    if (!number || given.length < 20 || given.length > 200) return null;
+    const [certificate] = (await records.certificates.findByField('certificateNumber', number)) as Certificate[];
+    if (!certificate || certificate.status !== 'ISSUED' || !certificate.verificationToken) return null;
+    const expected = Buffer.from(certificate.verificationToken);
+    const actual = Buffer.from(given);
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
+    const { participantEmail: _e, participantId: _p, pdfStorageKey: _k, ...rest } = withOfficialSignatory(certificate);
+    return rest;
+  }
+
   static async revokeCertificate(id: string, reason: string, actor: User): Promise<Certificate> {
     if (!reason?.trim()) throw Object.assign(new Error('A revocation reason is required'), { status: 400 });
     const certificate = (await records.certificates.find(id)) as Certificate | undefined;
@@ -121,6 +156,6 @@ export class CertificateService {
     certificate.updatedAt = new Date().toISOString();
     await records.certificates.save(certificate, { status: certificate.status });
     await AuditLogService.log(actor, 'REVOKE', 'CERTIFICATE', id, `Revoked certificate ${certificate.certificateNumber}`);
-    return certificate;
+    return withOfficialSignatory(certificate);
   }
 }

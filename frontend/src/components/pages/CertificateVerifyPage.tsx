@@ -31,6 +31,8 @@ import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
 
 interface CertificateVerifyPageProps {
   initialCertNumber?: string;
+  /** Private key from the certificate email link: lets the holder download without signing in. */
+  downloadKey?: string;
   onNavigate: (path: string) => void;
 }
 
@@ -44,7 +46,7 @@ const SAMPLE_CERTIFICATE: Certificate = {
   id: 'sample', certificateNumber: SAMPLE, verificationToken: '', participantId: '', participantEmail: '',
   participantName: 'Swati Kulkarni (sample)', courseTitle: 'Industry-Oriented Traceability & Product Recall',
   courseId: '', sessionId: '', completionDate: '2026-11-05', issueDate: '2026-11-05', durationHours: 16,
-  issuedByName: 'Gourav Sharma', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
+  issuedByName: 'Prashu', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
   verificationCount: 0, createdAt: '2026-11-05', updatedAt: '2026-11-05',
 };
 const SUPPORT_EMAIL = 'training@essorcompliance.com';
@@ -142,7 +144,7 @@ const OUTCOME_STYLE: Record<Outcome, OutcomeStyle> = {
   },
 };
 
-export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ initialCertNumber = '', onNavigate }) => {
+export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ initialCertNumber = '', downloadKey, onNavigate }) => {
   const [query, setQuery] = useState(initialCertNumber);
   const [checkedNumber, setCheckedNumber] = useState('');
   const [cert, setCert] = useState<Certificate | null>(null);
@@ -153,6 +155,9 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
   /** The full record, only when the signed-in user is this certificate's holder (enables the PDF download). */
   const [ownCert, setOwnCert] = useState<Certificate | null>(null);
   const [downloadError, setDownloadError] = useState(false);
+  /** The private link from the certificate email did not match (wrong, old or revoked). */
+  const [keyRejected, setKeyRejected] = useState(false);
+  const viaPrivateLink = !!downloadKey && !!ownCert;
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const fromQr = !!initialCertNumber;
@@ -216,9 +221,21 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
   // Public visitors (e.g. a QR scan) only see that the certificate is genuine. The PDF download is
   // offered only when the signed-in user is the holder: their certificate list comes from the
   // server, which returns a student's own certificates only.
+  // The certificate email carries a private link (?cert=…&key=…): it unlocks the download for the
+  // holder without an account. The key is checked on the server.
   useEffect(() => {
     let cancelled = false;
-    if (outcome !== 'VERIFIED' || !cert || !BackendApiService.getToken()) return;
+    setKeyRejected(false);
+    if (outcome !== 'VERIFIED' || !cert || !downloadKey) return;
+    BackendApiService.getCertificateWithKey(cert.certificateNumber, downloadKey)
+      .then((full) => { if (!cancelled) setOwnCert(full); })
+      .catch(() => { if (!cancelled) setKeyRejected(true); });
+    return () => { cancelled = true; };
+  }, [outcome, cert, downloadKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (outcome !== 'VERIFIED' || !cert || downloadKey || !BackendApiService.getToken()) return;
     BackendApiService.getCertificates()
       .then((mine) => {
         const match = mine.find((c) => c.certificateNumber.toUpperCase() === cert.certificateNumber.toUpperCase());
@@ -485,7 +502,17 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
                       {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
                       {copied ? 'Link copied' : 'Copy verification link'}
                     </button>
-                    {outcome === 'VERIFIED' && !ownCert && (
+                    {viaPrivateLink && (
+                      <p className="w-full text-xs text-neutral-500">
+                        Opened from your certificate email: no sign-in needed. Keep that email to download again any time.
+                      </p>
+                    )}
+                    {keyRejected && (
+                      <p role="alert" className="w-full text-xs text-amber-800">
+                        This download link is not valid any more. The certificate is still genuine; please use the latest certificate email, or contact ESSOR.
+                      </p>
+                    )}
+                    {outcome === 'VERIFIED' && !ownCert && !downloadKey && (
                       <p className="w-full text-xs text-neutral-500">
                         Certificate holder?{' '}
                         <button type="button" onClick={() => onNavigate('/login')} className={`font-bold text-[#0C5A91] underline ${FOCUS}`}>

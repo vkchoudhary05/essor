@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, CheckCircle, ClipboardCheck, GraduationCap, Loader2, SprayCan, Users } from 'lucide-react';
+import { CopyButton } from './CopyButton';
 
 /**
  * Shared building blocks for the two enquiry forms (the pop-up and the Contact page),
@@ -153,14 +154,18 @@ export const EnquirySuccess: React.FC<{ reference: string; from?: string | null;
       A lead specialist will reply within one working day.
       {from && (
         <>
-          {' '}A confirmation has been sent from <strong className="text-neutral-900">{from}</strong>.
+          {' '}A confirmation has been sent from{' '}
+          <strong className="text-neutral-900 break-all">{/<([^>]+)>/.exec(from)?.[1] || from}</strong>.
         </>
       )}
     </p>
     <div className="mt-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 max-w-sm mx-auto">
       <span className="text-[11px] uppercase tracking-wider text-emerald-800 font-bold block">Your reference number</span>
-      <div className="mt-1 text-2xl font-mono font-black text-[#012B53] select-all break-all">{reference}</div>
-      <p className="mt-1 text-xs text-neutral-600">Quote this number when you contact us.</p>
+      <div className="mt-2 flex items-center justify-center gap-2">
+        <span className="text-2xl font-mono font-black text-[#012B53] select-all break-all">{reference}</span>
+        <CopyButton text={reference} label="Copy reference number" />
+      </div>
+      <p className="mt-2 text-xs text-neutral-600">Quote this number when you contact us.</p>
     </div>
     <button
       type="button"

@@ -31,6 +31,7 @@ import { TrainingCourse } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { getLenis } from '../../hooks/useSmoothScroll';
 import { COUNTRY_OPTIONS, EDUCATION_OPTIONS } from '../../data/learnerOptions';
+import { CopyButton } from './CopyButton';
 import { formatInr, GST_NOTE, GST_RATE_PERCENT, INDIAN_STATES, isValidGstin, normalizeGstin, quoteTrainingGst } from '../../utils/gst';
 
 // Fallback course price label.
@@ -409,9 +410,9 @@ export const TrainingBookingModal: React.FC<{
             </div>
 
             <dl className="mt-5 divide-y divide-slate-100 rounded-2xl border border-slate-200 text-sm">
-              <div className="flex justify-between gap-3 p-3.5">
+              <div className="flex items-center justify-between gap-3 p-3.5">
                 <dt className="text-slate-500">Registration ID</dt>
-                <dd className="font-mono font-black text-[#012B53]">{bookingSuccess.registrationNumber}</dd>
+                <dd className="flex flex-wrap items-center justify-end gap-2 font-mono font-black text-[#012B53]">{bookingSuccess.registrationNumber}<CopyButton text={bookingSuccess.registrationNumber} label="Copy registration ID" /></dd>
               </div>
               <div className="flex justify-between gap-3 p-3.5">
                 <dt className="text-slate-500">Course fee</dt>

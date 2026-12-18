@@ -1,4 +1,5 @@
 import React from 'react';
+import signatureImageUrl, { hasDrawnSignature } from '../../data/certificateSignature';
 
 interface CertificatePreviewProps {
   className?: string;
@@ -37,7 +38,7 @@ export const CertificatePreview: React.FC<CertificatePreviewProps> = ({
   certificateNumber = 'ECS/2026/TR-1022',
   issueDateLabel = '05 November 2026',
   durationMode = '2 Days Virtual Instructor-Led Training (VILT)',
-  signatoryName = 'Gourav Sharma',
+  signatoryName = 'Prashu',
   signatoryRole = 'Head - Training Academy',
 }) => {
   return (
@@ -171,8 +172,11 @@ export const CertificatePreview: React.FC<CertificatePreviewProps> = ({
                 </svg>
               </div>
 
-              {/* Right: Signature */}
+              {/* Right: Signature (the real one for its owner, a drawn flourish otherwise) */}
               <div className="flex flex-col items-center text-center">
+                {hasDrawnSignature(signatoryName) ? (
+                  <img src={signatureImageUrl} alt={`Signature of ${signatoryName}`} className="ecs-cert-sig-img" draggable={false} />
+                ) : (
                 <svg
                   viewBox="0 0 180 42"
                   className="ecs-cert-sig-svg"
@@ -187,6 +191,7 @@ export const CertificatePreview: React.FC<CertificatePreviewProps> = ({
                     strokeLinejoin="round"
                   />
                 </svg>
+                )}
                 <div className="w-[24cqw] border-t border-neutral-500/75 pt-[0.55cqw]">
                   <p className="ecs-cert-sig-name">{signatoryName}</p>
                   <p className="ecs-cert-sig-role">{signatoryRole}</p>

@@ -27,6 +27,19 @@ export class CertificateController {
     res.json(result);
   }
 
+  /** POST { cert, key }: the private link from the certificate email (no sign-in needed). */
+  static async download(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const cert = typeof req.body?.cert === 'string' ? req.body.cert : '';
+    const key = typeof req.body?.key === 'string' ? req.body.key : '';
+    const certificate = await CertificateService.getCertificateForDownload(cert, key);
+    if (!certificate) {
+      res.status(404).json({ error: 'This download link is not valid. Please use the latest certificate email, or contact ESSOR.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ certificate });
+  }
+
   static async revoke(req: AuthenticatedRequest, res: Response): Promise<void> {
     const actor = getActor(req);
     const { id } = req.params;

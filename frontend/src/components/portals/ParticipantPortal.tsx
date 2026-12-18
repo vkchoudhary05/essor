@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { User, Certificate, TrainingSession, ParticipantEnrollment, StudentBooking } from '../../types';
 import { BackendApiService } from '../../services/api';
+import { CopyButton } from '../common/CopyButton';
 import { PDFGeneratorService, getCertificateFileName, getCertificateVerifyUrl } from '../../services/pdfGenerator';
 import { COUNTRY_OPTIONS, EDUCATION_OPTIONS } from '../../data/learnerOptions';
 
@@ -410,7 +411,7 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
                 <article key={b.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-bold text-slate-500">{b.registrationNumber}</p>
+                      <p className="flex items-center gap-2 font-mono text-[11px] font-bold text-slate-500">{b.registrationNumber}<CopyButton text={b.registrationNumber} label="Copy registration ID" className="!min-h-7 !px-2 !text-[11px]" /></p>
                       <h2 className="mt-0.5 text-base font-black text-[#012B53] sm:text-lg">{b.courseTitle}</h2>
                     </div>
                     <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${status.className}`}>

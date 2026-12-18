@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Award, BookOpen, Calendar, CheckCircle2, ChevronRight, Clock3, Flame, GraduationCap, LayoutGrid, Mail, MessageCircle, Search, ShieldCheck, Table2, Timer, X } from 'lucide-react';
 import { BackendApiService } from '../../services/api';
+import { CopyButton } from '../common/CopyButton';
 import { motion } from 'motion/react';
 import { TrainingCourse } from '../../types';
 import { AUDIT_STANDARDS } from '../../data/standardsData';
@@ -208,9 +209,23 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                       {paymentBanner.course || 'Food Safety Training Program'}
                     </h2>
                     <dl className="mt-2 grid gap-x-5 gap-y-1 text-sm sm:grid-cols-3">
-                      <div><dt className="text-xs text-slate-500">Registration ID</dt><dd className="font-mono font-black break-all">{paymentBanner.reg}</dd></div>
+                      <div>
+                        <dt className="text-xs text-slate-500">Registration ID</dt>
+                        <dd className="flex flex-wrap items-center gap-2 font-mono font-black break-all">
+                          {paymentBanner.reg}
+                          {paymentBanner.reg && <CopyButton text={paymentBanner.reg} label="Copy registration ID" />}
+                        </dd>
+                      </div>
                       {paymentBanner.amount && <div><dt className="text-xs text-slate-500">Amount paid</dt><dd className="font-black">{paymentBanner.amount}</dd></div>}
-                      {paymentBanner.txnid && <div><dt className="text-xs text-slate-500">PayU transaction</dt><dd className="font-mono text-xs font-bold break-all">{paymentBanner.txnid}</dd></div>}
+                      {paymentBanner.txnid && (
+                        <div>
+                          <dt className="text-xs text-slate-500">PayU transaction</dt>
+                          <dd className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold break-all">
+                            {paymentBanner.txnid}
+                            <CopyButton text={paymentBanner.txnid} label="Copy PayU transaction ID" />
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                     <p className="mt-2 inline-flex items-start gap-1.5 text-xs text-emerald-900">
                       <Mail className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-700" />
@@ -247,8 +262,15 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                     <p className="text-base font-black">Payment not completed</p>
                     <p className="mt-1 text-sm leading-relaxed">
                       {paymentBanner.reason || 'Your payment was cancelled or declined.'}{' '}
-                      {paymentBanner.txnid ? `(Reference: ${paymentBanner.txnid})` : ''} No money is taken for a failed payment. If your account was debited, it is refunded automatically by your bank, or email training@essorcompliance.com.
+                      No money is taken for a failed payment. If your account was debited, it is refunded automatically by your bank, or email training@essorcompliance.com with the reference below.
                     </p>
+                    {paymentBanner.txnid && (
+                      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="text-red-800">Reference:</span>
+                        <span className="font-mono font-bold break-all">{paymentBanner.txnid}</span>
+                        <CopyButton text={paymentBanner.txnid} label="Copy payment reference" />
+                      </p>
+                    )}
                     <button
                       type="button"
                       onClick={() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth' })}

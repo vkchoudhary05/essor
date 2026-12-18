@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import React, { useRef } from 'react';
+import { useRevealOnView } from '../../hooks/useRevealOnView';
 import { ChevronRight, ArrowRight, BadgeCheck } from 'lucide-react';
 import { ServiceItem } from '../../types';
 
@@ -11,8 +10,6 @@ import labImg from '../../assets/images/food_factory_lab_testing_1791965811882.j
 import produceImg from '../../assets/images/fresh_produce_inspection_1792395403170.jpg';
 import trainingImg from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 import kitchenImg from '../../assets/images/kitchen_hygiene_audit_1792394924443.jpg';
-
-gsap.registerPlugin(ScrollTrigger);
 
 // Order matches the order of the services list
 const SERVICE_IMAGES = [auditImg, packagingImg, trainingImg, labImg, produceImg, kitchenImg];
@@ -32,23 +29,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
   const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const ctx = gsap.context(() => {
-      if (!gridRef.current?.children.length) return;
-      gsap.from(gridRef.current.children, {
-        opacity: 0,
-        y: 25,
-        duration: 0.6,
-        stagger: 0.08,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: gridRef.current, start: 'top 90%', once: true },
-      });
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, [services.length]);
+  useRevealOnView(gridRef, { opacity: 0, y: 25 }, [services.length]);
 
   return (
     <section

@@ -16,6 +16,7 @@ trainingRouter.get('/admin/bookings', requireRoles(...roleGroups.OPERATIONS), as
 trainingRouter.put('/admin/courses/:courseId/live-class', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.saveLiveClass));
 trainingRouter.post('/admin/bookings/:reference/mark-paid', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.markBookingPaid));
 trainingRouter.post('/admin/bookings/:reference/certificate', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.issueBookingCertificate));
+trainingRouter.post('/admin/certificates/instant', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.issueInstantCertificate));
 trainingRouter.get('/sessions', asyncHandler(TrainingController.getAllSessions));
 trainingRouter.post('/sessions', requireRoles(...roleGroups.OPERATIONS, 'TRAINER'), asyncHandler(TrainingController.upsertSession));
 trainingRouter.post('/sessions/:id/enroll', requireRoles(...roleGroups.OPERATIONS, 'TRAINER'), asyncHandler(TrainingController.enrollParticipant));

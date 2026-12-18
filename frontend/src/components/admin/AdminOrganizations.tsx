@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MapPin, Plus, CheckCircle, X, UserPlus } from 'lucide-react';
 import { Organization, ClientSite, User, UserRole } from '../../types';
 import { BackendApiService } from '../../services/api';
+import { adminCan } from '../../utils/adminAccess';
 
 interface AdminOrganizationsProps {
   currentUser: User;
@@ -172,18 +173,20 @@ export const AdminOrganizations: React.FC<AdminOrganizationsProps> = ({ currentU
             Client Organizations &amp; Portal Users
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Manage multi-tenant client companies, manufacturing sites, and JWT portal user accounts.
+            Client companies, their sites, and their portal logins.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          {adminCan.createLogins(currentUser.role) && (
           <button
             onClick={() => setIsAddingUser(true)}
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#012B53] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors shadow-xs cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Provision Portal User</span>
+            <span>Add Client Login</span>
           </button>
+          )}
 
           <button
             onClick={() => setIsAddingOrg(true)}

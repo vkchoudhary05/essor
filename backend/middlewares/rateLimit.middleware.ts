@@ -125,3 +125,33 @@ export const registerRateLimit = createRateLimiter({
   limit: () => numberFromEnv('REGISTER_RATE_LIMIT_MAX', 50),
   message: 'Too many accounts created from your network. Please wait a few minutes and try again.'
 });
+
+/**
+ * Forgot password: 5 code requests per email and 20 per network every 15 minutes, so the
+ * endpoint cannot be used to flood someone's inbox.
+ */
+export const passwordResetRequestLimit: RequestHandler[] = [
+  createRateLimiter({
+    name: 'reset-request-network',
+    windowMs: () => 15 * 60_000,
+    limit: () => numberFromEnv('RESET_REQUEST_NETWORK_MAX', 20),
+    message: 'Too many reset requests from your network. Please wait a few minutes and try again.'
+  }),
+  createRateLimiter({
+    name: 'reset-request-account',
+    windowMs: () => 15 * 60_000,
+    limit: () => 5,
+    key: attemptedEmail,
+    ignoreIp: true,
+    message: 'Too many reset codes requested for this email. Please wait 15 minutes and try again.'
+  })
+];
+
+/** Entering the code: failed tries count, per network (the code itself also allows only 5 tries). */
+export const passwordResetConfirmLimit = createRateLimiter({
+  name: 'reset-confirm-network',
+  windowMs: () => 15 * 60_000,
+  limit: () => numberFromEnv('RESET_CONFIRM_NETWORK_MAX', 30),
+  countOnlyFailures: true,
+  message: 'Too many wrong codes from your network. Please wait a few minutes and try again.'
+});

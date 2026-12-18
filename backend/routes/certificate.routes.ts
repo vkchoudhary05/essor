@@ -9,5 +9,6 @@ certificateRouter.get('/', asyncHandler(CertificateController.getAll));
 certificateRouter.get('/search', asyncHandler(CertificateController.search));
 certificateRouter.get('/verify', asyncHandler(CertificateController.verify));
 certificateRouter.get('/verify/:certNumber', asyncHandler(CertificateController.verify));
+certificateRouter.post('/download', asyncHandler(CertificateController.download));
 certificateRouter.patch('/:id/revoke', requireRoles(...roleGroups.OPERATIONS), asyncHandler(CertificateController.revoke));
 

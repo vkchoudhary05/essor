@@ -5,6 +5,47 @@ import { isMySqlConnected } from '../config/database';
 import { records } from '../repositories/mysql-record.repository';
 import { enquiries } from '../repositories/enquiry.repository';
 import { EmailLogEntry, EnquiryCategory } from '../types';
+import {
+  adminAlertEmail,
+  brandedEmail,
+  certificateCard,
+  codeBlock,
+  detailCard,
+  detailRows,
+  emailButton,
+  emailButtons,
+  EmailAction,
+  feeRows,
+  siteUrl,
+  stepsList,
+  whatsappLink
+} from './emailTemplates';
+
+/** Admin inbox that also gets every new enquiry, every paid booking and every instant certificate. */
+const DEFAULT_ADMIN_ALERT_EMAIL = 'admin@essor.essorcompliance.com';
+
+/**
+ * Addresses for team alerts: ADMIN_ALERT_EMAIL (comma-separated) or the default above.
+ * Addresses already receiving the mail (e.g. the desk mailbox) are left out so nobody gets it twice.
+ */
+export function adminAlertRecipients(...alreadyTo: Array<string | undefined>): string[] {
+  const raw = process.env.ADMIN_ALERT_EMAIL?.trim() || DEFAULT_ADMIN_ALERT_EMAIL;
+  const skip = new Set(alreadyTo.filter(Boolean).map((a) => String(a).trim().toLowerCase()));
+  return [...new Set(raw.split(',').map((a) => a.trim().toLowerCase()).filter((a) => /^\S+@\S+\.\S+$/.test(a)))].filter(
+    (a) => !skip.has(a)
+  );
+}
+
+/** Quick-action buttons for a customer: reply by email, call, WhatsApp. */
+function contactActions(email?: string, phone?: string, subject?: string): EmailAction[] {
+  const actions: EmailAction[] = [];
+  if (email) actions.push({ label: 'Reply by email', href: `mailto:${email}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`, variant: 'primary' });
+  const wa = whatsappLink(phone);
+  if (wa) actions.push({ label: 'WhatsApp', href: wa, variant: 'success' });
+  const digits = String(phone || '').replace(/[^\d+]/g, '');
+  if (digits.length >= 10) actions.push({ label: 'Call', href: `tel:${digits}`, variant: 'plain' });
+  return actions;
+}
 
 /** Email log entries returned to the admin screen (and kept in the JSON fallback store). */
 const MAX_LISTED_EMAIL_LOGS = 500;
@@ -125,12 +166,11 @@ export function classifyEnquiryCategory(hints: {
 export class EmailService {
   private static resolveFromHeader(displayName: string, mailbox: string, user?: string, explicitFrom?: string): string {
     if (explicitFrom?.trim()) return explicitFrom.trim();
-    if (user && user.includes('@')) {
-      const userDomain = user.split('@')[1]?.toLowerCase();
-      const mailboxDomain = mailbox.split('@')[1]?.toLowerCase();
-      if (userDomain && mailboxDomain && userDomain !== mailboxDomain) {
-        return `${displayName} <${user}>`;
-      }
+    // Mail servers (Hostinger included) only let a login send as its own address. When this
+    // mailbox has no login of its own (e.g. business mail sent with the training login), send from
+    // the login's address; replies still go to `mailbox` through the Reply-To header.
+    if (user && user.includes('@') && user.trim().toLowerCase() !== mailbox.trim().toLowerCase()) {
+      return `${displayName} <${user.trim()}>`;
     }
     return `${displayName} <${mailbox}>`;
   }
@@ -215,50 +255,45 @@ export class EmailService {
     const safePhone = escapeHtml(input.phone || 'Not provided');
     const safeMailbox = escapeHtml(cfg.notifyAddress);
 
-    const customerHtml = `
-      <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-        <div style="background: #012B53; color: #ffffff; padding: 20px 24px;">
-          <h2 style="margin: 0; font-size: 18px;">ESSOR Compliance Solutions</h2>
-          <p style="margin: 4px 0 0; font-size: 12px; color: #a4d65e;">
-            ${isTraining ? 'Capability Academy & Student Training Desk' : 'Corporate Food Safety & Audit Advisory Desk'}
-          </p>
-        </div>
-        <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
-          <p>Dear ${safeName},</p>
-          <p>Thank you for contacting ESSOR Compliance Solutions. Your ${isTraining ? 'training enquiry' : 'business consultation enquiry'} has been recorded with our team.</p>
-          <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin: 16px 0;">
-            <div><strong>Reference Number:</strong> ${safeRef}</div>
-            <div><strong>Desk:</strong> ${isTraining ? 'Training & Student Support' : 'Business & Audit Advisory'} (${safeMailbox})</div>
-            <div><strong>Organisation / College:</strong> ${safeOrg}</div>
-            <div><strong>Program / Service:</strong> ${safeTopic}</div>
-            <div><strong>Standard / Course:</strong> ${safeStandard}</div>
-          </div>
-          <p><strong>Submitted details:</strong><br/>${safeMessage}</p>
-          <p>A specialist from our ${isTraining ? 'training academy' : 'audit consulting team'} will respond shortly. You can reply directly to this email (<a href="mailto:${safeMailbox}">${safeMailbox}</a>) with your reference number.</p>
-          <p style="margin-top: 24px; font-size: 12px; color: #64748b;">
-            Warm regards,<br/>
-            <strong>ESSOR Compliance Solutions</strong><br/>
-            IT Park, Sahastradhara Road, Dehradun, Uttarakhand | +91 63958 43850
-          </p>
-        </div>
-      </div>
-    `;
+    const customerHtml = brandedEmail({
+      preheader: `We have received your ${isTraining ? 'training enquiry' : 'enquiry'}. Reference ${input.referenceNumber}.`,
+      kicker: isTraining ? 'ESSOR Academy · Training desk' : 'ESSOR Business desk',
+      title: 'Thank you, we have received your enquiry',
+      badge: `Reference ${input.referenceNumber}`,
+      mailbox: cfg.notifyAddress,
+      body: `
+        <p style="margin:0 0 12px;">Dear ${safeName},</p>
+        <p style="margin:0;">Thank you for contacting ESSOR Compliance Solutions. Your ${isTraining ? 'training enquiry' : 'business consultation enquiry'} has been recorded, and a specialist from our ${isTraining ? 'training academy' : 'audit consulting team'} will get back to you shortly.</p>
+        ${detailCard('Your enquiry', detailRows([
+          ['Reference number', `<strong>${safeRef}</strong>`],
+          ['Desk', `${isTraining ? 'Training & Student Support' : 'Business & Audit Advisory'}`],
+          ['Organisation / College', safeOrg],
+          ['Programme / Service', safeTopic],
+          ['Standard / Course', safeStandard]
+        ]))}
+        <p style="margin:18px 0 4px;font-size:13px;color:#64748b;">Your message</p>
+        <p style="margin:0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;">${safeMessage}</p>
+        <p style="margin:18px 0 0;font-size:13px;color:#475569;">You can simply reply to this email (<a href="mailto:${safeMailbox}" style="color:#0C5A91;font-weight:700;">${safeMailbox}</a>) and quote your reference number.</p>
+      `
+    });
 
-    const internalHtml = `
-      <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 640px;">
-        <h3>New ${isTraining ? 'Student / Training' : 'Business / Audit'} Submission: ${safeRef}</h3>
-        <table cellpadding="6" cellspacing="0" border="1" style="border-collapse: collapse; border-color: #cbd5e1; font-size: 13px;">
-          <tr><td><strong>Name</strong></td><td>${safeName}</td></tr>
-          <tr><td><strong>Email</strong></td><td>${safeEmail}</td></tr>
-          <tr><td><strong>Phone</strong></td><td>${safePhone}</td></tr>
-          <tr><td><strong>Company / College</strong></td><td>${safeOrg}</td></tr>
-          <tr><td><strong>Service / Program</strong></td><td>${safeTopic}</td></tr>
-          <tr><td><strong>Standard / Course</strong></td><td>${safeStandard}</td></tr>
-          <tr><td><strong>Source Page</strong></td><td>${escapeHtml(input.sourcePage || '/')}</td></tr>
-          <tr><td><strong>Message</strong></td><td>${safeMessage}</td></tr>
-        </table>
-      </div>
-    `;
+    const internalHtml = adminAlertEmail({
+      tone: 'enquiry',
+      kicker: isTraining ? 'New training enquiry' : 'New business enquiry',
+      title: `${input.recipientName}${input.organizationOrCollege ? ` · ${input.organizationOrCollege}` : ''}`,
+      highlight: { label: 'Interested in', value: input.standardOrCourse || input.subjectTopic || (isTraining ? 'Training' : 'Audit & compliance') },
+      rows: [
+        ['Reference', `<strong>${safeRef}</strong>`],
+        ['Name', safeName],
+        ['Email', `<a href="mailto:${safeEmail}" style="color:#0C5A91;">${safeEmail}</a>`],
+        ['Phone', safePhone],
+        ['Company / college', safeOrg],
+        ['Service', safeTopic],
+        ['Sent from page', escapeHtml(input.sourcePage || '/')]
+      ],
+      message: safeMessage,
+      actions: [...contactActions(input.recipientEmail, input.phone, `Re: your ESSOR enquiry ${input.referenceNumber}`), { label: 'Open in admin', href: `${siteUrl()}/admin`, variant: 'plain' }]
+    });
 
     const customerText = `Dear ${input.recipientName},\n\nThank you for contacting ESSOR Compliance Solutions.\nReference Number: ${input.referenceNumber}\nProgram/Service: ${input.subjectTopic || ''}\n\nRegards,\nESSOR Compliance Solutions (${cfg.notifyAddress})`;
 
@@ -307,10 +342,12 @@ export class EmailService {
         text: `Dear ${input.recipientName},\n\nThank you for contacting ESSOR Compliance Solutions.\nReference Number: ${input.referenceNumber}\nProgram/Service: ${input.subjectTopic || ''}\n\nRegards,\nESSOR Compliance Solutions (${cfg.notifyAddress})`
       });
 
-      // Notify the respective internal mailbox (training@ or business@)
+      // Notify the respective internal mailbox (training@ or business@), with the admin inbox copied
+      const adminCc = adminAlertRecipients(cfg.notifyAddress);
       await transporter.sendMail({
         from: cfg.from,
         to: cfg.notifyAddress,
+        ...(adminCc.length ? { cc: adminCc } : {}),
         replyTo: input.recipientEmail,
         subject: internalSubject,
         html: internalHtml,
@@ -409,76 +446,72 @@ export class EmailService {
     const safeTxn = escapeHtml(input.transactionId || 'Pending Payment Link');
     const safeMih = escapeHtml(input.payuMihpayId || '');
 
-    const customerHtml = `
-      <div style="font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; max-width: 640px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #ffffff;">
-        <div style="background: #012B53; color: #ffffff; padding: 24px;">
-          <p style="margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #a4d65e;">
-            ESSOR Capability Academy · ${isPaid ? 'Payment Verified' : 'Seat Reserved'}
-          </p>
-          <h2 style="margin: 6px 0 0; font-size: 20px;">Training Registration Confirmation</h2>
-        </div>
+    const hasGstBreakdown = /\(₹[\d,.]+\s*\+/.test(input.priceLabel || '');
+    const customerHtml = brandedEmail({
+      preheader: `${isPaid ? 'Seat confirmed' : 'Seat reserved'} for ${input.courseTitle} · Registration ${input.registrationNumber}`,
+      kicker: 'ESSOR Compliance Academy',
+      title: isPaid ? 'Your training seat is confirmed' : 'Your training seat is reserved',
+      badge: isPaid ? (viaPayu ? 'Payment verified' : 'Payment received') : 'Seat reserved',
+      mailbox: cfg.notifyAddress,
+      body: `
+        <p style="margin:0 0 12px;">Dear ${safeName},</p>
+        <p style="margin:0;">${
+          isPaid
+            ? `Thank you for registering with ESSOR. Your payment${viaPayu ? ' via PayU' : ''} has been ${viaPayu ? 'verified' : 'received'} and your seat for <strong>${safeCourse}</strong> is confirmed.`
+            : `Thank you for registering with ESSOR. Your seat and batch fee for <strong>${safeCourse}</strong> are reserved.`
+        }</p>
+        ${detailCard(
+          'Booking details',
+          detailRows([
+            ['Registration number', `<strong style="color:#012B53;font-family:Consolas,'Courier New',monospace;font-size:14px;">${safeReg}</strong>`],
+            ['Course', `<strong>${safeCourse}</strong>`],
+            ['Duration', safeDuration],
+            ['Batch', safeBatch],
+            ['Learner', `${safeName}<br/><span style="color:#64748b;">${safeEmail}</span>`],
+            ['Organisation / college', safeOrg]
+          ])
+        )}
+        ${detailCard(isPaid ? 'Payment summary' : 'Fee summary', feeRows(input.priceLabel, isPaid ? 'Total paid' : 'Total payable'))}
+        ${hasGstBreakdown ? '<p style="margin:8px 2px 0;font-size:12px;color:#64748b;">GST charged under SAC 999293 (education and training services).</p>' : ''}
+        ${isPaid && viaPayu ? `<p style="margin:6px 2px 0;font-size:12px;color:#64748b;">PayU transaction: <code>${safeTxn}</code>${safeMih ? ` · PayU reference: <code>${safeMih}</code>` : ''}</p>` : ''}
+        ${live ? liveClassHtml(live) : ''}
+        ${stepsList([
+          `Your registration is saved under <strong>${safeReg}</strong>. Keep this email for your records.`,
+          live
+            ? 'Join the class with the Zoom link above (it is also in your Student Portal). Please join 10 minutes early.'
+            : isPaid
+              ? `Your Zoom class link will be emailed from <strong>${safeMailbox}</strong> before the class and shown in your Student Portal.`
+              : `Our training desk (<strong>${safeMailbox}</strong>) will contact you about payment and your class schedule.`,
+          'Attend the live online training with our certified food safety trainers.',
+          'After completion, download your QR-verifiable ESSOR certificate from your Student Portal.'
+        ])}
+        ${emailButton('Open Student Portal', `${siteUrl()}/login`)}
+        <p style="margin:6px 0 0;font-size:13px;color:#64748b;">Sign in with <strong>${safeEmail}</strong> to see your booking, class link and certificate. No account yet? Create one with the same email.</p>
+      `
+    });
 
-        <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
-          <p style="margin-top: 0;">Dear ${safeName},</p>
-          <p>
-            ${
-              isPaid
-                ? `Your payment of <strong>${safePrice}</strong>${viaPayu ? ' via <strong>PayU</strong>' : ''} has been ${viaPayu ? 'verified' : 'received'} and your seat is confirmed for <strong>${safeCourse}</strong>.`
-                : `Your seat and special batch fee of <strong>${safePrice}</strong> have been reserved for <strong>${safeCourse}</strong>.`
-            }
-          </p>
-
-          <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; margin: 18px 0;">
-            <table cellpadding="5" cellspacing="0" width="100%" style="font-size: 13px; border-collapse: collapse;">
-              <tr><td style="color: #64748b; width: 42%;">Registration Number</td><td><strong style="color: #012B53;">${safeReg}</strong></td></tr>
-              <tr><td style="color: #64748b;">Course Title</td><td><strong>${safeCourse}</strong></td></tr>
-              <tr><td style="color: #64748b;">Duration &amp; Batch</td><td>${safeDuration} · ${safeBatch}</td></tr>
-              <tr><td style="color: #64748b;">Fee ${isPaid ? 'Paid' : 'Locked'}</td><td><strong style="color: #166534;">${safePrice}</strong> (${isPaid ? (viaPayu ? 'Paid via PayU' : 'Paid') : 'Offer Reserved'})</td></tr>
-              ${isPaid && viaPayu ? `<tr><td style="color: #64748b;">PayU Transaction ID</td><td><code>${safeTxn}</code>${safeMih ? ` / PayU Ref: <code>${safeMih}</code>` : ''}</td></tr>` : ''}
-              <tr><td style="color: #64748b;">Organisation / College</td><td>${safeOrg}</td></tr>
-            </table>
-          </div>
-
-          ${live ? liveClassHtml(live) : ''}
-
-          <h3 style="font-size: 14px; color: #012B53; margin: 20px 0 10px;">What happens next</h3>
-          <ol style="margin: 0; padding-left: 18px; color: #334155; font-size: 13px;">
-            <li style="margin-bottom: 8px;"><strong>Step 1 (Completed):</strong> Registration receipt &amp; seat ID (<code>${safeReg}</code>) sent to <strong>${safeEmail}</strong>.</li>
-            <li style="margin-bottom: 8px;"><strong>Step 2 (Before the class):</strong> ${
-              live
-                ? 'Your Zoom link is above and in your Student Portal. Join 10 minutes early.'
-                : `Your Zoom joining link will be emailed from <strong>${safeMailbox}</strong> before the class and will also appear in your Student Portal.`
-            }</li>
-            <li style="margin-bottom: 8px;"><strong>Step 3 (Training Day):</strong> Live online training on Zoom with certified food safety trainers.</li>
-            <li><strong>Step 4 (After Completion):</strong> Official QR-verifiable ESSOR certificate issued &amp; accessible in your Student Portal.</li>
-          </ol>
-
-          <p style="margin-top: 20px; font-size: 13px; color: #475569;">
-            You can view your registration and download certificates anytime by signing into the <strong>Student Portal</strong> with <strong>${safeEmail}</strong>.
-          </p>
-
-          <p style="margin-top: 22px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
-            Training Coordinator Desk: <a href="mailto:${safeMailbox}" style="color: #012B53;">${safeMailbox}</a> · +91 63958 43850<br/>
-            ESSOR Compliance Solutions · IT Park, Sahastradhara Road, Dehradun, Uttarakhand
-          </p>
-        </div>
-      </div>
-    `;
-
-    const internalHtml = `
-      <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 640px;">
-        <h3>${isPaid ? 'Confirmed PayU Training Booking' : 'New Training Seat Reservation'}: ${safeReg}</h3>
-        <table cellpadding="6" cellspacing="0" border="1" style="border-collapse: collapse; border-color: #cbd5e1; font-size: 13px;">
-          <tr><td><strong>Student Name</strong></td><td>${safeName}</td></tr>
-          <tr><td><strong>Email</strong></td><td>${safeEmail}</td></tr>
-          <tr><td><strong>Phone</strong></td><td>${safePhone}</td></tr>
-          <tr><td><strong>College / Company</strong></td><td>${safeOrg}</td></tr>
-          <tr><td><strong>Course</strong></td><td>${safeCourse}</td></tr>
-          <tr><td><strong>Batch</strong></td><td>${safeBatch} (${safeDuration})</td></tr>
-          <tr><td><strong>Fee</strong></td><td>${safePrice} · ${isPaid ? `PAID (PayU TXN: ${safeTxn})` : 'RESERVED'}</td></tr>
-        </table>
-      </div>
-    `;
+    const totalAmount = /^\s*(₹[\d,.]+)/.exec(input.priceLabel || '')?.[1] || input.priceLabel;
+    const internalHtml = adminAlertEmail({
+      tone: isPaid ? 'payment' : 'booking',
+      kicker: isPaid ? (viaPayu ? 'Payment received · PayU' : 'Payment received') : 'Seat reserved · not paid yet',
+      title: `${input.studentName} booked ${input.courseTitle}`,
+      highlight: { label: isPaid ? 'Amount paid' : 'Amount due', value: totalAmount },
+      rows: [
+        ['Registration', `<strong>${safeReg}</strong>`],
+        ['Student', safeName],
+        ['Email', `<a href="mailto:${safeEmail}" style="color:#0C5A91;">${safeEmail}</a>`],
+        ['Phone', safePhone],
+        ['College / company', safeOrg],
+        ['Course', `<strong>${safeCourse}</strong>`],
+        ['Batch', `${safeBatch} · ${safeDuration}`],
+        ['Fee', safePrice],
+        isPaid && viaPayu ? ['PayU transaction', `<code>${safeTxn}</code>${safeMih ? `<br/><span style="color:#64748b;">PayU ref ${safeMih}</span>` : ''}`] : undefined
+      ],
+      actions: [
+        ...contactActions(input.studentEmail, input.studentPhone, `Your ESSOR training ${input.registrationNumber}`),
+        { label: 'Open bookings', href: `${siteUrl()}/admin`, variant: 'plain' }
+      ]
+    });
 
     const studentText = `Dear ${input.studentName},\n\nRegistration Confirmed: ${input.registrationNumber}\nCourse: ${input.courseTitle} (${input.trainingDate || 'Next Live Batch'})\nFee: ${input.priceLabel} (${isPaid ? (viaPayu ? `Paid via PayU · TXN: ${input.transactionId}` : 'Paid') : 'Seat Reserved'})\n\n${live ? `${liveClassText(live)}\n\n` : ''}Next Steps:\n1. Your seat is registered under ${input.registrationNumber}.\n2. ${live ? 'Join the Zoom class with the link above (also in your Student Portal).' : `Your Zoom joining link will be emailed from ${cfg.notifyAddress} before the class.`}\n3. Complete the training to receive your QR-verifiable ESSOR certificate.\n\nESSOR Compliance Academy (${cfg.notifyAddress})`;
 
@@ -527,9 +560,12 @@ export class EmailService {
         text: studentText
       });
 
+      // Paid bookings are also copied to the admin inbox.
+      const paidCc = isPaid ? adminAlertRecipients(cfg.notifyAddress) : [];
       await transporter.sendMail({
         from: cfg.from,
         to: cfg.notifyAddress,
+        ...(paidCc.length ? { cc: paidCc } : {}),
         replyTo: input.studentEmail,
         subject: internalSubject,
         html: internalHtml,
@@ -595,19 +631,28 @@ export class EmailService {
     text: string;
     referenceNumber: string;
     enquiryId?: string;
+    /** Which mailbox sends it (default: the training mailbox). */
+    category?: EnquiryCategory;
+    /** Keep the message body out of the email log (one-time codes must not be readable there). */
+    redactLog?: boolean;
+    /** Reply-To address (default: the sending desk mailbox). */
+    replyTo?: string;
   }): Promise<SendEnquiryEmailResult> {
-    const cfg = this.getMailboxConfig('STUDENT_TRAINING');
+    const category = mail.category || 'STUDENT_TRAINING';
+    const cfg = this.getMailboxConfig(category);
+    const redacted = '[Not stored: this email contained a one-time security code.]';
     const base = {
       id: `mail-${randomUUID()}`,
       enquiryId: mail.enquiryId,
       referenceNumber: mail.referenceNumber,
-      category: 'STUDENT_TRAINING' as EnquiryCategory,
+      category,
       fromAddress: cfg.from,
       toAddress: mail.to,
       notifyAddress: cfg.notifyAddress,
-      subject: mail.subject,
-      textBody: mail.text,
-      htmlBody: mail.html,
+      // One-time codes are masked in the log, subject included.
+      subject: mail.redactLog ? mail.subject.replace(/\d{4,8}/g, '••••••') : mail.subject,
+      textBody: mail.redactLog ? redacted : mail.text,
+      htmlBody: mail.redactLog ? `<p>${redacted}</p>` : mail.html,
       createdAt: new Date().toISOString()
     };
 
@@ -628,7 +673,7 @@ export class EmailService {
       const info = await transporter.sendMail({
         from: cfg.from,
         to: mail.to,
-        replyTo: cfg.notifyAddress,
+        replyTo: mail.replyTo || cfg.notifyAddress,
         subject: mail.subject,
         html: mail.html,
         text: mail.text
@@ -644,21 +689,92 @@ export class EmailService {
   }
 
   private static studentMailShell(title: string, kicker: string, body: string): string {
-    const mailbox = escapeHtml(this.getMailboxConfig('STUDENT_TRAINING').notifyAddress);
-    return `
-      <div style="font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; max-width: 640px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #ffffff;">
-        <div style="background: #012B53; color: #ffffff; padding: 24px;">
-          <p style="margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #a4d65e;">${kicker}</p>
-          <h2 style="margin: 6px 0 0; font-size: 20px;">${title}</h2>
-        </div>
-        <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
-          ${body}
-          <p style="margin-top: 22px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
-            Training Coordinator Desk: <a href="mailto:${mailbox}" style="color: #012B53;">${mailbox}</a> · +91 63958 43850<br/>
-            ESSOR Compliance Solutions · Doon IT Park, Sahastradhara Road, Dehradun, Uttarakhand
-          </p>
-        </div>
-      </div>`;
+    // Same branded layout (with the ESSOR logo) as every other student email.
+    return brandedEmail({
+      preheader: title,
+      kicker,
+      title,
+      body,
+      mailbox: this.getMailboxConfig('STUDENT_TRAINING').notifyAddress
+    });
+  }
+
+
+  /**
+   * One-time code for "Forgot password". Students get it from the training mailbox, company and
+   * staff accounts from the business mailbox. The code never goes into the email log.
+   */
+  static async sendPasswordResetCode(input: {
+    to: string;
+    name: string;
+    code: string;
+    minutes: number;
+    category: EnquiryCategory;
+  }): Promise<SendEnquiryEmailResult> {
+    const mailbox = this.getMailboxConfig(input.category).notifyAddress;
+    const safeName = escapeHtml(input.name || 'there');
+    const safeEmail = escapeHtml(input.to);
+    const html = brandedEmail({
+      preheader: `Your ESSOR password reset code is ${input.code}. It expires in ${input.minutes} minutes.`,
+      kicker: 'Account security',
+      title: 'Reset your password',
+      mailbox,
+      body: `
+        <p style="margin:0 0 12px;">Hello ${safeName},</p>
+        <p style="margin:0;">We received a request to reset the password for your ESSOR account <strong>${safeEmail}</strong>. Enter this code on the password reset screen:</p>
+        ${codeBlock(input.code, input.minutes)}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff8e6;border:1px solid #fde68a;border-radius:12px;">
+          <tr><td style="padding:12px 14px;font-size:13px;color:#78350f;">
+            <strong>Didn't ask for this?</strong> You can ignore this email; your password stays the same.
+            Never share this code. ESSOR staff will never ask you for it.
+          </td></tr>
+        </table>
+      `
+    });
+    const text =
+      `Hello ${input.name || 'there'},\n\nYour ESSOR password reset code is: ${input.code}\n` +
+      `It is valid for ${input.minutes} minutes and can be used once.\n\n` +
+      `Didn't ask for this? Ignore this email; your password stays the same. Never share this code.\n\n` +
+      `ESSOR Compliance Solutions (${mailbox})`;
+    return this.deliverStudentMail({
+      to: input.to,
+      subject: `${input.code} is your ESSOR password reset code`,
+      html,
+      text,
+      referenceNumber: 'PASSWORD-RESET',
+      category: input.category,
+      redactLog: true
+    });
+  }
+
+  /** Lets the account owner know the password was changed (so an unexpected change gets noticed). */
+  static async sendPasswordChangedEmail(input: { to: string; name: string; category: EnquiryCategory }): Promise<SendEnquiryEmailResult> {
+    const mailbox = this.getMailboxConfig(input.category).notifyAddress;
+    const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+    const html = brandedEmail({
+      preheader: 'Your ESSOR account password was just changed.',
+      kicker: 'Account security',
+      title: 'Your password was changed',
+      badge: 'Password updated',
+      mailbox,
+      body: `
+        <p style="margin:0 0 12px;">Hello ${escapeHtml(input.name || 'there')},</p>
+        <p style="margin:0;">The password for your ESSOR account <strong>${escapeHtml(input.to)}</strong> was changed on <strong>${escapeHtml(when)} IST</strong>. You have been signed out on other devices.</p>
+        <p style="margin:14px 0 0;">If this was you, there is nothing else to do. If it wasn't, reset your password straight away and write to <a href="mailto:${escapeHtml(mailbox)}" style="color:#0C5A91;font-weight:700;">${escapeHtml(mailbox)}</a>.</p>
+        ${emailButton('Sign in to ESSOR', `${siteUrl()}/login`)}
+      `
+    });
+    const text =
+      `Hello ${input.name || 'there'},\n\nThe password for your ESSOR account ${input.to} was changed on ${when} IST.\n` +
+      `If this wasn't you, reset your password at ${siteUrl()}/login and write to ${mailbox}.\n\nESSOR Compliance Solutions`;
+    return this.deliverStudentMail({
+      to: input.to,
+      subject: 'Your ESSOR password was changed',
+      html,
+      text,
+      referenceNumber: 'PASSWORD-CHANGED',
+      category: input.category
+    });
   }
 
   /** Zoom class details for a paid student (sent when the admin saves or updates the class). */
@@ -691,33 +807,120 @@ export class EmailService {
     certificateNumber: string;
     verifyUrl: string;
     portalUrl: string;
+    /** Private link that downloads the PDF without signing in (see CertificateService). */
+    downloadUrl?: string;
     referenceNumber?: string;
+    /** ISO date the course was completed (shown on the certificate card). */
+    completionDate?: string;
+    durationHours?: number;
   }): Promise<SendEnquiryEmailResult> {
-    const subject = `ESSOR Academy | Your certificate is ready — ${input.courseTitle}`;
-    const verify = escapeHtml(input.verifyUrl);
+    const subject = `🎓 Your ESSOR certificate is ready: ${input.courseTitle}`;
     const portal = escapeHtml(input.portalUrl);
-    const html = this.studentMailShell(
-      'Congratulations! Your certificate is ready',
-      'ESSOR Compliance Academy · Certificate issued',
-      `<p style="margin-top: 0;">Dear ${escapeHtml(input.studentName)},</p>
-       <p>Congratulations on completing <strong>${escapeHtml(input.courseTitle)}</strong>. Your ESSOR certificate has been issued.</p>
-       <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 16px; margin: 18px 0;">
-         <p style="margin: 0; font-size: 13px; color: #64748b;">Certificate number</p>
-         <p style="margin: 2px 0 0; font-size: 18px; font-weight: 700; color: #012B53;">${escapeHtml(input.certificateNumber)}</p>
-       </div>
-       <p>
-         <a href="${portal}" style="display: inline-block; background: #012B53; color: #ffffff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 8px; margin-right: 8px;">Download certificate</a>
-         <a href="${verify}" style="display: inline-block; background: #75B72B; color: #012B53; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 8px;">Verify online</a>
-       </p>
-       <p style="font-size: 13px; color: #475569;">Employers can verify your certificate by scanning its QR code or visiting the verification link. Sign in to your Student Portal with ${escapeHtml(input.studentEmail)} to download the PDF.</p>`
-    );
-    const text = `Dear ${input.studentName},\n\nCongratulations on completing ${input.courseTitle}. Your ESSOR certificate has been issued.\n\nCertificate number: ${input.certificateNumber}\nDownload: ${input.portalUrl}\nVerify: ${input.verifyUrl}\n\nESSOR Compliance Academy`;
+    const completed = input.completionDate ? new Date(input.completionDate) : undefined;
+    const dateLabel =
+      completed && !Number.isNaN(completed.getTime())
+        ? completed.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })
+        : undefined;
+    const html = brandedEmail({
+      preheader: `Certificate ${input.certificateNumber} for ${input.courseTitle}: download your PDF and share the verify link.`,
+      kicker: 'ESSOR Compliance Academy · Certificate issued',
+      title: `Congratulations, ${input.studentName.split(' ')[0] || input.studentName}!`,
+      badge: 'Certificate issued',
+      mailbox: this.getMailboxConfig('STUDENT_TRAINING').notifyAddress,
+      body: `
+        <p style="margin:0 0 4px;">Dear ${escapeHtml(input.studentName)},</p>
+        <p style="margin:0;">Well done on completing your training. Your ESSOR certificate is ready to download.</p>
+        ${certificateCard({
+          name: input.studentName,
+          course: input.courseTitle,
+          number: input.certificateNumber,
+          date: dateLabel,
+          hours: input.durationHours
+        })}
+        ${emailButtons(
+          [
+            { label: '⬇ Download PDF', href: input.downloadUrl || input.portalUrl, variant: 'primary' },
+            { label: '✓ Verify online', href: input.verifyUrl, variant: 'success' }
+          ],
+          'center'
+        )}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <tr><td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#334155;">
+            ${input.downloadUrl
+              ? `<strong style="color:#012B53;">No account needed.</strong> The download button works without a password. The link is private to you, so keep this email and please don't forward it.<br/>`
+              : `Sign in to your Student Portal with <strong>${escapeHtml(input.studentEmail)}</strong> to download the PDF.<br/>`}
+            <strong style="color:#012B53;">Show employers:</strong> they can scan the QR code on the certificate or open the verify link to confirm it is genuine.
+          </td></tr>
+        </table>
+        ${input.downloadUrl
+          ? `<p style="margin:14px 0 0;font-size:13px;color:#64748b;">Want all your certificates in one place? <a href="${portal}" style="color:#0C5A91;font-weight:700;">Create a free Student Portal account</a> with ${escapeHtml(input.studentEmail)}.</p>`
+          : ''}
+      `
+    });
+    const text = `Dear ${input.studentName},\n\nCongratulations on completing ${input.courseTitle}. Your ESSOR certificate has been issued.\n\nCertificate number: ${input.certificateNumber}\nDownload (no sign-in needed): ${input.downloadUrl || input.portalUrl}\nVerify: ${input.verifyUrl}\n\nESSOR Compliance Academy`;
     return this.deliverStudentMail({
       to: input.studentEmail,
       subject,
       html,
       text,
       referenceNumber: input.referenceNumber || input.certificateNumber
+    });
+  }
+
+  /** Tells the admin inbox that a certificate was issued instantly from the admin panel. */
+  static async sendCertificateAdminAlert(input: {
+    certificateNumber: string;
+    participantName: string;
+    participantEmail?: string;
+    organizationName?: string;
+    courseTitle: string;
+    completionDate: string;
+    issuedBy: string;
+    verifyUrl: string;
+    learnerEmailStatus?: string;
+  }): Promise<SendEnquiryEmailResult | undefined> {
+    const to = adminAlertRecipients();
+    if (!to.length) return undefined;
+    const completed = new Date(input.completionDate);
+    const dateLabel = Number.isNaN(completed.getTime())
+      ? '—'
+      : completed.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+    const emailNote = !input.participantEmail
+      ? 'No email given: share the PDF yourself'
+      : input.learnerEmailStatus === 'SENT'
+        ? `Sent to ${input.participantEmail}`
+        : input.learnerEmailStatus
+          ? `${input.learnerEmailStatus.replace(/_/g, ' ').toLowerCase()} (${input.participantEmail})`
+          : `Not sent (${input.participantEmail})`;
+    const html = adminAlertEmail({
+      tone: 'certificate',
+      kicker: 'Instant certificate issued',
+      title: `${input.participantName} · ${input.courseTitle}`,
+      highlight: { label: 'Certificate number', value: input.certificateNumber },
+      rows: [
+        ['Learner', escapeHtml(input.participantName)],
+        ['Email', input.participantEmail ? `<a href="mailto:${escapeHtml(input.participantEmail)}" style="color:#0C5A91;">${escapeHtml(input.participantEmail)}</a>` : '—'],
+        input.organizationName ? ['Company', escapeHtml(input.organizationName)] : undefined,
+        ['Course', `<strong>${escapeHtml(input.courseTitle)}</strong>`],
+        ['Completed on', escapeHtml(dateLabel)],
+        ['Issued by', escapeHtml(input.issuedBy)],
+        ['Learner email', escapeHtml(emailNote)]
+      ],
+      actions: [
+        { label: 'View certificate', href: input.verifyUrl, variant: 'primary' },
+        { label: 'All certificates', href: `${siteUrl()}/admin`, variant: 'plain' }
+      ]
+    });
+    const text =
+      `Instant certificate issued\n\n${input.certificateNumber}\nLearner: ${input.participantName}${input.participantEmail ? ` (${input.participantEmail})` : ''}\n` +
+      `Course: ${input.courseTitle}\nCompleted: ${dateLabel}\nIssued by: ${input.issuedBy}\nLearner email: ${emailNote}\nVerify: ${input.verifyUrl}`;
+    return this.deliverStudentMail({
+      to: to.join(', '),
+      subject: `[Certificate issued] ${input.certificateNumber} · ${input.participantName}`,
+      html,
+      text,
+      referenceNumber: input.certificateNumber,
+      replyTo: input.participantEmail || undefined
     });
   }
 

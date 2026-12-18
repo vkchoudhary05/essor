@@ -23,6 +23,8 @@ export interface User {
   avatarUrl?: string;
   phone?: string;
   lastLoginAt?: string;
+  /** Set when the password changes; sessions started earlier are ended. */
+  passwordChangedAt?: string;
   /** Learner profile, used to prefill course bookings. */
   educationBackground?: string;
   country?: string;

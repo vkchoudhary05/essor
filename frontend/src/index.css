@@ -5,6 +5,10 @@
   html {
     scroll-behavior: smooth;
     background-color: #F8FAFC;
+    /* Slim brand-coloured page scrollbar, so the browser's own wide grey bar does not
+       leave a visible strip beside full-width sections such as the home hero. */
+    scrollbar-width: thin;
+    scrollbar-color: rgba(1, 43, 83, 0.45) #F8FAFC;
   }
 
   :root {
@@ -484,6 +488,15 @@ button[class*="bg-emerald-50"][class*="border"]:hover {
 .ecs-cert-sig-svg {
   height: 4.6cqw;
   width: auto;
+}
+
+.ecs-cert-sig-img {
+  height: 7.2cqw;
+  width: auto;
+  max-width: 24cqw;
+  object-fit: contain;
+  margin-bottom: -0.4cqw;
+  user-select: none;
 }
 
 .ecs-cert-sig-name {

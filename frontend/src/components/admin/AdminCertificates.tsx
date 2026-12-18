@@ -8,11 +8,13 @@ import {
   ShieldCheck,
   X,
   Loader2,
-  Building2
+  Building2,
+  Zap
 } from 'lucide-react';
 import { Certificate, User } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService, getCertificateFileName } from '../../services/pdfGenerator';
+import { InstantCertificateModal } from './InstantCertificateModal';
 
 interface AdminCertificatesProps {
   currentUser: User;
@@ -32,6 +34,8 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
   const [revokingCert, setRevokingCert] = useState<Certificate | null>(null);
   const [revocationReason, setRevocationReason] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [instantOpen, setInstantOpen] = useState(false);
+  const canIssue = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER'].includes(currentUser.role);
 
   const loadCertificates = async () => {
     try {
@@ -111,7 +115,16 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canIssue && (
+            <button
+              onClick={() => setInstantOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-white text-xs font-bold rounded-lg shadow-sm"
+              style={{ background: 'linear-gradient(90deg,#047857,#059669)' }}
+            >
+              <Zap className="w-4 h-4" /> Instant certificate
+            </button>
+          )}
           <span className="text-xs font-mono font-semibold text-neutral-600 bg-white px-3 py-1.5 rounded-lg border border-neutral-200">
             Total Issued: {certs.filter(c => c.status === 'ISSUED').length}
           </span>
@@ -199,7 +212,7 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
                     </td>
 
                     <td className="py-3.5 px-4 text-neutral-600">
-                      <div>Score: <strong className="text-emerald-700">{cert.gradeScore || 85}%</strong></div>
+                      <div>{cert.gradeScore ? <>Score: <strong className="text-emerald-700">{cert.gradeScore}%</strong></> : <span className="text-neutral-400">No score</span>}</div>
                       <div className="text-[11px] text-neutral-400 mt-0.5">
                         {new Date(cert.issueDate).toLocaleDateString()}
                       </div>
@@ -267,6 +280,18 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({
           </table>
         </div>
       </div>
+
+      {instantOpen && (
+        <InstantCertificateModal
+          onClose={() => setInstantOpen(false)}
+          onIssued={(cert) => {
+            loadCertificates();
+            onRefresh();
+            showToast(`Certificate ${cert.certificateNumber} ready`);
+          }}
+          onNavigateToVerify={onNavigateToVerify}
+        />
+      )}
 
       {/* Revocation Modal */}
       {revokingCert && (

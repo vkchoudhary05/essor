@@ -21,6 +21,7 @@ import {
 import { User, UserRole } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { BOOKING_EMAIL_KEY } from '../common/TrainingBookingModal';
+import { ForgotPasswordPanel } from '../common/ForgotPasswordPanel';
 import { ADMIN_PANEL_ROLES, getDefaultRouteForRole } from '../../utils/portalRoutes';
 
 type PortalTab = 'STUDENT' | 'COMPANY' | 'ADMIN';
@@ -135,6 +136,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -410,6 +413,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         aria-pressed={authMode === mode}
                         onClick={() => {
                           setErrorMsg(null);
+                          setForgotOpen(false);
                           setAuthMode(mode);
                         }}
                         className={`min-h-10 rounded-lg px-3 text-sm font-bold whitespace-nowrap cursor-pointer ${
@@ -422,6 +426,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
                 )}
               </div>
+
+              {noticeMsg && !errorMsg && (
+                <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{noticeMsg}</span>
+                </div>
+              )}
 
               {errorMsg && (
                 <div
@@ -649,6 +660,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </span>
                   </button>
                 </form>
+              ) : forgotOpen ? (
+                <ForgotPasswordPanel
+                  initialEmail={email}
+                  onBack={(result) => {
+                    setForgotOpen(false);
+                    if (result?.changed) {
+                      setEmail(result.email);
+                      setPassword('');
+                      setNoticeMsg('Password changed. Sign in with your new password.');
+                    }
+                  }}
+                />
               ) : (
                 <form onSubmit={handleFormLogin} className="space-y-4">
                   <div>
@@ -710,12 +733,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </button>
                   <p className="text-center text-sm text-slate-500">
                     Forgot your password?{' '}
-                    <a
-                      href={`mailto:${portalTab === 'COMPANY' ? 'business' : 'training'}@essorcompliance.com?subject=${encodeURIComponent('Portal password reset')}`}
-                      className="font-bold text-[#0C5A91] hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => { setErrorMsg(null); setNoticeMsg(null); setForgotOpen(true); }}
+                      className="inline-flex min-h-10 items-center font-bold text-[#0C5A91] hover:underline cursor-pointer"
                     >
-                      Ask the {portalTab === 'COMPANY' ? 'business' : 'training'} desk
-                    </a>
+                      Reset it with an email code
+                    </button>
                   </p>
                   {portalTab === 'STUDENT' && (
                     <p className="rounded-xl bg-emerald-50 p-3 text-center text-sm text-emerald-900">

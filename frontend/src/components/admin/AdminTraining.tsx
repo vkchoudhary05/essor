@@ -61,10 +61,10 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#142B3A] tracking-tight">
-            Training & Capability Catalogue
+            Courses & Prices
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Manage course syllabi, batch dates, anchor pricing, and launch offers ({courses.length} courses).
+            Change a course's price, offer, date or description: press Edit on its row ({courses.length} courses).
           </p>
         </div>
 
@@ -85,13 +85,10 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F8F8F5] text-neutral-500 uppercase font-semibold text-[10px] tracking-wider border-b border-neutral-200">
               <tr>
-                <th className="px-5 py-3">Order</th>
-                <th className="px-5 py-3">Course Title</th>
-                <th className="px-5 py-3">Track / Accr.</th>
-                <th className="px-5 py-3">Duration &amp; Date</th>
-                <th className="px-5 py-3">Standard → Offer Price</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Action</th>
+                <th className="px-4 py-3">Course</th>
+                <th className="px-4 py-3">Duration &amp; next date</th>
+                <th className="px-4 py-3">Price (before GST)</th>
+                <th className="px-4 py-3 text-right">Edit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 text-neutral-700">
@@ -99,28 +96,17 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
                 const pricing = getCoursePricing(crs);
                 return (
                   <tr key={crs.id} className="hover:bg-neutral-50/80 transition-colors">
-                    <td className="px-5 py-4 font-mono font-bold text-neutral-400">
-                      {crs.displayOrder.toString().padStart(2, '0')}
-                    </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <div className="font-bold text-[#142B3A]">{crs.title}</div>
-                      <div className="text-[11px] text-neutral-400 truncate max-w-xs">{crs.summary}</div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col items-start gap-1">
-                        <span className="px-2 py-0.5 bg-neutral-100 rounded text-[11px] text-neutral-700 font-medium">
-                          {crs.category}
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-[#012B53]/10 text-[#012B53] rounded text-[10px] font-bold">
-                          {crs.accreditation || 'ECS'}
-                        </span>
+                      <div className="text-[11px] text-neutral-400 mt-0.5">
+                        {crs.category}{crs.status && crs.status !== 'PUBLISHED' ? ` · ${crs.status}` : ''}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-[11px]">
+                    <td className="px-4 py-4 text-[11px] whitespace-nowrap">
                       <div className="font-mono font-bold text-neutral-700">{crs.duration || 'Flexible'}</div>
                       <div className="text-neutral-500 mt-0.5">{crs.trainingDate || 'Upcoming batch'}</div>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4 whitespace-nowrap">
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-[11px] text-neutral-400 line-through font-semibold">
                           {pricing.originalPriceLabel}
@@ -133,16 +119,12 @@ export const AdminTraining: React.FC<AdminTrainingProps> = ({
                         {pricing.offerLabel}
                       </div>
                     </td>
-                    <td className="px-5 py-4">
-                      <span className="px-2 py-0.5 text-[10px] font-bold rounded uppercase bg-emerald-100 text-emerald-800">
-                        {crs.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-4 py-4 text-right">
                       {canEdit ? (
                         <button
                           onClick={() => setEditingCourse({ ...crs })}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#547565] hover:text-[#142B3A]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+                          style={{ background: '#0C5A91' }}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>Edit</span>

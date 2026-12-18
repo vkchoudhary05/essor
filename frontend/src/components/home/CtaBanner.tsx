@@ -1,10 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import React, { useRef } from 'react';
 import { ArrowRight, Phone, Mail, ShieldCheck, Sparkles, MessageCircle } from 'lucide-react';
 import { Logo } from '../common/Logo';
-
-gsap.registerPlugin(ScrollTrigger);
+import { useRevealOnView } from '../../hooks/useRevealOnView';
 
 interface CtaBannerProps {
   onNavigate: (path: string) => void;
@@ -19,41 +16,9 @@ export const CtaBanner: React.FC<CtaBannerProps> = ({
   const contentRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      if (contentRef.current) {
-        gsap.from(contentRef.current.children, {
-          opacity: 0,
-          y: 20,
-          duration: 0.7,
-          stagger: 0.1,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: contentRef.current,
-            start: 'top 85%',
-            once: true
-          }
-        });
-      }
-
-      if (buttonsRef.current) {
-        gsap.from(buttonsRef.current.children, {
-          opacity: 0,
-          scale: 0.95,
-          duration: 0.5,
-          stagger: 0.1,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: buttonsRef.current,
-            start: 'top 90%',
-            once: true
-          }
-        });
-      }
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, []);
+  // Fade in when scrolled into view; content stays visible until then (see useRevealOnView).
+  useRevealOnView(contentRef, { opacity: 0, y: 20, duration: 0.7, stagger: 0.1 });
+  useRevealOnView(buttonsRef, { opacity: 0, scale: 0.95, duration: 0.5, stagger: 0.1 });
 
   return (
     <section 

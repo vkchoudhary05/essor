@@ -6,6 +6,8 @@ import { AuditLogService } from './auditLog.service';
 import { EnquiryService } from './enquiry.service';
 import { EmailService, LiveClassInfo } from './email.service';
 import { withKeyedLock } from './keyed-lock';
+import { officialSignatory, withOfficialSignatory } from './certificateSignatory';
+import { certificateDownloadUrl } from './certificate.service';
 import { calculateTrainingGst, findIndianState, GstBreakdown, gstPriceLabel, gstRecordNote, isValidGstin, normalizeGstin } from './gst';
 import { assertOrganizationAccess, tenantListOptions } from '../middlewares/authorization.middleware';
 import { TrainingSession, Certificate, AttendanceStatus, User, Enquiry } from '../types';
@@ -69,12 +71,12 @@ export function durationToHours(duration?: string): number {
   return hours ? Math.round(Number(hours[1])) : 8;
 }
 
-/** Signatory printed on certificates. Set CERTIFICATE_SIGNATORY_NAME / _TITLE to fix them. */
-function certificateSignatory(actor: User): { name: string; title: string } {
-  return {
-    name: process.env.CERTIFICATE_SIGNATORY_NAME?.trim() || actor.name,
-    title: process.env.CERTIFICATE_SIGNATORY_TITLE?.trim() || 'Head - Training Academy'
-  };
+/**
+ * Signatory printed on certificates: always the academy's official signatory (Prashu,
+ * Head - Training Academy), never the admin who clicked issue. See certificateSignatory.ts.
+ */
+function certificateSignatory(_actor: User): { name: string; title: string } {
+  return officialSignatory();
 }
 
 const LIVE_CLASS_PREFIX = 'live-';
@@ -144,12 +146,20 @@ export class TrainingService {
       else if (dur.includes('2')) feeInr = 4499;
       else feeInr = 2999;
     }
-    // Payment testing: PAYU_TEST_PRICE_INR=1 in backend/.env charges ₹1 for every course —
-    // on a development machine only. A production server (the live site) always charges the
-    // real course price, even if the variable was left in its environment by mistake.
+    // Payment testing: PAYU_TEST_PRICE_INR=1 in backend/.env charges ₹1 for every course on a
+    // development machine. A production server (the live site) ignores it and charges the real
+    // course price, unless PAYU_ALLOW_LIVE_TEST_PRICE=true is ALSO set there: a deliberate,
+    // temporary opt-in for a live payment test. Delete both variables right after the test.
     const isProductionServer = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+    const liveTestAllowed = (process.env.PAYU_ALLOW_LIVE_TEST_PRICE || '').trim().toLowerCase() === 'true';
     const testPrice = Number(process.env.PAYU_TEST_PRICE_INR);
-    if (isProductionServer && Number.isFinite(testPrice) && testPrice > 0) {
+    if (isProductionServer && liveTestAllowed && Number.isFinite(testPrice) && testPrice > 0) {
+      if (!loggedTestPrice) {
+        console.warn(`[Training] LIVE TEST PRICE ACTIVE: every course is charged ₹${testPrice} on this production server. Delete PAYU_TEST_PRICE_INR and PAYU_ALLOW_LIVE_TEST_PRICE as soon as the payment test is done.`);
+        loggedTestPrice = true;
+      }
+      feeInr = testPrice;
+    } else if (isProductionServer && Number.isFinite(testPrice) && testPrice > 0) {
       if (!loggedTestPrice) {
         console.warn('[Training] PAYU_TEST_PRICE_INR is ignored on this production server: real course prices are charged. Delete the variable.');
         loggedTestPrice = true;
@@ -1117,7 +1127,7 @@ export class TrainingService {
       }
       if (booking.certificateId) {
         const existing = (await records.certificates.find(booking.certificateId)) as Certificate;
-        return { certificate: existing, alreadyIssued: true };
+        return { certificate: withOfficialSignatory(existing), alreadyIssued: true };
       }
 
       const users = (await records.users.findByField('email', booking.studentEmail.toLowerCase())) as User[];
@@ -1155,9 +1165,145 @@ export class TrainingService {
         certificateNumber: certificate.certificateNumber,
         verifyUrl: `${base}/verify-certificate?cert=${encodeURIComponent(certificate.certificateNumber)}`,
         portalUrl: `${base}/participant?tab=certificates`,
-        referenceNumber
+        downloadUrl: certificateDownloadUrl(base, certificate.certificateNumber, certificate.verificationToken),
+        referenceNumber,
+        completionDate: certificate.completionDate,
+        durationHours: certificate.durationHours
       });
       return { certificate, alreadyIssued: false, emailStatus: mail.status };
+    });
+  }
+
+  /**
+   * Instant certificate: an admin types the learner's name and picks the course, and the
+   * certificate is issued at once (no booking, payment or batch needed). It gets a normal
+   * ECS-CERT number, is verifiable by QR / number, and is emailed only if an email is given.
+   */
+  static async issueInstantCertificate(
+    input: {
+      participantName?: string;
+      participantEmail?: string;
+      organizationName?: string;
+      courseId?: string;
+      courseTitle?: string;
+      completionDate?: string;
+      durationHours?: number;
+      sendEmail?: boolean;
+    },
+    actor: User,
+    portalBaseUrl: string
+  ): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
+    const clean = (value: unknown, max: number) =>
+      typeof value === 'string' ? value.replace(/[\r\n<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+    const participantName = clean(input.participantName, 120);
+    if (participantName.length < 2) throw Object.assign(new Error("Enter the learner's full name."), { status: 400 });
+    const participantEmail = clean(input.participantEmail, 254).toLowerCase();
+    if (participantEmail && !/^\S+@\S+\.\S+$/.test(participantEmail)) {
+      throw Object.assign(new Error('Enter a valid email address, or leave it empty.'), { status: 400 });
+    }
+
+    const courseId = clean(input.courseId, 120);
+    const course = courseId
+      ? ((await records.courses.find(courseId)) as { id: string; title: string; duration?: string } | undefined)
+      : undefined;
+    if (courseId && !course) throw Object.assign(new Error('That course was not found. Pick it again from the list.'), { status: 400 });
+    const courseTitle = course?.title || clean(input.courseTitle, 200);
+    if (courseTitle.length < 3) throw Object.assign(new Error('Pick a course, or type the training name.'), { status: 400 });
+
+    let completion = new Date();
+    if (input.completionDate) {
+      const parsed = new Date(input.completionDate);
+      if (Number.isNaN(parsed.getTime())) throw Object.assign(new Error('Enter a valid completion date.'), { status: 400 });
+      if (parsed.getTime() > Date.now() + 36 * 3600_000) {
+        throw Object.assign(new Error('The completion date cannot be in the future.'), { status: 400 });
+      }
+      completion = parsed;
+    }
+    const hoursInput = Number(input.durationHours);
+    const durationHours =
+      Number.isFinite(hoursInput) && hoursInput > 0 && hoursInput <= 200 ? Math.round(hoursInput) : durationToHours(course?.duration);
+
+    return withKeyedLock('certificate-issue', async () => {
+      // One valid certificate per learner per course: issuing twice returns the first one.
+      if (participantEmail) {
+        const mine = (await records.certificates.findByField('participantEmail', participantEmail, 500)) as Certificate[];
+        const existing = mine.find(
+          (c) =>
+            c.status !== 'REVOKED' &&
+            (course ? c.courseId === course.id : c.courseTitle.toLowerCase() === courseTitle.toLowerCase())
+        );
+        if (existing) return { certificate: withOfficialSignatory(existing), alreadyIssued: true };
+      }
+
+      const users = participantEmail ? ((await records.users.findByField('email', participantEmail)) as User[]) : [];
+      const signatory = certificateSignatory(actor);
+      const now = new Date().toISOString();
+      const organizationName = clean(input.organizationName, 160);
+      const certificate: Certificate = {
+        id: `cert-${randomUUID()}`,
+        certificateNumber: await this.nextCertificateNumber(),
+        verificationToken: randomUUID(),
+        participantId: users[0]?.id || `ext-${randomUUID()}`,
+        participantName,
+        participantEmail,
+        organizationName: organizationName || undefined,
+        courseId: course?.id || '',
+        courseTitle,
+        sessionId: `instant-${randomUUID()}`,
+        completionDate: completion.toISOString(),
+        durationHours,
+        issueDate: now,
+        issuedByName: signatory.name,
+        issuedByRole: signatory.title,
+        status: 'ISSUED',
+        verificationCount: 0,
+        createdAt: now,
+        updatedAt: now
+      };
+      await records.certificates.save(certificate, { status: certificate.status });
+      await AuditLogService.log(
+        actor,
+        'ISSUE_CERTIFICATE',
+        'CERTIFICATE',
+        certificate.id,
+        `Instant certificate ${certificate.certificateNumber} issued to ${participantName} for "${courseTitle}"`
+      );
+
+      let emailStatus: string | undefined;
+      const base = portalBaseUrl.replace(/\/+$/, '');
+      const verifyUrl = `${base}/verify-certificate?cert=${encodeURIComponent(certificate.certificateNumber)}`;
+      if (participantEmail && input.sendEmail !== false) {
+        const mail = await EmailService.sendCertificateIssuedEmail({
+          studentName: participantName,
+          studentEmail: participantEmail,
+          courseTitle,
+          certificateNumber: certificate.certificateNumber,
+          verifyUrl,
+          portalUrl: `${base}/participant?tab=certificates`,
+          downloadUrl: certificateDownloadUrl(base, certificate.certificateNumber, certificate.verificationToken),
+          referenceNumber: certificate.certificateNumber,
+          completionDate: certificate.completionDate,
+          durationHours: certificate.durationHours
+        });
+        emailStatus = mail.status;
+      }
+      // Copy for the admin inbox; a mail problem must never undo the certificate.
+      try {
+        await EmailService.sendCertificateAdminAlert({
+          certificateNumber: certificate.certificateNumber,
+          participantName,
+          participantEmail: participantEmail || undefined,
+          organizationName: organizationName || undefined,
+          courseTitle,
+          completionDate: certificate.completionDate,
+          issuedBy: actor.name || actor.email || 'Admin',
+          verifyUrl,
+          learnerEmailStatus: emailStatus
+        });
+      } catch (error) {
+        console.error('[TrainingService] Admin certificate alert failed:', error);
+      }
+      return { certificate, alreadyIssued: false, emailStatus };
     });
   }
 }

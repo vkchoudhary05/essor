@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Certificate, CompanyVisit } from '../types';
 import { formatCertificateDuration, getCertificateContent } from '../data/certificateContent';
 import certificateLogoUrl from '../assets/images/ECS Compliance Solutions Logo.png';
+import signatureImageUrl, { hasDrawnSignature } from '../data/certificateSignature';
 
 const PUBLIC_SITE_URL = 'https://www.essorcompliance.com';
 
@@ -238,12 +239,19 @@ export class PDFGeneratorService {
 
     drawSeal(doc, cx, bandTop + 17, content.sealTop, content.sealBottom);
 
-    // Signatory
+    // Signatory: the real signature image when we have one for this signatory, else a script-style name.
     const sigX = W - 64;
-    doc.setFont('times', 'bolditalic');
-    doc.setFontSize(19);
-    doc.setTextColor(22, 52, 110);
-    doc.text(cert.issuedByName, sigX, bandTop + 18, { align: 'center', angle: 3 });
+    const signature = hasDrawnSignature(cert.issuedByName) ? await loadSignature() : null;
+    if (signature) {
+      const sigH = 18.5;
+      const sigW = Math.min(50, sigH * signature.ratio);
+      doc.addImage(signature.dataUrl, 'PNG', sigX - sigW / 2, bandTop + 21.6 - sigH, sigW, sigH, 'ecs-signature');
+    } else {
+      doc.setFont('times', 'bolditalic');
+      doc.setFontSize(19);
+      doc.setTextColor(22, 52, 110);
+      doc.text(cert.issuedByName, sigX, bandTop + 18, { align: 'center', angle: 3 });
+    }
     doc.setDrawColor(90, 90, 90);
     doc.setLineWidth(0.4);
     doc.line(sigX - 34, bandTop + 22, sigX + 34, bandTop + 22);
@@ -716,4 +724,32 @@ function drawSeal(doc: jsPDF, cx: number, cy: number, top: string, bottom: strin
   doc.text('COMPLIANCE SOLUTIONS', cx, cy + 3.6, { align: 'center' });
   doc.setFillColor(1, 43, 83);
   diamond(doc, cx, cy - 4.3, 1.1);
+}
+/** The signatory's handwritten signature as a PNG data URL (transparent background), loaded once. */
+let signatureCache: Promise<{ dataUrl: string; ratio: number } | null> | null = null;
+function loadSignature(): Promise<{ dataUrl: string; ratio: number } | null> {
+  if (!signatureCache) {
+    signatureCache = new Promise<{ dataUrl: string; ratio: number } | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          if (!ctx || !img.naturalWidth) return resolve(null);
+          ctx.drawImage(img, 0, 0);
+          resolve({ dataUrl: canvas.toDataURL('image/png'), ratio: img.naturalWidth / img.naturalHeight });
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = signatureImageUrl;
+    }).then((result) => {
+      if (!result) signatureCache = null; // allow a retry next time
+      return result;
+    });
+  }
+  return signatureCache;
 }

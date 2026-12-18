@@ -1,61 +1,46 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AUDIT_STANDARDS, AuditStandard } from '../../data/standardsData';
-import { groupCoursesByStandard } from '../../data/courseStandards';
-import { INITIAL_COURSES } from '../../data/initialData';
 import { TrainingCourse } from '../../types';
 import { CertificationBadge } from './CertificationBadge';
 import { StandardDetailModal } from './StandardDetailModal';
-import {
-  Award,
-  ShieldCheck,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  GraduationCap,
-  Pause,
-  Play
-} from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
-const BUSINESS = {
-  eyebrow: 'Audit & certification support',
-  headingLead: 'Get audit-ready with',
-  headingAccent: 'certified, experienced auditors',
-  intro: 'From your first gap analysis to the final certification audit, ESSOR lead auditors prepare your site for all 17 GFSI, ISO, hygiene, statutory and dietary schemes, with documentation, team training and corrective-action support in one place.',
-  footer: 'Not sure which scheme you need? Our auditors can guide you.',
-  cta: 'Talk to an auditor',
-  enquiryLabel: 'Enquire',
+/**
+ * Home page standards band: navy background, heading and button on the left,
+ * a row of white standard cards on the right (stacked on phones).
+ * The row scrolls by swipe, trackpad, mouse drag or the arrows, and on its own
+ * moves right to left one card at a time, pausing while someone is using it.
+ * Each card says what that certificate gets the business and opens its own page.
+ */
+
+// What each certificate gets the business, in plain words.
+const BENEFIT: Record<string, string> = {
+  'FSSAI FoSTaC': 'Sell legally anywhere in India',
+  HACCP: 'Stop hazards before they reach plates',
+  'ISO 22000': 'A food safety system buyers trust',
+  'FSSC 22000': 'Supply global food brands',
+  BRCGS: 'Get listed with UK & EU retailers',
+  'GMP / GHP': 'Pass every hygiene inspection',
+  'EIA / EIC': 'Export with approved health certificates',
+  'US FDA FSMA': 'Ship your food to the USA',
+  SQF: 'Sell to North American retailers',
+  'IFS Food': 'Supply European retail chains',
+  HALAL: 'Open Halal markets at home and abroad',
+  KOSHER: 'Reach Kosher buyers worldwide',
+  'ISO 9001': 'Consistent quality, happier customers',
+  'USDA ORGANIC': 'Sell certified organic produce',
+  'ISO 14001': 'Cut waste and meet ESG demands',
+  'ISO 45001': 'Keep your plant team safe',
+  'NON GMO VERIFIED': 'Prove your food is non-GMO',
 };
 
-const AUDIT_JOURNEY = ['Gap analysis', 'Documentation', 'Team training', 'Mock audit', 'Certification audit', 'CAPA closure'];
+// Most-asked first.
+const ORDER = ['FSSAI FoSTaC', 'HACCP', 'ISO 22000', 'FSSC 22000', 'BRCGS', 'GMP / GHP', 'EIA / EIC', 'US FDA FSMA'];
+const POINTS = ['We find the gaps and fix them', 'We train your team', 'We stay with you through the audit'];
+const STEP_MS = 2600; // how long each position is held
+const IDLE_RESUME_MS = 5000; // auto-move starts again this long after someone stops using the row
 
-/* Latest scheme version notes as of December 2026 */
-const VERSION_NOTES: { match: RegExp; note: string }[] = [
-  { match: /FSSC/i, note: 'V7 published May 2026 (upgrades May 2027–Apr 2028)' },
-  { match: /ISO\s*(22000|9001|14001|45001)/i, note: 'Current edition + Amendment 1:2024 (Climate Action)' },
-  { match: /BRCGS.*Food/i, note: 'Issue 9 active; Issue 10 technical prep' },
-  { match: /\bSQF\b/i, note: 'Edition 10 audits start 1 Jan 2027' },
-  { match: /\bIFS\b.*Food/i, note: 'Version 8 (Doctrine V5 — Apr 2026)' },
-  { match: /\bEIA\b/i, note: 'EIC / IDP export unit approval & health certificates' },
-  { match: /\bFSSAI\b/i, note: 'FoSCoS Schedule 4, Hygiene Rating & FoSTaC' },
-  { match: /HACCP/i, note: 'Codex Alimentarius CXC 1-1969 (Rev. 2023)' },
-  { match: /USDA.*ORGANIC/i, note: 'USDA NOP SOE & India NPOP compliance' },
-];
-
-const getVersionNote = (std: AuditStandard) =>
-  VERSION_NOTES.find((v) => v.match.test(`${std.code} ${std.name}`))?.note;
-
-type Category = 'ALL' | 'GFSI' | 'ISO' | 'HYGIENE' | 'SPECIALIZED';
-
-const CATEGORIES: { key: Category; label: string }[] = [
-  { key: 'ALL', label: 'All schemes' },
-  { key: 'GFSI', label: 'GFSI benchmarked' },
-  { key: 'ISO', label: 'ISO' },
-  { key: 'HYGIENE', label: 'Hygiene and statutory' },
-  { key: 'SPECIALIZED', label: 'Specialised and dietary' },
-];
-
-const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]';
-const CARD_STEP_PX = 310;
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B7E56F]';
 
 interface StandardsMarqueeProps {
   courses?: TrainingCourse[];
@@ -63,121 +48,101 @@ interface StandardsMarqueeProps {
   onOpenEnquiry?: (standardName?: string) => void;
 }
 
-export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onNavigate, onOpenEnquiry }) => {
-  const publishedCourses = useMemo(() => {
-    const list = courses && courses.length ? courses : INITIAL_COURSES;
-    return list.filter((c) => !c.status || c.status === 'PUBLISHED');
-  }, [courses]);
-  const courseCountBySlug = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const { standard, courses: mapped } of groupCoursesByStandard(publishedCourses)) counts[standard.slug] = mapped.length;
-    return counts;
-  }, [publishedCourses]);
-  const gfsiCount = AUDIT_STANDARDS.filter((s) => s.gfsiBenchmarked).length;
+export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ onNavigate, onOpenEnquiry }) => {
   const [selected, setSelected] = useState<AuditStandard | null>(null);
-  const [category, setCategory] = useState<Category>('ALL');
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
-  const [isUserInteracting, setIsUserInteracting] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [idle, setIdle] = useState(true);
+  const [onScreen, setOnScreen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const scrollerRef = useRef<HTMLUListElement>(null);
+  const idleTimer = useRef<number | undefined>(undefined);
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
 
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const resumeTimerRef = useRef<number | null>(null);
-
-  const standards = useMemo(
-    () => AUDIT_STANDARDS.filter((s) => category === 'ALL' || s.category === category),
-    [category]
-  );
-
-  // Duplicate track so right-to-left auto-scroll wraps seamlessly without jumps, starting with #1 at the left.
-  const carouselItems = useMemo(() => {
-    const base = standards.length < 5 ? [...standards, ...standards] : standards;
-    return [...base, ...base];
-  }, [standards]);
-
-  const pauseBrieflyAfterManualControl = useCallback(() => {
-    setIsUserInteracting(true);
-    if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
-    resumeTimerRef.current = window.setTimeout(() => {
-      setIsUserInteracting(false);
-    }, 3200);
+  const standards = useMemo(() => {
+    const rank = (s: AuditStandard) => {
+      const i = ORDER.indexOf(s.code);
+      return i === -1 ? ORDER.length : i;
+    };
+    return [...AUDIT_STANDARDS].sort((a, b) => rank(a) - rank(b));
   }, []);
 
-  // Reset scroll to the first scheme cleanly when switching category tabs
-  useEffect(() => {
+  /** Width of one card plus the gap, i.e. the distance of one move. */
+  const stepPx = () => {
     const el = scrollerRef.current;
-    if (el) {
-      el.scrollLeft = 0;
-    }
-    setActiveIndex(0);
-  }, [category]);
+    if (!el || el.children.length < 2) return 0;
+    return (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
+  };
 
-  // Continuous right-to-left automatic scroll (glides right -> left smoothly via native scrollLeft)
-  useEffect(() => {
-    if (!isAutoPlaying || isUserInteracting) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let rafId = 0;
-    const step = () => {
-      const el = scrollerRef.current;
-      if (el) {
-        const halfWidth = el.scrollWidth / 2;
-        if (halfWidth > 0) {
-          el.scrollLeft += 0.65;
-          if (el.scrollLeft >= halfWidth) {
-            el.scrollLeft -= halfWidth;
-          }
-          const idx = Math.round((el.scrollLeft % halfWidth) / CARD_STEP_PX) % standards.length;
-          setActiveIndex((prev) => (prev === idx ? prev : idx));
-        }
-      }
-      rafId = window.requestAnimationFrame(step);
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [isAutoPlaying, isUserInteracting, standards.length]);
-
-  useEffect(() => {
-    return () => {
-      if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
-    };
+  const step = useCallback((dir: 1 | -1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    const atStart = el.scrollLeft <= 4;
+    if (dir === 1 && atEnd) el.scrollTo({ left: 0, behavior: 'smooth' });
+    else if (dir === -1 && atStart) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+    else el.scrollBy({ left: dir * stepPx(), behavior: 'smooth' });
   }, []);
 
-  const handleManualScroll = () => {
-    const el = scrollerRef.current;
-    if (!el || standards.length === 0) return;
-    const halfWidth = el.scrollWidth / 2;
-    if (halfWidth > 0) {
-      const idx = Math.round((el.scrollLeft % halfWidth) / CARD_STEP_PX) % standards.length;
-      setActiveIndex(idx);
-    }
-  };
+  /** Someone is using the row: stop auto-moving, start again after they stop. */
+  const markBusy = useCallback(() => {
+    setIdle(false);
+    window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), IDLE_RESUME_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(idleTimer.current), []);
 
-  const scrollByDirection = (direction: 'left' | 'right') => {
+  // Move only while the row is on screen.
+  useEffect(() => {
     const el = scrollerRef.current;
-    if (!el) return;
-    pauseBrieflyAfterManualControl();
-    const halfWidth = el.scrollWidth / 2;
-    if (direction === 'left' && el.scrollLeft < CARD_STEP_PX && halfWidth > 0) {
-      el.scrollLeft += halfWidth;
-    } else if (direction === 'right' && halfWidth > 0 && el.scrollLeft >= halfWidth) {
-      el.scrollLeft -= halfWidth;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setOnScreen(true);
+      return;
     }
-    el.scrollBy({
-      left: direction === 'right' ? CARD_STEP_PX : -CARD_STEP_PX,
-      behavior: 'smooth',
-    });
-  };
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-  const jumpToIndex = (idx: number) => {
+  useEffect(() => {
+    if (!onScreen || hovered || !idle) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => step(1), STEP_MS);
+    return () => window.clearInterval(id);
+  }, [onScreen, hovered, idle, step]);
+
+  // Mouse drag to scroll (touch and trackpads scroll natively).
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse' || !scrollerRef.current) return;
+    drag.current = { x: e.clientX, left: scrollerRef.current.scrollLeft, moved: false };
+    markBusy();
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
     const el = scrollerRef.current;
-    if (!el) return;
-    pauseBrieflyAfterManualControl();
-    setActiveIndex(idx);
-    el.scrollTo({
-      left: idx * CARD_STEP_PX,
-      behavior: 'smooth',
-    });
+    if (!d || !el) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 6) {
+      d.moved = true;
+      setDragging(true);
+    }
+    if (d.moved) el.scrollLeft = d.left - dx;
+  };
+  const endDrag = () => {
+    if (!drag.current) return;
+    const moved = drag.current.moved;
+    drag.current = null;
+    if (!moved) return;
+    setDragging(false);
+    const s = stepPx();
+    const el = scrollerRef.current;
+    if (el && s > 0) el.scrollTo({ left: Math.round(el.scrollLeft / s) * s, behavior: 'smooth' });
+    // Swallow the click that ends a drag so it does not open a card.
+    const swallow = (ev: MouseEvent) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 50);
   };
 
   const openStandard = (std: AuditStandard) => {
@@ -185,312 +150,138 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
     else setSelected(std);
   };
 
+  const arrowClass = `inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 ${FOCUS}`;
+
   return (
     <section
-      id="audit-standards"
-      aria-labelledby="audit-standards-title"
-      className="py-10 sm:py-14 lg:py-20 bg-[#F5F9FD] border-b border-[#0C5A91]/10 overflow-hidden"
+      className="relative w-full overflow-hidden py-12 sm:py-16"
+      style={{ background: 'linear-gradient(135deg, #012542 0%, #012B53 45%, #0C5A91 100%)' }}
+      aria-labelledby="standards-heading"
     >
-      <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
-        <header className="mb-6 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-center">
-          <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#3E7D25]/25 bg-white px-3 py-1 text-xs font-black uppercase tracking-wider text-[#2E6B1F]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {BUSINESS.eyebrow} · {AUDIT_STANDARDS.length} schemes
-            </p>
-            <h2 id="audit-standards-title" className="mt-3 text-2xl sm:text-3xl lg:text-[2.6rem] lg:leading-[1.1] font-black tracking-tight text-[#012B53]">
-              {BUSINESS.headingLead}{' '}
-              <span className="bg-gradient-to-r from-[#0C5A91] to-[#3E7D25] bg-clip-text text-transparent">
-                {BUSINESS.headingAccent}
-              </span>
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-neutral-600">{BUSINESS.intro}</p>
+      <style>{`
+        .std-scroller{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        .std-scroller::-webkit-scrollbar{display:none}
+        @media (min-width:1024px){.std-scroller{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}}
+        @keyframes std-pop{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-4px) rotate(-6deg)}70%{transform:translateY(-1px) rotate(3deg)}}
+        .std-card:hover .std-badge{animation:std-pop .8s ease-out}
+        @media (prefers-reduced-motion:reduce){.std-card .std-badge{animation:none!important}}
+      `}</style>
 
-            {/* Audit journey: gap analysis to certificate */}
-            <ol className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-2" aria-label="How we take you from gap analysis to certification">
-              {AUDIT_JOURNEY.map((step, i) => (
-                <li key={step} className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#0C5A91]/15 px-2.5 py-1 text-xs font-bold text-[#012B53] shadow-2xs">
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#0C5A91] text-[9px] font-black text-white">{i + 1}</span>
-                    {step}
-                  </span>
-                  {i < AUDIT_JOURNEY.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />}
-                </li>
-              ))}
-            </ol>
+      {/* Background detail: faint dot grid and a green glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.07]"
+        style={{ backgroundImage: 'radial-gradient(#FFFFFF 1px, transparent 1px)', backgroundSize: '22px 22px' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(117,183,43,0.28), transparent 70%)' }}
+      />
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              {onOpenEnquiry && (
-                <button
-                  type="button"
-                  onClick={() => onOpenEnquiry()}
-                  className={`min-h-11 px-5 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold inline-flex items-center gap-2 transition-colors ${FOCUS}`}
-                >
-                  Book a gap analysis <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/standards')}
-                  className={`min-h-11 px-5 rounded-xl border border-[#0C5A91]/25 bg-white text-[#0C5A91] text-sm font-bold inline-flex items-center gap-1.5 hover:bg-[#EAF4FB] transition-colors ${FOCUS}`}
-                >
-                  View all {AUDIT_STANDARDS.length} schemes
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 sm:gap-3">
-            {[
-              { value: AUDIT_STANDARDS.length, label: 'Schemes covered', sub: 'GFSI, ISO, hygiene, statutory & dietary' },
-              { value: gfsiCount, label: 'GFSI-benchmarked', sub: 'FSSC 22000, BRCGS, SQF, IFS & more' },
-              { value: publishedCourses.length, label: 'Training courses', sub: 'Mapped to every standard →', path: '/training' },
-              { value: AUDIT_JOURNEY.length, label: 'Step audit roadmap', sub: 'Gap analysis to CAPA closure' },
-            ].map(({ value, label, sub, path }) => {
-              const body = (
-                <>
-                  <span className="block text-2xl sm:text-4xl font-black tabular-nums text-[#012B53]">{value}</span>
-                  <span className="mt-1 block text-sm font-black text-[#0C5A91]">{label}</span>
-                  <span className="mt-0.5 hidden sm:block text-xs text-neutral-500">{sub}</span>
-                </>
-              );
-              const box = 'rounded-2xl border border-[#0C5A91]/15 bg-white p-3 sm:p-4 shadow-2xs text-left';
-              return path && onNavigate ? (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => onNavigate(path)}
-                  className={`${box} hover:border-[#0C5A91] hover:shadow-md transition-all cursor-pointer ${FOCUS}`}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div key={label} className={box}>{body}</div>
-              );
-            })}
-          </div>
-        </header>
-
-        {/* Category Filter Tabs */}
-        <div className="mb-4 flex gap-2 overflow-x-auto sm:flex-wrap p-1 [scrollbar-width:none]">
-          {CATEGORIES.map(({ key, label }) => {
-            const active = category === key;
-            const count = key === 'ALL' ? AUDIT_STANDARDS.length : AUDIT_STANDARDS.filter((s) => s.category === key).length;
-            return (
+      <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-10 lg:px-8">
+        {/* Left: heading, promise, actions */}
+        <div>
+          <h2 id="standards-heading" className="text-[1.75rem] font-black leading-[1.12] tracking-tight text-white sm:text-4xl">
+            The certificates that{' '}
+            <span className="bg-gradient-to-r from-[#B7E56F] to-[#75B72B] bg-clip-text text-transparent">open doors.</span>
+          </h2>
+          <p className="mt-3 max-w-md text-sm leading-relaxed sm:text-base" style={{ color: 'rgba(255,255,255,0.78)' }}>
+            FSSAI, HACCP, ISO, BRCGS and more, for selling in India and abroad.
+          </p>
+          <ul className="mt-5 space-y-2.5">
+            {POINTS.map((p) => (
+              <li key={p} className="flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#FFFFFF' }}>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#75B72B]">
+                  <Check className="h-3 w-3 text-[#012B53]" strokeWidth={3.5} aria-hidden="true" />
+                </span>
+                {p}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 hidden items-center gap-3 lg:flex">
+            {onNavigate && (
               <button
-                key={key}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(key)}
-                className={`shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold whitespace-nowrap border transition-colors ${FOCUS} ${
-                  active ? 'bg-[#0C5A91] border-[#0C5A91] text-white shadow-sm' : 'bg-white border-[#0C5A91]/15 text-neutral-700 hover:border-[#0C5A91]/40 hover:bg-[#EAF4FB]'
-                }`}
+                onClick={() => onNavigate('/standards')}
+                className={`group inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-black shadow-lg transition-transform hover:-translate-y-0.5 ${FOCUS}`}
+                style={{ background: '#B7E56F', color: '#012B53' }}
               >
-                {label} <span className={`tabular-nums ${active ? 'text-[#A4D65E]' : 'text-neutral-500'}`}>{count}</span>
+                See all standards
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </button>
-            );
-          })}
-        </div>
-
-        {/* Status Bar above Carousel */}
-        <div className="mb-2 flex items-center justify-between gap-2 text-xs text-neutral-500">
-          <span className="inline-flex items-center gap-2 font-semibold text-[#012B53]">
-            <span className="relative flex h-2 w-2">
-              <span className={`absolute inline-flex h-full w-full rounded-full bg-[#3E7D25] ${isAutoPlaying ? 'animate-ping opacity-75' : 'opacity-0'}`} />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3E7D25]" />
-            </span>
-            <span>{standards.length} schemes · Scroll, swipe, or use arrows</span>
-          </span>
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('/standards')}
-              className="inline-flex min-h-11 items-center font-bold text-[#0C5A91] hover:underline cursor-pointer"
-            >
-              Open full directory →
+            )}
+            <button type="button" onClick={() => { markBusy(); step(-1); }} aria-label="Previous standards" className={arrowClass}>
+              <ChevronLeft className="h-5 w-5" />
             </button>
-          )}
+            <button type="button" onClick={() => { markBusy(); step(1); }} aria-label="Next standards" className={arrowClass}>
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Auto-Scrolling + User-Scrollable Carousel with Edge Arrows */}
-        <div
-          className="relative group"
-          onMouseEnter={() => setIsUserInteracting(true)}
-          onMouseLeave={() => setIsUserInteracting(false)}
-          onTouchStart={() => setIsUserInteracting(true)}
-          onTouchEnd={pauseBrieflyAfterManualControl}
-        >
-          {/* Left Edge Arrow */}
-          <button
-            type="button"
-            onClick={() => scrollByDirection('left')}
-            aria-label="Scroll schemes left"
-            className="hidden sm:flex items-center justify-center absolute -left-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-white/95 border border-neutral-200 text-[#012B53] shadow-lg hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-all cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-
-          {/* Horizontal Scroll Track */}
-          <div
+        {/* Right: the moving row of standards */}
+        <div className="min-w-0">
+          <ul
             ref={scrollerRef}
-            onScroll={handleManualScroll}
-            className="flex gap-4 overflow-x-auto scroll-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className={`std-scroller -mx-4 flex gap-3 overflow-x-auto px-4 py-3 sm:gap-4 lg:mx-0 lg:px-0 ${
+              dragging ? 'cursor-grabbing select-none' : 'cursor-grab snap-x snap-mandatory'
+            }`}
+            style={{ scrollPaddingLeft: 16 }}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => {
+              setHovered(false);
+              endDrag();
+            }}
+            onFocus={markBusy}
+            onWheel={markBusy}
+            onTouchStart={markBusy}
+            onKeyDown={markBusy}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            aria-label="Standards we certify. Scroll sideways for more"
           >
-            {carouselItems.map((std, idx) => {
-              const note = getVersionNote(std);
-              const isClone = idx >= standards.length;
-              return (
-                <article
-                  key={`${std.id}-${idx}`}
-                  aria-hidden={isClone}
-                  className="w-[270px] sm:w-[294px] shrink-0 flex flex-col bg-white rounded-2xl border border-neutral-200 hover:border-[#0C5A91] hover:shadow-lg transition-all shadow-2xs"
-                >
-                  <div onClick={() => openStandard(std)} className="p-4 flex-1 flex flex-col cursor-pointer">
-                    <div className="flex items-start justify-between gap-2 mb-2.5">
-                      <CertificationBadge badgeType={std.badgeType} size="md" />
-                      <div className="text-right text-xs text-neutral-500 font-semibold">
-                        <span>{std.categoryLabel}</span>
-                        {std.gfsiBenchmarked && (
-                          <span className="mt-1 flex items-center justify-end gap-1 font-bold text-emerald-800">
-                            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> GFSI
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="text-xs font-black text-[#0C5A91] break-words">{std.code}</p>
-                    <h3 className="mt-0.5 text-sm font-black text-neutral-900 leading-snug line-clamp-1">
-                      {std.name}
-                    </h3>
-                    <p className="mt-1 text-xs text-neutral-600 line-clamp-2">{std.tagline}</p>
-
-                    {note && (
-                      <p className="mt-2.5 flex gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 rounded-lg p-2 line-clamp-2">
-                        <Award className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-                        <span>{note}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  {onNavigate && (courseCountBySlug[std.slug] || 0) > 0 && (
-                    <button
-                      type="button"
-                      tabIndex={isClone ? -1 : 0}
-                      onClick={() => onNavigate(`/training?standard=${encodeURIComponent(std.slug)}`)}
-                      className={`mx-3 mb-2 inline-flex min-h-11 items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-[#2E6B1F] hover:bg-emerald-100 ${FOCUS}`}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-                        {courseCountBySlug[std.slug]} training {courseCountBySlug[std.slug] === 1 ? 'course' : 'courses'}
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-
-                  <div className="px-3 py-2.5 border-t border-neutral-100 flex gap-2">
-                    <button
-                      type="button"
-                      tabIndex={isClone ? -1 : 0}
-                      onClick={() => openStandard(std)}
-                      className={`flex-1 min-h-9 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-xs font-bold transition-colors whitespace-nowrap ${FOCUS}`}
-                    >
-                      Read guide
-                    </button>
-                    {onOpenEnquiry && (
-                      <button
-                        type="button"
-                        tabIndex={isClone ? -1 : 0}
-                        onClick={() => onOpenEnquiry(std.name)}
-                        aria-label={`Enquire about ${std.name}`}
-                        className={`min-h-9 px-3 rounded-xl border border-[#0C5A91]/20 text-[#0C5A91] text-xs font-bold hover:bg-[#EAF4FB] whitespace-nowrap ${FOCUS}`}
-                      >
-                        {BUSINESS.enquiryLabel}
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Right Edge Arrow */}
-          <button
-            type="button"
-            onClick={() => scrollByDirection('right')}
-            aria-label="Scroll schemes right"
-            className="hidden sm:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-white/95 border border-neutral-200 text-[#012B53] shadow-lg hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-all cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Bottom Arrow + Small Indicator Buttons Control Bar */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => scrollByDirection('left')}
-            aria-label="Previous scheme"
-            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <div className="hidden sm:flex flex-wrap items-center justify-center" role="tablist" aria-label="Scheme carousel slides">
-            {standards.map((std, idx) => {
-              const isActive = idx === activeIndex;
-              return (
+            {standards.map((std) => (
+              <li key={std.id} className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[calc((100%-2rem)/3)]">
                 <button
-                  key={std.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`Jump to ${std.name}`}
-                  title={std.name}
-                  onClick={() => jumpToIndex(idx)}
-                  className="group flex h-8 items-center justify-center px-1 cursor-pointer"
+                  onClick={() => openStandard(std)}
+                  draggable={false}
+                  className={`std-card group flex h-full w-full flex-col items-center rounded-2xl bg-white px-3 pb-4 pt-5 text-center shadow-[0_12px_30px_-12px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-14px_rgba(0,0,0,0.55)] sm:px-4 sm:pt-6 ${FOCUS}`}
+                  aria-label={`${std.name}: ${BENEFIT[std.code] || std.tagline}. Open the guide`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`block h-2.5 rounded-full transition-all ${
-                      isActive ? 'w-6 bg-[#0C5A91]' : 'w-2.5 bg-slate-300 group-hover:bg-slate-400'
-                    }`}
-                  />
+                  <span className="std-badge">
+                    <CertificationBadge badgeType={std.badgeType} size="lg" />
+                  </span>
+                  <span className="mt-3 flex items-center gap-1.5">
+                    <span className="text-[15px] font-black leading-tight text-[#012B53] sm:text-base">{std.code}</span>
+                  </span>
+                  <span className="mt-1 line-clamp-2 min-h-[2.4rem] text-xs leading-snug sm:text-[13px]" style={{ color: '#64748B' }}>
+                    {BENEFIT[std.code] || std.tagline}
+                  </span>
+                  <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#F1F8EA] px-3 py-1 text-xs font-bold text-[#1F5A12] transition-colors group-hover:bg-[#012B53] group-hover:text-white">
+                    {std.gfsiBenchmarked ? 'GFSI · Explore' : 'Explore'}
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
                 </button>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ul>
 
-          <button
-            type="button"
-            onClick={() => scrollByDirection('right')}
-            aria-label="Next scheme"
-            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsAutoPlaying((p) => !p)}
-            aria-label={isAutoPlaying ? 'Pause automatic scrolling' : 'Resume automatic scrolling'}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 text-xs font-bold text-[#012B53] hover:bg-[#EAF4FB] transition-colors cursor-pointer"
-          >
-            {isAutoPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            <span>{isAutoPlaying ? 'Pause' : 'Auto'}</span>
-          </button>
-        </div>
-
-        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#0C5A91]/20 bg-[#EAF4FB] p-5">
-          <p className="text-base font-bold text-[#012B53]">{BUSINESS.footer}</p>
-          {onOpenEnquiry && (
-            <button
-              type="button"
-              onClick={() => onOpenEnquiry()}
-              className={`w-full sm:w-auto shrink-0 min-h-12 px-6 rounded-xl bg-[#0C5A91] hover:bg-[#012B53] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${FOCUS}`}
-            >
-              {BUSINESS.cta} <ArrowRight className="w-4 h-4" />
-            </button>
+          {/* Phones and tablets: the button sits under the row, on the right */}
+          {onNavigate && (
+            <div className="mt-3 flex justify-end lg:hidden">
+              <button
+                type="button"
+                onClick={() => onNavigate('/standards')}
+                className={`group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-black shadow-lg sm:text-sm ${FOCUS}`}
+                style={{ background: '#B7E56F', color: '#012B53' }}
+              >
+                See all standards
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </button>
+            </div>
           )}
         </div>
       </div>

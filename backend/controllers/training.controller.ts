@@ -111,4 +111,11 @@ export class TrainingController {
     const base = process.env.PUBLIC_SITE_URL?.trim() || process.env.APP_URL?.trim() || 'https://www.essorcompliance.com';
     res.json(await TrainingService.issueCertificateForBooking(req.params.reference, getActor(req), base));
   }
+
+  /** Instant certificate: name + course in, certificate out (no booking or batch needed). */
+  static async issueInstantCertificate(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const base = process.env.PUBLIC_SITE_URL?.trim() || process.env.APP_URL?.trim() || 'https://www.essorcompliance.com';
+    const result = await TrainingService.issueInstantCertificate(req.body || {}, getActor(req), base);
+    res.status(result.alreadyIssued ? 200 : 201).json(result);
+  }
 }

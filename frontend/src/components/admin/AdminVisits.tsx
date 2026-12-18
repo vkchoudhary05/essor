@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, CheckCircle, X } from 'lucide-react';
 import { CompanyVisit, User, Organization } from '../../types';
 import { BackendApiService } from '../../services/api';
+import { adminCan } from '../../utils/adminAccess';
 import { PDFGeneratorService } from '../../services/pdfGenerator';
 
 interface AdminVisitsProps {
@@ -266,7 +267,11 @@ export const AdminVisits: React.FC<AdminVisitsProps> = ({ currentUser, onRefresh
               </div>
             )}
 
-            {selectedVisit.status === 'SUBMITTED_FOR_REVIEW' && (
+            {selectedVisit.status === 'SUBMITTED_FOR_REVIEW' && !adminCan.approveReports(currentUser.role) && (
+              <p className="pt-3 border-t text-[11px] text-neutral-500">Waiting for an Admin or the lead auditor to approve this report.</p>
+            )}
+
+            {selectedVisit.status === 'SUBMITTED_FOR_REVIEW' && adminCan.approveReports(currentUser.role) && (
               <div className="space-y-3 pt-3 border-t">
                 <label className="block font-semibold text-neutral-800">
                   Lead Auditor Review & Approval Sign-off Comments:

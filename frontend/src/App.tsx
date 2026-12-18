@@ -45,6 +45,7 @@ const AdminServices = lazy(() => import('./components/admin/AdminServices').then
 const AdminTraining = lazy(() => import('./components/admin/AdminTraining').then((m) => ({ default: m.AdminTraining })));
 const AdminContent = lazy(() => import('./components/admin/AdminContent').then((m) => ({ default: m.AdminContent })));
 const AdminAuditLogs = lazy(() => import('./components/admin/AdminAuditLogs').then((m) => ({ default: m.AdminAuditLogs })));
+const InstantCertificateModal = lazy(() => import('./components/admin/InstantCertificateModal').then((m) => ({ default: m.InstantCertificateModal })));
 const AdminApiDocs = lazy(() => import('./components/admin/AdminApiDocs').then((m) => ({ default: m.AdminApiDocs })));
 
 /** Shown while a lazily loaded screen downloads. */
@@ -58,6 +59,7 @@ const PageLoading: React.FC = () => (
 // Services & Types
 import { BackendApiService } from './services/api';
 import { ServiceItem, TrainingCourse, Enquiry, CMSContent, AdminUser, UserRole } from './types';
+import { canOpenAdminSection } from './utils/adminAccess';
 import { useSmoothScroll, scrollToElement } from './hooks/useSmoothScroll';
 
 const INDIA_SEO: Record<string, { title: string; description: string; keywords?: string }> = {
@@ -138,6 +140,7 @@ export default function App() {
 
   // Admin Section State
   const [adminSection, setAdminSection] = useState<'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS'>('DASHBOARD');
+  const [instantCertOpen, setInstantCertOpen] = useState(false);
   const [selectedEnquiryId, setSelectedEnquiryId] = useState<string | undefined>(undefined);
 
   // Synchronize browser history
@@ -396,11 +399,13 @@ export default function App() {
       );
     }
 
+    // A section this role cannot use falls back to the dashboard.
+    const shownSection = canOpenAdminSection(currentUser.role, adminSection) ? adminSection : 'DASHBOARD';
     return (
       <Suspense fallback={<PageLoading />}>
       <AdminLayout
         currentUser={currentUser}
-        activeSection={adminSection}
+        activeSection={shownSection}
         onSelectSection={(sec) => {
           setAdminSection(sec);
           if (sec !== 'ENQUIRIES') setSelectedEnquiryId(undefined);
@@ -408,10 +413,11 @@ export default function App() {
         onRoleChange={handleRoleChange}
         onExitAdmin={() => navigateTo('/')}
         onLogout={handleLogout}
+        onInstantCertificate={() => setInstantCertOpen(true)}
         unreadCount={unreadEnquiriesCount}
       >
         <Suspense fallback={<PageLoading />}>
-        {adminSection === 'DASHBOARD' && (
+        {shownSection === 'DASHBOARD' && (
           <AdminDashboard
             enquiries={enquiries}
             services={services}
@@ -421,40 +427,42 @@ export default function App() {
               setAdminSection('ENQUIRIES');
             }}
             onNavigateToSection={(sec) => setAdminSection(sec)}
+            role={currentUser.role}
+            onInstantCertificate={() => setInstantCertOpen(true)}
           />
         )}
 
-        {adminSection === 'ORGANIZATIONS' && (
+        {shownSection === 'ORGANIZATIONS' && (
           <AdminOrganizations
             currentUser={currentUser}
             onRefresh={loadData}
           />
         )}
 
-        {adminSection === 'VISITS' && (
+        {shownSection === 'VISITS' && (
           <AdminVisits
             currentUser={currentUser}
             onRefresh={loadData}
           />
         )}
 
-        {adminSection === 'CAPA' && (
+        {shownSection === 'CAPA' && (
           <AdminCAPA
             currentUser={currentUser}
             onRefresh={loadData}
           />
         )}
 
-        {adminSection === 'TRAINING_DESK' && <AdminTrainingDesk courses={courses} />}
+        {shownSection === 'TRAINING_DESK' && <AdminTrainingDesk courses={courses} />}
 
-        {adminSection === 'SESSIONS' && (
+        {shownSection === 'SESSIONS' && (
           <AdminSessions
             currentUser={currentUser}
             onRefresh={loadData}
           />
         )}
 
-        {adminSection === 'CERTIFICATES' && (
+        {shownSection === 'CERTIFICATES' && (
           <AdminCertificates
             currentUser={currentUser}
             onRefresh={loadData}
@@ -462,7 +470,7 @@ export default function App() {
           />
         )}
 
-        {adminSection === 'ENQUIRIES' && (
+        {shownSection === 'ENQUIRIES' && (
           <AdminEnquiries
             enquiries={enquiries}
             currentUser={currentUser}
@@ -471,7 +479,7 @@ export default function App() {
           />
         )}
 
-        {adminSection === 'SERVICES' && (
+        {shownSection === 'SERVICES' && (
           <AdminServices
             services={services}
             currentUser={currentUser}
@@ -479,7 +487,7 @@ export default function App() {
           />
         )}
 
-        {adminSection === 'TRAINING' && (
+        {shownSection === 'TRAINING' && (
           <AdminTraining
             courses={courses}
             currentUser={currentUser}
@@ -487,7 +495,7 @@ export default function App() {
           />
         )}
 
-        {adminSection === 'CONTENT' && (
+        {shownSection === 'CONTENT' && (
           <AdminContent
             cms={cms}
             currentUser={currentUser}
@@ -495,12 +503,23 @@ export default function App() {
           />
         )}
 
-        {adminSection === 'AUDIT_LOGS' && (
+        {shownSection === 'AUDIT_LOGS' && (
           <AdminAuditLogs currentUser={currentUser} />
         )}
 
-        {adminSection === 'API_DOCS' && (
+        {shownSection === 'API_DOCS' && (
           <AdminApiDocs />
+        )}
+
+        {instantCertOpen && (
+          <InstantCertificateModal
+            onClose={() => setInstantCertOpen(false)}
+            onIssued={() => { loadData(); }}
+            onNavigateToVerify={(certNum) => {
+              setInstantCertOpen(false);
+              navigateTo(`/verify-certificate?cert=${encodeURIComponent(certNum)}`);
+            }}
+          />
         )}
         </Suspense>
       </AdminLayout>
@@ -700,6 +719,7 @@ export default function App() {
     pageContent = (
       <CertificateVerifyPage
         initialCertNumber={initialCert}
+        downloadKey={params.get('key') || undefined}
         onNavigate={navigateTo}
       />
     );

@@ -206,6 +206,16 @@ export class BackendApiService {
     return result.user;
   }
 
+  /** Forgot password, step 1: emails a 6-digit code (same answer whether or not the account exists). */
+  static async requestPasswordReset(email: string): Promise<void> {
+    await fetchJSON(`${API_BASE}/auth/forgot-password`, { method: 'POST', body: JSON.stringify({ email }) });
+  }
+
+  /** Forgot password, step 2: the emailed code and the new password. */
+  static async resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+    await fetchJSON(`${API_BASE}/auth/reset-password`, { method: 'POST', body: JSON.stringify({ email, code, newPassword }) });
+  }
+
   static async registerPortalAccount(payload: {
     portalType: 'STUDENT' | 'COMPANY';
     name: string;
@@ -358,6 +368,23 @@ export class BackendApiService {
     reference: string
   ): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
     return fetchJSON(`${API_BASE}/training/admin/bookings/${encodeURIComponent(reference)}/certificate`, { method: 'POST' });
+  }
+
+  /** Instant certificate: issue one straight away from a name and a course. */
+  static async issueInstantCertificate(input: {
+    participantName: string;
+    participantEmail?: string;
+    organizationName?: string;
+    courseId?: string;
+    courseTitle?: string;
+    completionDate?: string;
+    durationHours?: number;
+    sendEmail?: boolean;
+  }): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
+    return fetchJSON(`${API_BASE}/training/admin/certificates/instant`, {
+      method: 'POST',
+      body: JSON.stringify(input)
+    });
   }
 
   static async getMyTrainingBookings(): Promise<StudentBooking[]> {
@@ -680,6 +707,15 @@ export class BackendApiService {
 
   static async verifyCertificate(certNumber: string): Promise<{ valid: boolean; certificate: Certificate }> {
     return fetchJSON(`${API_BASE}/certificates/verify?cert=${encodeURIComponent(certNumber)}`);
+  }
+
+  /** Private link from the certificate email: downloads without signing in. */
+  static async getCertificateWithKey(certNumber: string, key: string): Promise<Certificate> {
+    const result = await fetchJSON<{ certificate: Certificate }>(`${API_BASE}/certificates/download`, {
+      method: 'POST',
+      body: JSON.stringify({ cert: certNumber, key })
+    });
+    return result.certificate;
   }
 
   static async revokeCertificate(certId: string, reason: string, _actor?: User): Promise<Certificate> {

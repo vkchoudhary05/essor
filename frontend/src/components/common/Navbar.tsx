@@ -678,39 +678,40 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Mobile Search + Animated Hamburger Button */}
-            <div className="flex items-center gap-2 xl:hidden">
+            {/* One clean pill: search icon, a thin divider, then the menu button. */}
+            <div className="flex items-center gap-1 rounded-full border border-[#012B53]/10 bg-white p-1 shadow-[0_4px_14px_rgba(1,43,83,0.08)] xl:hidden">
               <button
                 type="button"
                 onClick={() => handleLinkClick('/search')}
-                className="inline-flex items-center justify-center p-2.5 rounded-xl bg-white hover:bg-[#EAF4FB] text-[#012B53] border border-[#012B53]/20 shadow-xs transition-colors cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#012B53] transition-colors hover:bg-[#EAF4FB] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B]"
                 aria-label="Search certificates and food safety queries"
                 title="Search"
               >
-                <Search className="w-5 h-5" />
+                <Search className="h-[18px] w-[18px]" />
               </button>
+              <span className="h-5 w-px bg-[#012B53]/10" aria-hidden="true" />
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="relative inline-flex items-center justify-center p-2.5 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white border border-[#012B53] shadow-md shadow-[#012B53]/20 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B] cursor-pointer"
+                className="relative inline-flex h-10 items-center gap-2 rounded-full pl-3.5 pr-4 text-[13px] font-bold text-white shadow-sm transition-all duration-300 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B]"
+                style={{ background: 'linear-gradient(135deg, #012B53 0%, #0C5A91 100%)', color: '#FFFFFF' }}
                 aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
                 aria-expanded={mobileMenuOpen}
               >
-                <div className="w-5 h-4 flex flex-col justify-between">
-                  <span 
-                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
-                      mobileMenuOpen ? 'rotate-45 translate-y-[7px]' : ''
-                    }`} 
+                {/* Two-line icon (short lower line) that turns into an X when open */}
+                <span className="relative block h-3 w-[18px]" aria-hidden="true">
+                  <span
+                    className={`absolute left-0 h-0.5 w-full rounded-full bg-white transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      mobileMenuOpen ? 'top-[5px] rotate-45' : 'top-0'
+                    }`}
                   />
-                  <span 
-                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                      mobileMenuOpen ? 'opacity-0 scale-x-0' : 'opacity-100 scale-x-100'
-                    }`} 
+                  <span
+                    className={`absolute left-0 h-0.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      mobileMenuOpen ? 'top-[5px] w-full -rotate-45 bg-white' : 'top-[10px] w-3/5 bg-[#B7E56F]'
+                    }`}
                   />
-                  <span 
-                    className={`h-0.5 w-full bg-white rounded-full transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] origin-center ${
-                      mobileMenuOpen ? '-rotate-45 -translate-y-[7px]' : ''
-                    }`} 
-                  />
-                </div>
+                </span>
+                <span>{mobileMenuOpen ? 'Close' : 'Menu'}</span>
               </button>
             </div>
 

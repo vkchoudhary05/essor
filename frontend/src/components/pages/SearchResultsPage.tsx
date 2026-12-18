@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AUDIT_STANDARDS } from '../../data/standardsData';
 import { CertificationBadge } from '../home/CertificationBadge';
+import { FormattedAnswer } from '../common/FormattedAnswer';
 import { triggerFoodSafetyAiQuery } from '../common/UniversalSearchBar';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { BackendApiService, getApiUrl } from '../../services/api';
@@ -453,7 +454,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                     <Loader2 className="h-4 w-4 animate-spin" /> Looking up guidance…
                   </p>
                 ) : aiAnswer ? (
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{aiAnswer}</p>
+                  <FormattedAnswer raw={aiAnswer} />
                 ) : (
                   <p className="text-sm text-slate-600">
                     Need tailored advice on “{trimmed}”?{' '}

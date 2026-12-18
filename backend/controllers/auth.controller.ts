@@ -40,6 +40,27 @@ export class AuthController {
     res.json(result);
   }
 
+  /** Sends a reset code if the account exists. The answer is the same either way. */
+  static async forgotPassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const { email } = req.body || {};
+    if (typeof email !== 'string' || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    await AuthService.requestPasswordReset(email);
+    res.json({ success: true, message: 'If an account exists for this email, a 6-digit code is on its way.' });
+  }
+
+  static async resetPassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const { email, code, newPassword } = req.body || {};
+    if (typeof email !== 'string' || typeof code !== 'string' || typeof newPassword !== 'string' || newPassword.length > 200) {
+      res.status(400).json({ error: 'Email, code and new password are required.' });
+      return;
+    }
+    await AuthService.resetPassword(email, code, newPassword);
+    res.json({ success: true, message: 'Your password has been changed. Please sign in with your new password.' });
+  }
+
   static async register(req: AuthenticatedRequest, res: Response): Promise<void> {
     const result = await AuthService.registerPortalAccount(req.body || {});
     res.status(201).json(result);

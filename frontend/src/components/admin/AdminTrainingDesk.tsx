@@ -186,8 +186,12 @@ export const AdminTrainingDesk: React.FC<AdminTrainingDeskProps> = ({ courses })
   const download = async (certificateId?: string) => {
     const cert = certificateId ? certificates[certificateId] : undefined;
     if (!cert) return showToast('Certificate not found. Refresh and try again.');
-    const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
-    pdf.save(getCertificateFileName(cert));
+    try {
+      const pdf = await PDFGeneratorService.generateCertificatePDF(cert);
+      pdf.save(getCertificateFileName(cert));
+    } catch (err: any) {
+      showToast(err?.message ? `Could not create the PDF: ${err.message}` : 'Could not create the PDF. Please try again.');
+    }
   };
 
   const saveClass = async (notify: boolean) => {
@@ -217,7 +221,7 @@ export const AdminTrainingDesk: React.FC<AdminTrainingDeskProps> = ({ courses })
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[#012B53]">Online Training Desk</h1>
+          <h1 className="text-2xl font-black text-[#012B53]">Students &amp; Bookings</h1>
           <p className="text-sm text-slate-500">Paid students, Zoom class links and certificates in one place.</p>
         </div>
         <button

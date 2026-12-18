@@ -10,9 +10,13 @@ import {
   Building2,
   FileCheck,
   AlertTriangle,
-  Award
+  Award,
+  Zap,
+  Video
 } from 'lucide-react';
-import { Enquiry, ServiceItem, TrainingCourse, EnquiryStatus } from '../../types';
+import { Enquiry, ServiceItem, TrainingCourse, EnquiryStatus, UserRole } from '../../types';
+import { adminCan, canOpenAdminSection } from '../../utils/adminAccess';
+import { TrainingHome } from './TrainingHome';
 import { BackendApiService } from '../../services/api';
 
 interface AdminDashboardProps {
@@ -21,13 +25,20 @@ interface AdminDashboardProps {
   courses: TrainingCourse[];
   onSelectEnquiry: (id: string) => void;
   onNavigateToSection: (section: any) => void;
+  /** Role of the signed-in user: quick actions only show what this role can use. */
+  role?: UserRole;
+  onInstantCertificate?: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   enquiries,
   onSelectEnquiry,
-  onNavigateToSection
+  onNavigateToSection,
+  role,
+  onInstantCertificate
 }) => {
+  const can = (section: string) => !role || canOpenAdminSection(role, section);
+  const newLeads = enquiries.filter((e) => e.status === 'NEW').length;
   const [stats, setStats] = useState({
     totalOrgs: 0,
     totalSites: 0,
@@ -107,21 +118,82 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#142B3A] tracking-tight">
-            Executive Operations Dashboard
+            Home
           </h1>
           <p className="text-xs text-neutral-500 mt-1">
-            Real-time calculations across Client Organizations, Site Audits, Training Sessions, Certificates, and CAPAs.
+            Today at a glance. The left menu has everything else.
           </p>
         </div>
-
-        <button
-          onClick={() => onNavigateToSection('ENQUIRIES')}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white bg-[#142B3A] hover:bg-[#1e3f54] rounded-lg transition-colors self-start"
-        >
-          <span>Manage Enquiries ({enquiries.length})</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
       </div>
+
+      {can('TRAINING_DESK') && (
+        <TrainingHome
+          enquiries={enquiries}
+          onNavigateToSection={onNavigateToSection}
+          onInstantCertificate={onInstantCertificate && (!role || adminCan.issueCertificates(role)) ? onInstantCertificate : undefined}
+          canSeeEnquiries={can('ENQUIRIES')}
+        />
+      )}
+
+      {/* Quick actions (roles without the training desk): the everyday jobs, one click each */}
+      {!can('TRAINING_DESK') && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {onInstantCertificate && (!role || adminCan.issueCertificates(role)) && (
+          <button
+            onClick={onInstantCertificate}
+            className="flex items-center gap-3 p-4 rounded-xl text-left text-white shadow-md cursor-pointer"
+            style={{ background: 'linear-gradient(90deg,#047857,#059669)' }}
+          >
+            <Zap className="w-6 h-6 shrink-0" />
+            <span>
+              <span className="block text-sm font-bold text-white">Instant certificate</span>
+              <span className="block text-[11px] text-white/80">Name + course → PDF now</span>
+            </span>
+          </button>
+        )}
+        {can('TRAINING_DESK') && (
+          <button onClick={() => onNavigateToSection('TRAINING_DESK')} className="flex items-center gap-3 p-4 rounded-xl text-left bg-white border border-neutral-200 hover:border-emerald-400 shadow-xs cursor-pointer">
+            <Video className="w-6 h-6 shrink-0 text-[#0C5A91]" />
+            <span>
+              <span className="block text-sm font-bold text-[#142B3A]">Online Training Desk</span>
+              <span className="block text-[11px] text-neutral-500">Paid students, class links</span>
+            </span>
+          </button>
+        )}
+        {can('ENQUIRIES') && (
+          <button onClick={() => onNavigateToSection('ENQUIRIES')} className="flex items-center gap-3 p-4 rounded-xl text-left bg-white border border-neutral-200 hover:border-emerald-400 shadow-xs cursor-pointer">
+            <Inbox className="w-6 h-6 shrink-0 text-[#0C5A91]" />
+            <span>
+              <span className="block text-sm font-bold text-[#142B3A]">Enquiries{newLeads > 0 ? ` · ${newLeads} new` : ''}</span>
+              <span className="block text-[11px] text-neutral-500">{enquiries.length} in total</span>
+            </span>
+          </button>
+        )}
+        {can('CERTIFICATES') && (
+          <button onClick={() => onNavigateToSection('CERTIFICATES')} className="flex items-center gap-3 p-4 rounded-xl text-left bg-white border border-neutral-200 hover:border-emerald-400 shadow-xs cursor-pointer">
+            <Award className="w-6 h-6 shrink-0 text-[#0C5A91]" />
+            <span>
+              <span className="block text-sm font-bold text-[#142B3A]">Certificates</span>
+              <span className="block text-[11px] text-neutral-500">Search, download, verify</span>
+            </span>
+          </button>
+        )}
+        {can('TRAINING') && (
+          <button onClick={() => onNavigateToSection('TRAINING')} className="flex items-center gap-3 p-4 rounded-xl text-left bg-white border border-neutral-200 hover:border-emerald-400 shadow-xs cursor-pointer">
+            <GraduationCap className="w-6 h-6 shrink-0 text-[#0C5A91]" />
+            <span>
+              <span className="block text-sm font-bold text-[#142B3A]">Courses & Prices</span>
+              <span className="block text-[11px] text-neutral-500">Edit courses and offers</span>
+            </span>
+          </button>
+        )}
+      </div>}
+
+      {/* Older statistics (consulting, audits, enquiry pipeline): folded for the training team */}
+      <details className="group rounded-xl border border-neutral-200 bg-white/60" open={!can('TRAINING_DESK')}>
+        <summary className="cursor-pointer select-none px-5 py-3 text-xs font-bold uppercase tracking-wider text-neutral-500 hover:text-[#012B53]">
+          Consulting &amp; enquiry statistics
+        </summary>
+        <div className="space-y-8 p-4">
 
       {/* Primary KPI Grid (10 Widgets required by prompt) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -333,6 +405,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
       </div>
+
+        </div>
+      </details>
 
       {/* Recent Inbound Enquiries Table */}
       <div className="bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden space-y-4">
