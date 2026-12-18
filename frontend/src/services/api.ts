@@ -710,6 +710,11 @@ export class BackendApiService {
     return fetchJSON(`${API_BASE}/cms`);
   }
 
+  /** Live Google rating and latest reviews (empty until the server has a Places API key). */
+  static async getGoogleReviews(): Promise<GoogleReviewsPayload> {
+    return fetchJSON(`${API_BASE}/reviews/google`);
+  }
+
   static async saveCMSContent(content: CMSContent, _actor?: User): Promise<CMSContent> {
     return fetchJSON<CMSContent>(`${API_BASE}/cms`, {
       method: 'PUT',
@@ -720,4 +725,28 @@ export class BackendApiService {
   static async getAuditLogs(): Promise<AuditLog[]> {
     return fetchJSON(`${API_BASE}/audit-logs`);
   }
+}
+
+export interface GoogleReviewsPayload {
+  configured: boolean;
+  source?: 'business-profile' | 'places';
+  placeName?: string;
+  rating?: number;
+  totalReviews?: number;
+  mapsUrl?: string;
+  writeReviewUrl?: string;
+  reviews: Array<{
+    author: string;
+    authorUrl?: string;
+    authorPhoto?: string;
+    rating: number;
+    text: string;
+    translated?: boolean;
+    relativeTime?: string;
+    publishTime?: string;
+    googleMapsUri?: string;
+    flagUri?: string;
+    ownerReply?: string;
+  }>;
+  fetchedAt?: string;
 }

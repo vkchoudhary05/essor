@@ -17,6 +17,7 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
     (req.path === '/services' && req.method === 'GET') ||
     (req.path === '/courses' && req.method === 'GET') ||
     (req.path === '/cms' && req.method === 'GET') ||
+    (req.path === '/reviews/google' && req.method === 'GET') ||
     (req.path === '/certificates/search' && req.method === 'GET') ||
     (req.path === '/certificates/verify' && req.method === 'GET') ||
     req.path.startsWith('/certificates/verify/') ||

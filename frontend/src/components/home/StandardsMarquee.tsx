@@ -9,10 +9,6 @@ import {
   Award,
   ShieldCheck,
   ArrowRight,
-  BadgeCheck,
-  Briefcase,
-  ClipboardCheck,
-  Headset,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
@@ -29,13 +25,6 @@ const BUSINESS = {
   cta: 'Talk to an auditor',
   enquiryLabel: 'Enquire',
 };
-
-const TRUST_POINTS = [
-  { Icon: BadgeCheck, title: 'Certified auditors', text: 'IRCA & Exemplar Global certified lead auditors across GFSI, ISO, FSSAI & EIA', path: '/team' },
-  { Icon: Briefcase, title: 'Experienced audit team', text: 'Practical, on-site food industry & export inspection know-how' },
-  { Icon: ClipboardCheck, title: 'Mock audits and gap analysis', text: 'Find and fix issues before audit day' },
-  { Icon: Headset, title: 'End-to-end support', text: 'Documents, training and corrective actions' },
-];
 
 const AUDIT_JOURNEY = ['Gap analysis', 'Documentation', 'Team training', 'Mock audit', 'Certification audit', 'CAPA closure'];
 
@@ -205,7 +194,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
       <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
         <header className="mb-6 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-center">
           <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#3E7D25]/25 bg-white px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#2E6B1F]">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#3E7D25]/25 bg-white px-3 py-1 text-xs font-black uppercase tracking-wider text-[#2E6B1F]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               {BUSINESS.eyebrow} · {AUDIT_STANDARDS.length} schemes
             </p>
@@ -252,7 +241,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 sm:gap-3">
             {[
               { value: AUDIT_STANDARDS.length, label: 'Schemes covered', sub: 'GFSI, ISO, hygiene, statutory & dietary' },
               { value: gfsiCount, label: 'GFSI-benchmarked', sub: 'FSSC 22000, BRCGS, SQF, IFS & more' },
@@ -261,12 +250,12 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             ].map(({ value, label, sub, path }) => {
               const body = (
                 <>
-                  <span className="block text-3xl sm:text-4xl font-black tabular-nums text-[#012B53]">{value}</span>
+                  <span className="block text-2xl sm:text-4xl font-black tabular-nums text-[#012B53]">{value}</span>
                   <span className="mt-1 block text-sm font-black text-[#0C5A91]">{label}</span>
-                  <span className="mt-0.5 block text-xs text-neutral-500">{sub}</span>
+                  <span className="mt-0.5 hidden sm:block text-xs text-neutral-500">{sub}</span>
                 </>
               );
-              const box = 'rounded-2xl border border-[#0C5A91]/15 bg-white p-4 shadow-2xs text-left';
+              const box = 'rounded-2xl border border-[#0C5A91]/15 bg-white p-3 sm:p-4 shadow-2xs text-left';
               return path && onNavigate ? (
                 <button
                   key={label}
@@ -282,32 +271,6 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             })}
           </div>
         </header>
-
-        <ul
-          className="mb-6 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-1 overflow-hidden rounded-2xl p-2"
-          style={{ background: 'linear-gradient(120deg, #012B53 0%, #0C5A91 55%, #1373AE 100%)' }}
-        >
-          {TRUST_POINTS.map(({ Icon, title, text, path }) => (
-            <li key={title} className="flex gap-3 p-4">
-              <Icon className="w-6 h-6 shrink-0" style={{ color: '#B7E56F' }} aria-hidden="true" />
-              <div>
-                {path && onNavigate ? (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(path)}
-                    className={`text-left text-sm font-black hover:underline cursor-pointer ${FOCUS}`}
-                    style={{ color: '#FFFFFF' }}
-                  >
-                    {title}
-                  </button>
-                ) : (
-                  <p className="text-sm font-black" style={{ color: '#FFFFFF' }}>{title}</p>
-                )}
-                <p className="mt-0.5 text-sm" style={{ color: '#E6F4EC' }}>{text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
 
         {/* Category Filter Tabs */}
         <div className="mb-4 flex gap-2 overflow-x-auto sm:flex-wrap p-1 [scrollbar-width:none]">
@@ -343,7 +306,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             <button
               type="button"
               onClick={() => onNavigate('/standards')}
-              className="font-bold text-[#0C5A91] hover:underline cursor-pointer"
+              className="inline-flex min-h-11 items-center font-bold text-[#0C5A91] hover:underline cursor-pointer"
             >
               Open full directory →
             </button>
@@ -386,7 +349,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
                   <div onClick={() => openStandard(std)} className="p-4 flex-1 flex flex-col cursor-pointer">
                     <div className="flex items-start justify-between gap-2 mb-2.5">
                       <CertificationBadge badgeType={std.badgeType} size="md" />
-                      <div className="text-right text-[11px] text-neutral-500 font-semibold">
+                      <div className="text-right text-xs text-neutral-500 font-semibold">
                         <span>{std.categoryLabel}</span>
                         {std.gfsiBenchmarked && (
                           <span className="mt-1 flex items-center justify-end gap-1 font-bold text-emerald-800">
@@ -396,14 +359,14 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
                       </div>
                     </div>
 
-                    <p className="text-[11px] font-black text-[#0C5A91] break-words">{std.code}</p>
+                    <p className="text-xs font-black text-[#0C5A91] break-words">{std.code}</p>
                     <h3 className="mt-0.5 text-sm font-black text-neutral-900 leading-snug line-clamp-1">
                       {std.name}
                     </h3>
                     <p className="mt-1 text-xs text-neutral-600 line-clamp-2">{std.tagline}</p>
 
                     {note && (
-                      <p className="mt-2.5 flex gap-1.5 text-[11px] font-semibold text-amber-900 bg-amber-50 rounded-lg p-2 line-clamp-2">
+                      <p className="mt-2.5 flex gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 rounded-lg p-2 line-clamp-2">
                         <Award className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
                         <span>{note}</span>
                       </p>
@@ -415,7 +378,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
                       type="button"
                       tabIndex={isClone ? -1 : 0}
                       onClick={() => onNavigate(`/training?standard=${encodeURIComponent(std.slug)}`)}
-                      className={`mx-3 mb-2 inline-flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-[#2E6B1F] hover:bg-emerald-100 ${FOCUS}`}
+                      className={`mx-3 mb-2 inline-flex min-h-11 items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-[#2E6B1F] hover:bg-emerald-100 ${FOCUS}`}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
@@ -468,12 +431,12 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             type="button"
             onClick={() => scrollByDirection('left')}
             aria-label="Previous scheme"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
+            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
 
-          <div className="flex flex-wrap items-center justify-center gap-1.5" role="tablist" aria-label="Scheme carousel slides">
+          <div className="hidden sm:flex flex-wrap items-center justify-center" role="tablist" aria-label="Scheme carousel slides">
             {standards.map((std, idx) => {
               const isActive = idx === activeIndex;
               return (
@@ -485,12 +448,15 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
                   aria-label={`Jump to ${std.name}`}
                   title={std.name}
                   onClick={() => jumpToIndex(idx)}
-                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                    isActive
-                      ? 'w-6 bg-[#0C5A91]'
-                      : 'w-2.5 bg-slate-300 hover:bg-slate-400'
-                  }`}
-                />
+                  className="group flex h-8 items-center justify-center px-1 cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block h-2.5 rounded-full transition-all ${
+                      isActive ? 'w-6 bg-[#0C5A91]' : 'w-2.5 bg-slate-300 group-hover:bg-slate-400'
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
@@ -499,7 +465,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             type="button"
             onClick={() => scrollByDirection('right')}
             aria-label="Next scheme"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
+            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-neutral-300 bg-white text-[#012B53] hover:bg-[#EAF4FB] hover:border-[#0C5A91] transition-colors cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -508,7 +474,7 @@ export const StandardsMarquee: React.FC<StandardsMarqueeProps> = ({ courses, onN
             type="button"
             onClick={() => setIsAutoPlaying((p) => !p)}
             aria-label={isAutoPlaying ? 'Pause automatic scrolling' : 'Resume automatic scrolling'}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 text-[11px] font-bold text-[#012B53] hover:bg-[#EAF4FB] transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 text-xs font-bold text-[#012B53] hover:bg-[#EAF4FB] transition-colors cursor-pointer"
           >
             {isAutoPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
             <span>{isAutoPlaying ? 'Pause' : 'Auto'}</span>

@@ -114,14 +114,14 @@ export const CtaBanner: React.FC<CtaBannerProps> = ({
         <div className="pt-6 border-t border-neutral-200 flex flex-wrap items-center justify-center gap-6 text-xs text-neutral-700">
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-[#3E7D25]" />
-            <a href="mailto:business@essorcompliance.com" className="hover:text-[#3E7D25] transition-colors font-semibold text-neutral-900">
+            <a href="mailto:business@essorcompliance.com" className="inline-flex min-h-11 items-center break-all hover:text-[#3E7D25] transition-colors font-semibold text-neutral-900">
               business@essorcompliance.com
             </a>
           </div>
           <span className="hidden sm:inline text-neutral-300">|</span>
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-[#3E7D25]" />
-            <a href="tel:+916395843850" className="hover:text-[#3E7D25] transition-colors font-bold text-neutral-900">
+            <a href="tel:+916395843850" className="inline-flex min-h-11 items-center hover:text-[#3E7D25] transition-colors font-bold text-neutral-900">
               +91 6395843850
             </a>
           </div>

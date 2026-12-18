@@ -109,9 +109,24 @@ export const FoodSafetyAiAdvisor: React.FC<FoodSafetyAiAdvisorProps> = ({ onNavi
   const isLoadingRef = useRef(false);
   const recentQuestionsRef = useRef<string[]>([]);
 
-  // Proactive greeting after a short delay
+  // Proactive greeting after a short delay: only on wider screens (on phones it would cover a
+  // third of the page; the round button stays) and only once per visit.
   useEffect(() => {
-    const timer = setTimeout(() => setShowBubble(true), 5000);
+    const GREETED_KEY = 'essor:advisor-greeted';
+    try {
+      if (sessionStorage.getItem(GREETED_KEY)) return;
+    } catch {
+      /* storage blocked: still greet */
+    }
+    if (!window.matchMedia('(min-width: 768px)').matches) return;
+    const timer = setTimeout(() => {
+      setShowBubble(true);
+      try {
+        sessionStorage.setItem(GREETED_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+    }, 8000);
     return () => clearTimeout(timer);
   }, []);
 

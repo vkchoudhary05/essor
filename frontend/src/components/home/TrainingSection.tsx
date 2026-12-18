@@ -214,7 +214,7 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
           </div>
 
           {/* 3-Tier Anchor Pricing Overview with Offer Sweep Animation */}
-          <div className="-mx-4 px-4 md:mx-0 md:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible mb-5">
+          <div className="-mx-4 px-4 md:mx-0 md:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 md:scroll-px-0 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible md:scroll-px-0 mb-5">
             {TRACK_OFFER_TIERS.map((tier) => (
               <div
                 key={tier.name}
@@ -224,14 +224,14 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-xs font-extrabold text-[#012B53]">{tier.name}</div>
-                    <div className="text-[11px] font-semibold text-neutral-600 mt-0.5">{tier.meta}</div>
-                    <div className="text-[11px] font-medium text-neutral-500 mt-0.5">{tier.dates}</div>
+                    <div className="text-xs font-semibold text-neutral-600 mt-0.5">{tier.meta}</div>
+                    <div className="text-xs font-medium text-neutral-500 mt-0.5">{tier.dates}</div>
                   </div>
-                  <span className="animate-offer-beat shrink-0 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wide">
+                  <span className="animate-offer-beat shrink-0 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-extrabold uppercase tracking-wide">
                     {tier.offer}
                   </span>
                 </div>
-                <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+                <div className="mt-2.5 flex items-center gap-1.5 text-xs font-bold text-rose-700">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-600" />
@@ -240,14 +240,14 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                 </div>
                 <div className="mt-2.5 pt-2.5 border-t border-black/10 flex items-baseline gap-2.5">
                   <span className="text-xs font-semibold text-neutral-400 line-through">{tier.original}</span>
-                  <span className="text-[11px] font-bold text-emerald-700">Limited Offer</span>
-                  <span className="ml-auto text-xl font-black text-[#012B53]">{tier.finalPrice}<span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span></span>
+                  <span className="text-xs font-bold text-emerald-700">Limited Offer</span>
+                  <span className="ml-auto text-xl font-black text-[#012B53]">{tier.finalPrice}<span className="ml-1 text-xs font-semibold text-neutral-500">+ GST</span></span>
                 </div>
               </div>
             ))}
           </div>
 
-          <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+          <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-0 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
             {orderedCourses.slice(0, HOME_COURSE_LIMIT).map((course, mIdx) => {
               const pricing = getCoursePricing(course);
               return (
@@ -262,11 +262,11 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                         <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#3E7D25] text-xs font-mono font-bold flex items-center justify-center shrink-0 group-hover:bg-[#0C5A91] group-hover:text-white transition-colors">
                           {course.displayOrder || mIdx + 1}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#012B53]/10 text-[#012B53] text-[10px] font-extrabold uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 rounded bg-[#012B53]/10 text-[#012B53] text-xs font-extrabold uppercase tracking-wider">
                           {course.accreditation || 'ECS'}
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-neutral-600">
                         <Clock3 className="w-3 h-3 text-[#3E7D25]" />
                         {course.duration || '1 Day'}
                       </span>
@@ -277,7 +277,7 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                     </h4>
 
                     {course.trainingDate && (
-                      <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500">
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-neutral-500">
                         <Calendar className="w-3 h-3 text-[#0C5A91] shrink-0" />
                         <span>{course.trainingDate}</span>
                       </div>
@@ -288,21 +288,21 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({
                   <div className="mt-3 pt-2.5 border-t border-neutral-100 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-[11px] text-neutral-400 line-through font-semibold">
+                        <span className="text-xs text-neutral-400 line-through font-semibold">
                           {pricing.originalPriceLabel}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">
+                        <span className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold">
                           <Tag className="w-2.5 h-2.5 inline mr-0.5" />
                           {pricing.discountPercent}% OFF
                         </span>
                       </div>
                       <span className="text-base font-black text-[#012B53] group-hover:text-[#0C5A91] transition-colors">
                         {pricing.finalPriceLabel}
-                        <span className="ml-1 text-[10px] font-semibold text-neutral-500">+ GST</span>
+                        <span className="ml-1 text-xs font-semibold text-neutral-500">+ GST</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-bold">
+                    <div className="flex items-center justify-between text-xs font-bold">
                       <span className="inline-flex items-center gap-1 text-rose-600">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-ping" />
                         Seats filling fast

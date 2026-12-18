@@ -82,7 +82,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onNa
         </header>
 
         {/* Phones: swipeable row. Tablets and up: grid. The first six services show here; all are on /services. */}
-        <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible lg:gap-5">
+        <div ref={gridRef} className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-0 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible lg:gap-5">
           {services.slice(0, 6).map((srv, idx) => (
             <article
               key={srv.id}

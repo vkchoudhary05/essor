@@ -1,5 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle, AlertCircle, ArrowRight, Loader2, ShieldCheck, ClipboardCheck, PhoneCall, Sparkles, Clock3, Lock } from 'lucide-react';
+import { X, AlertCircle, ShieldCheck, ClipboardCheck, PhoneCall, Sparkles, Clock3, Lock } from 'lucide-react';
+import {
+  ContactMethodSwitch,
+  ENQ_FIELD,
+  ENQ_HINT,
+  ENQ_LABEL,
+  EnquirySuccess,
+  isTrainingNeed,
+  NeedChips,
+  PrivacyConsent,
+  Req,
+  RequiredProgress,
+  SubmitEnquiryButton
+} from './EnquiryFormParts';
 import { BackendApiService } from '../../services/api';
 import { ServiceItem } from '../../types';
 import { getLenis } from '../../hooks/useSmoothScroll';
@@ -35,6 +48,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [submittedFrom, setSubmittedFrom] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [need, setNeed] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -86,7 +100,6 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
   if (!isOpen) return null;
 
   const completedEssentials = [formData.name, formData.email, formData.companyName].filter(value => value.trim()).length;
-  const progressPercent = Math.round((completedEssentials / 3) * 100);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +125,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
     try {
       const matchedService = services.find(s => s.id === formData.serviceId);
-      const isTraining = matchedService?.category === 'TRAINING' || sourcePage.includes('training');
+      const isTraining = matchedService?.category === 'TRAINING' || sourcePage.includes('training') || isTrainingNeed(need);
       const result = await BackendApiService.createEnquiry({
         name: formData.name.trim(),
         email: formData.email.trim(),
@@ -124,7 +137,8 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
         auditStandard: formData.auditStandard.trim() || undefined,
         category: isTraining ? 'STUDENT_TRAINING' : 'BUSINESS',
         preferredContactMethod: formData.preferredContactMethod,
-        message: formData.message.trim(),
+        enquiryType: need || undefined,
+        message: [need && `Need: ${need}`, formData.message.trim()].filter(Boolean).join('\n'),
         sourcePage,
         privacyAcknowledged: formData.privacyAcknowledged
       });
@@ -146,17 +160,10 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
     scrollArea.scrollTop += e.deltaY;
   };
 
-  // Shared field styles: readable 14px text, clear border, visible focus ring.
-  const fieldClass =
-    'w-full min-h-11 px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 rounded-xl border border-neutral-300 bg-white shadow-xs transition-colors hover:border-[#0C5A91]/50 focus:outline-none focus:border-[#0C5A91] focus:ring-2 focus:ring-[#0C5A91]/20';
-  const labelClass = 'block text-[13px] font-semibold text-neutral-800 mb-1.5';
-  const hintClass = 'font-normal text-neutral-500';
-
-  const contactOptions: Array<{ value: 'EMAIL' | 'PHONE' | 'EITHER'; label: string }> = [
-    { value: 'EMAIL', label: 'Email' },
-    { value: 'PHONE', label: 'Phone' },
-    { value: 'EITHER', label: 'Either' }
-  ];
+  // Field styles shared with the Contact page form.
+  const fieldClass = ENQ_FIELD;
+  const labelClass = ENQ_LABEL;
+  const hintClass = ENQ_HINT;
 
   const nextSteps = [
     { Icon: ClipboardCheck, title: 'Share your context', text: 'Plant, products and the standard you are working towards.' },
@@ -248,48 +255,14 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
           </div>
 
           {submittedRef ? (
-            <div className="flex-1 overflow-y-auto p-6 sm:p-10 text-center">
-              <div className="w-16 h-16 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <CheckCircle className="w-10 h-10" />
-              </div>
-              <h4 className="mt-4 text-xl sm:text-2xl font-extrabold text-[#012B53]">
-                Thank you, your enquiry is registered
-              </h4>
-              <p className="mt-2 text-sm text-neutral-600 max-w-md mx-auto leading-relaxed">
-                A lead specialist will reply within one working day. A confirmation has been sent from{' '}
-                <strong className="text-neutral-900">{submittedFrom}</strong>.
-              </p>
-
-              <div className="mt-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 max-w-sm mx-auto">
-                <span className="text-[11px] uppercase tracking-wider text-emerald-800 font-bold block">
-                  Your reference number
-                </span>
-                <div className="mt-1 text-2xl font-mono font-black text-[#012B53] select-all">{submittedRef}</div>
-                <p className="mt-1 text-xs text-neutral-600">Quote this number when you contact us.</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-7 min-h-11 px-7 rounded-xl text-sm font-bold text-white bg-[#012B53] hover:bg-[#0C5A91] transition-colors cursor-pointer shadow-sm"
-              >
-                Back to website
-              </button>
+            <div className="flex-1 overflow-y-auto p-6 sm:p-10">
+              <EnquirySuccess reference={submittedRef} from={submittedFrom} actionLabel="Back to website" onAction={onClose} />
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
               {/* Progress: the three required fields */}
               <div className="shrink-0 px-5 sm:px-7 pt-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-600">
-                  <span>Required details</span>
-                  <span className={completedEssentials === 3 ? 'text-emerald-700' : ''}>{completedEssentials} of 3 done</span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-neutral-100">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{ width: `${progressPercent}%`, background: 'linear-gradient(90deg, #0C5A91, #3E7D25)' }}
-                  />
-                </div>
+                <RequiredProgress done={completedEssentials} total={3} />
               </div>
 
               {/* Scrollable fields */}
@@ -304,10 +277,12 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
                   </div>
                 )}
 
+                <NeedChips value={need} onChange={setNeed} />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="enq-name" className={labelClass}>
-                      Full name <span className="text-red-600">*</span>
+                      Full name <Req />
                     </label>
                     <input
                       id="enq-name"
@@ -323,7 +298,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
                   <div>
                     <label htmlFor="enq-email" className={labelClass}>
-                      Work email <span className="text-red-600">*</span>
+                      Work email <Req />
                     </label>
                     <input
                       id="enq-email"
@@ -339,7 +314,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
 
                   <div>
                     <label htmlFor="enq-company" className={labelClass}>
-                      Company / plant name <span className="text-red-600">*</span>
+                      Company / plant name <Req />
                     </label>
                     <input
                       id="enq-company"
@@ -416,46 +391,16 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
                   />
                 </div>
 
-                <fieldset>
-                  <legend className={labelClass}>How should we reply?</legend>
-                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1">
-                    {contactOptions.map(({ value, label }) => {
-                      const active = formData.preferredContactMethod === value;
-                      return (
-                        <label
-                          key={value}
-                          className={`flex items-center justify-center min-h-10 rounded-lg text-sm font-semibold cursor-pointer transition-all focus-within:ring-2 focus-within:ring-[#0C5A91]/30 ${
-                            active ? 'bg-white text-[#012B53] shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="preferredMethod"
-                            className="sr-only"
-                            checked={active}
-                            onChange={() => setFormData({ ...formData, preferredContactMethod: value })}
-                          />
-                          {label}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+                <ContactMethodSwitch
+                  name="enquiryReplyMethod"
+                  value={formData.preferredContactMethod}
+                  onChange={(value) => setFormData({ ...formData, preferredContactMethod: value })}
+                />
 
-                <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-                  <input
-                    type="checkbox"
-                    required
-                    checked={formData.privacyAcknowledged}
-                    onChange={e => setFormData({ ...formData, privacyAcknowledged: e.target.checked })}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#012B53] cursor-pointer"
-                  />
-                  <span className="text-xs leading-relaxed text-neutral-700">
-                    I agree that ESSOR Compliance Solutions may use these details to reply to my enquiry, as described in
-                    the privacy policy. ESSOR provides independent food safety consulting and audit preparation.
-                    <span className="text-red-600"> *</span>
-                  </span>
-                </label>
+                <PrivacyConsent
+                  checked={formData.privacyAcknowledged}
+                  onChange={(checked) => setFormData({ ...formData, privacyAcknowledged: checked })}
+                />
               </div>
 
               {/* Action footer, always visible */}
@@ -471,24 +416,7 @@ export const EnquiryModal: React.FC<EnquiryModalProps> = ({
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-xl text-sm font-bold shadow-md transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer hover:brightness-110"
-                    style={{ background: 'linear-gradient(120deg, #012B53 0%, #0C5A91 60%, #2E6B1F 100%)', color: '#FFFFFF' }}
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Sending…
-                      </>
-                    ) : (
-                      <>
-                        Send enquiry
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
+                  <SubmitEnquiryButton busy={isSubmitting} className="flex-1 sm:flex-none" />
                 </div>
               </div>
             </form>

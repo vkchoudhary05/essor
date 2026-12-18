@@ -6,7 +6,7 @@ import { HeroSection } from '../home/HeroSection';
 import { StandardsMarquee } from '../home/StandardsMarquee';
 import { ServicesSection } from '../home/ServicesSection';
 import { TrainingSection } from '../home/TrainingSection';
-import { ProcessSection } from '../home/ProcessSection';
+import { GoogleReviewsSection } from '../home/GoogleReviewsSection';
 import { SectorsShowcase } from '../home/SectorsShowcase';
 import { CtaBanner } from '../home/CtaBanner';
 import { CertificateModal } from '../common/CertificateModal';
@@ -61,10 +61,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         onOpenCertModal={() => setIsCertModalOpen(true)}
       />
 
-      {/* 6. Practical 4-Step Working Methodology */}
-      <ProcessSection 
-        onNavigate={onNavigate} 
-      />
+      {/* Google reviews: live review cards when the Places API key works, otherwise Google's map card with our rating */}
+      <GoogleReviewsSection />
+
+      {/* The 4-step process section was taken off the home page; it still lives on /our-process. */}
 
       {/* 7. Food Industry Processing Environments We Support */}
       <SectorsShowcase 

@@ -17,6 +17,7 @@ import { aiRouter } from './ai.routes';
 import { dbRouter } from './db.routes';
 import { guidanceRouter } from './guidance.routes';
 import { documentRouter } from './document.routes';
+import { reviewsRouter } from './reviews.routes';
 
 export const apiRouter = Router();
 
@@ -47,6 +48,7 @@ apiRouter.use('/certificates', certificateRouter);
 apiRouter.use('/services', serviceRouter);
 apiRouter.use('/courses', courseRouter);
 apiRouter.use('/cms', cmsRouter);
+apiRouter.use('/reviews', reviewsRouter);
 apiRouter.use('/audit-logs', auditLogRouter);
 apiRouter.use('/ai', aiRouter);
 apiRouter.use('/db', dbRouter);

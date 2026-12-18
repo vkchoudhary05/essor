@@ -1,5 +1,18 @@
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, CheckCircle, AlertCircle, ArrowRight, Loader2, Clock, MessageCircle, ChevronRight } from 'lucide-react';
+import { Mail, Phone, MapPin, AlertCircle, Clock, MessageCircle, ChevronRight, ShieldCheck, Lock } from 'lucide-react';
+import {
+  ContactMethodSwitch,
+  ENQ_FIELD,
+  ENQ_HINT,
+  ENQ_LABEL,
+  EnquirySuccess,
+  isTrainingNeed,
+  NeedChips,
+  PrivacyConsent,
+  Req,
+  RequiredProgress,
+  SubmitEnquiryButton
+} from '../common/EnquiryFormParts';
 import { CMSContent, ServiceItem } from '../../types';
 import { BackendApiService } from '../../services/api';
 import { Logo } from '../common/Logo';
@@ -20,20 +33,16 @@ const EMPTY_FORM = {
 };
 
 const TEXT_FIELDS = [
-  { key: 'name', label: 'Full name *', type: 'text', auto: 'name', placeholder: 'e.g. Rajesh Kumar', required: true },
-  { key: 'email', label: 'Email *', type: 'email', auto: 'email', placeholder: 'e.g. rajesh@company.com', required: true },
-  { key: 'phone', label: 'Phone or WhatsApp', type: 'tel', auto: 'tel', placeholder: 'e.g. +91 98765 43210', required: false },
-  { key: 'companyName', label: 'Company or college *', type: 'text', auto: 'organization', placeholder: 'e.g. Himalayan Agro Foods', required: true },
+  { key: 'name', label: 'Full name', type: 'text', auto: 'name', placeholder: 'e.g. Rajesh Kumar', required: true },
+  { key: 'email', label: 'Work email', type: 'email', auto: 'email', placeholder: 'name@company.com', required: true },
+  { key: 'companyName', label: 'Company or college', type: 'text', auto: 'organization', placeholder: 'e.g. Himalayan Agro Foods', required: true },
+  { key: 'phone', label: 'Phone or WhatsApp', type: 'tel', auto: 'tel', placeholder: '+91 98765 43210', required: false },
   { key: 'industry', label: 'Industry', type: 'text', auto: 'off', placeholder: 'e.g. Bakery, dairy, packaging', required: false },
   { key: 'auditStandard', label: 'Target standard', type: 'text', auto: 'off', placeholder: 'e.g. FSSC 22000, HACCP, GMP', required: false },
 ] as const;
 
-const NEEDS = ['Audit preparation', 'Hygiene check', 'Team training', 'Student course'];
-
 const WHATSAPP_URL = 'https://wa.me/916395843850?text=Hi%20ESSOR%20Team%2C%20I%20would%20like%20to%20consult%20regarding%20Food%20Safety%20%26%20Audit%20Services.';
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
-const INPUT = 'mt-1 min-h-11 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-base font-normal focus:border-[#0C5A91] focus:outline-none focus:ring-4 focus:ring-blue-100';
-const LABEL = 'block text-sm font-bold text-neutral-700';
 const LINK = `flex min-h-11 items-center gap-3 hover:underline ${FOCUS}`;
 const WRAP = 'mx-auto max-w-6xl px-3 sm:px-6 lg:px-8';
 
@@ -67,7 +76,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
     setSending(true);
     try {
       const matched = services.find((s) => s.id === form.serviceId);
-      const isTrainingNeed = need === 'Student course' || need === 'Team training' || matched?.category === 'TRAINING';
+      const trainingEnquiry = isTrainingNeed(need) || matched?.category === 'TRAINING';
       const result = await BackendApiService.createEnquiry({
         name: form.name.trim(),
         email: form.email.trim(),
@@ -77,7 +86,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
         serviceId: form.serviceId || undefined,
         serviceTitle: matched?.title,
         auditStandard: form.auditStandard.trim() || undefined,
-        category: isTrainingNeed ? 'STUDENT_TRAINING' : 'BUSINESS',
+        category: trainingEnquiry ? 'STUDENT_TRAINING' : 'BUSINESS',
         enquiryType: need || undefined,
         preferredContactMethod: form.preferredContactMethod,
         message: [need && `Need: ${need}`, form.message.trim()].filter(Boolean).join('\n'),
@@ -85,9 +94,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
         privacyAcknowledged: form.privacyAcknowledged,
       });
       setReference(result.referenceNumber);
-      setEmailFrom(result.emailFrom || (isTrainingNeed ? 'training@essorcompliance.com' : 'business@essorcompliance.com'));
+      setEmailFrom(result.emailFrom || (trainingEnquiry ? 'training@essorcompliance.com' : 'business@essorcompliance.com'));
     } catch {
-      setError('We could not send your request. Please call +91 6395843850.');
+      setError('We could not send your enquiry. Please try again or call +91 63958 43850.');
     } finally {
       setSending(false);
     }
@@ -127,82 +136,68 @@ export const ContactPage: React.FC<ContactPageProps> = ({ services, onNavigate }
 
       <main className={`${WRAP} grid items-start gap-4 pt-4 lg:grid-cols-[1.45fr_1fr]`}>
         <section className="overflow-hidden rounded-2xl border border-[#0C5A91]/20 bg-white shadow-[0_12px_32px_rgba(1,43,83,0.08)]">
-          <div className="border-b border-[#0C5A91]/15 bg-[#F5F9FD] p-4 sm:p-7 sm:pb-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0C5A91]/20 bg-white px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#0C5A91]">
-              <CheckCircle className="h-3.5 w-3.5" /> Enquiry form
-            </div>
-            <h2 className="mt-3 text-xl font-black text-[#012B53]">Send your requirement</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-600">Share a few details—our specialist will return a clear next-step plan within one working day.</p>
+          <div className="border-b border-neutral-100 px-5 pt-5 pb-4 sm:px-7 sm:pt-6">
+            <h2 className="flex items-center gap-2 text-lg sm:text-xl font-extrabold text-[#012B53]">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-[#3E7D25]" aria-hidden="true" /> Send your enquiry
+            </h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">
+              Takes about a minute. Fields marked <span className="font-bold text-red-600">*</span> are required.
+            </p>
           </div>
 
           {reference ? (
-            <div role="status" className="m-4 rounded-xl border border-[#0C5A91]/20 bg-[#EAF4FB] p-6 text-center sm:m-7">
-              <CheckCircle className="mx-auto h-10 w-10 text-[#3E7D25]" />
-              <h3 className="mt-3 text-lg font-black">Requirement received</h3>
-              <p className="mt-2 text-sm text-neutral-700">Your reference ID: <strong className="break-all">{reference}</strong></p>
-              {emailFrom && (
-                <p className="mt-1 text-xs text-neutral-600">Acknowledgement routed via <strong>{emailFrom}</strong></p>
-              )}
-              <button type="button" onClick={() => { setForm(EMPTY_FORM); setNeed(''); setReference(null); setEmailFrom(null); }} className={`mt-3 min-h-11 text-sm font-bold text-[#012B53] underline ${FOCUS}`}>
-                Send another requirement
-              </button>
+            <div className="p-6 sm:p-10">
+              <EnquirySuccess
+                reference={reference}
+                from={emailFrom}
+                actionLabel="Send another enquiry"
+                onAction={() => { setForm(EMPTY_FORM); setNeed(''); setReference(null); setEmailFrom(null); }}
+              />
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-7">
-              <fieldset>
-                <legend className={LABEL}>What do you need?</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {NEEDS.map((n) => (
-                    <button key={n} type="button" aria-pressed={need === n} onClick={() => setNeed(need === n ? '' : n)} className={`min-h-11 rounded-full border px-4 text-sm font-bold ${FOCUS} ${need === n ? 'border-[#012B53] bg-[#012B53] text-white' : 'border-neutral-300 text-neutral-700'}`}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+            <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-7">
+              <RequiredProgress done={[form.name, form.email, form.companyName].filter((v) => v.trim()).length} total={3} />
+
+              <NeedChips value={need} onChange={setNeed} />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {TEXT_FIELDS.map((f) => (
-                  <label key={f.key} className={LABEL}>
-                    {f.label}
-                    <input type={f.type} required={f.required} autoComplete={f.auto} placeholder={f.placeholder} value={form[f.key]} onChange={(e) => update(f.key, e.target.value)} className={INPUT} />
-                  </label>
+                  <div key={f.key}>
+                    <label htmlFor={`contact-${f.key}`} className={ENQ_LABEL}>
+                      {f.label} {f.required ? <Req /> : <span className={ENQ_HINT}>(optional)</span>}
+                    </label>
+                    <input id={`contact-${f.key}`} type={f.type} required={f.required} autoComplete={f.auto} placeholder={f.placeholder} value={form[f.key]} onChange={(e) => update(f.key, e.target.value)} className={ENQ_FIELD} />
+                  </div>
                 ))}
-                <label className={LABEL}>
-                  Service
-                  <select value={form.serviceId} onChange={(e) => update('serviceId', e.target.value)} className={INPUT}>
-                    <option value="">Select a service</option>
-                    {services.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-                  </select>
-                </label>
-                <label className={LABEL}>
-                  Reply to me by
-                  <select value={form.preferredContactMethod} onChange={(e) => update('preferredContactMethod', e.target.value)} className={INPUT}>
-                    <option value="EMAIL">Email</option>
-                    <option value="PHONE">Phone</option>
-                    <option value="EITHER">Either</option>
-                  </select>
-                </label>
               </div>
 
-              <label className={LABEL}>
-                Message
-                <textarea rows={3} value={form.message} onChange={(e) => update('message', e.target.value)} placeholder="Plant location, audit date or customer requirements" className={INPUT} />
-              </label>
+              <div>
+                <label htmlFor="contact-service" className={ENQ_LABEL}>Service you need <span className={ENQ_HINT}>(optional)</span></label>
+                <select id="contact-service" value={form.serviceId} onChange={(e) => update('serviceId', e.target.value)} className={`${ENQ_FIELD} cursor-pointer`}>
+                  <option value="">Select a service…</option>
+                  {services.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+                </select>
+              </div>
 
-              <label className="flex items-start gap-3 text-sm text-neutral-600">
-                <input type="checkbox" required checked={form.privacyAcknowledged} onChange={(e) => update('privacyAcknowledged', e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#012B53]" />
-                I acknowledge that ESSOR Compliance Solutions provides independent food safety consulting and audit preparation support, and may use these details to reply to me.
-              </label>
+              <div>
+                <label htmlFor="contact-message" className={ENQ_LABEL}>Tell us about your facility <span className={ENQ_HINT}>(optional)</span></label>
+                <textarea id="contact-message" rows={3} value={form.message} onChange={(e) => update('message', e.target.value)} placeholder="Plant location, products, audit date or customer requirements…" className={`${ENQ_FIELD} resize-none`} />
+              </div>
+
+              <ContactMethodSwitch name="contactReplyMethod" value={form.preferredContactMethod} onChange={(value) => update('preferredContactMethod', value)} />
+
+              <PrivacyConsent checked={form.privacyAcknowledged} onChange={(checked) => update('privacyAcknowledged', checked)} />
 
               {error && (
-                <p role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <p role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}
                 </p>
               )}
 
-              <button type="submit" disabled={sending} className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#012B53] text-sm font-bold text-white hover:bg-[#0C5A91] disabled:opacity-50 ${FOCUS}`}>
-                {sending ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</> : <>Send requirement <ArrowRight className="h-4 w-4" /></>}
-              </button>
+              <SubmitEnquiryButton busy={sending} className="w-full min-h-12" />
+              <p className="flex items-center justify-center gap-1.5 text-xs text-neutral-500">
+                <Lock className="h-3.5 w-3.5 text-[#3E7D25]" aria-hidden="true" /> Confidential · reply within one working day
+              </p>
             </form>
           )}
         </section>

@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "migrate": "node run-tsx.cjs db/migrate.ts",
     "import:legacy": "node run-tsx.cjs db/import-legacy-store.ts",
-    "bootstrap:admin": "node run-tsx.cjs db/bootstrap-admin.ts"
+    "bootstrap:admin": "node run-tsx.cjs db/bootstrap-admin.ts",
+    "google:auth": "node run-tsx.cjs scripts/googleBusinessAuth.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
