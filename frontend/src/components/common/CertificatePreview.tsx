@@ -38,7 +38,7 @@ export const CertificatePreview: React.FC<CertificatePreviewProps> = ({
   certificateNumber = 'ECS/2026/TR-1022',
   issueDateLabel = '05 November 2026',
   durationMode = '2 Days Virtual Instructor-Led Training (VILT)',
-  signatoryName = 'Prashu',
+  signatoryName = 'Pranshu',
   signatoryRole = 'Head - Training Academy',
 }) => {
   return (

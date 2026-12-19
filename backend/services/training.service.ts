@@ -72,7 +72,7 @@ export function durationToHours(duration?: string): number {
 }
 
 /**
- * Signatory printed on certificates: always the academy's official signatory (Prashu,
+ * Signatory printed on certificates: always the academy's official signatory (Pranshu,
  * Head - Training Academy), never the admin who clicked issue. See certificateSignatory.ts.
  */
 function certificateSignatory(_actor: User): { name: string; title: string } {

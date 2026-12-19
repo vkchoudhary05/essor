@@ -46,7 +46,7 @@ const SAMPLE_CERTIFICATE: Certificate = {
   id: 'sample', certificateNumber: SAMPLE, verificationToken: '', participantId: '', participantEmail: '',
   participantName: 'Swati Kulkarni (sample)', courseTitle: 'Industry-Oriented Traceability & Product Recall',
   courseId: '', sessionId: '', completionDate: '2026-11-05', issueDate: '2026-11-05', durationHours: 16,
-  issuedByName: 'Prashu', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
+  issuedByName: 'Pranshu', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
   verificationCount: 0, createdAt: '2026-11-05', updatedAt: '2026-11-05',
 };
 const SUPPORT_EMAIL = 'training@essorcompliance.com';
