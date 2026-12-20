@@ -27,6 +27,7 @@ import {
 import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService, getCertificateFileName, getCertificateVerifyUrl } from '../../services/pdfGenerator';
 import { Certificate } from '../../types';
+import { CERTIFICATE_TRAINER } from '../../data/certificateSignature';
 import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
 
 interface CertificateVerifyPageProps {
@@ -46,7 +47,7 @@ const SAMPLE_CERTIFICATE: Certificate = {
   id: 'sample', certificateNumber: SAMPLE, verificationToken: '', participantId: '', participantEmail: '',
   participantName: 'Swati Kulkarni (sample)', courseTitle: 'Industry-Oriented Traceability & Product Recall',
   courseId: '', sessionId: '', completionDate: '2026-11-05', issueDate: '2026-11-05', durationHours: 16,
-  issuedByName: 'Pranshu', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
+  issuedByName: 'Vivek', issuedByRole: 'Head - Training Academy', status: 'ISSUED',
   verificationCount: 0, createdAt: '2026-11-05', updatedAt: '2026-11-05',
 };
 const SUPPORT_EMAIL = 'training@essorcompliance.com';
@@ -299,6 +300,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
         ['Completion date', formatDate(cert.completionDate)],
         ['Issue date', formatDate(cert.issueDate)],
         ['Assessment result', cert.gradeScore ? `${cert.gradeScore}% · Pass` : undefined],
+        ['Trainer', CERTIFICATE_TRAINER],
         ['Authorised signatory', signatory],
         ['Replaces certificate', cert.reissuedFromCertNumber],
       ]

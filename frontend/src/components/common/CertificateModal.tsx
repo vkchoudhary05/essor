@@ -74,7 +74,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             </div>
             <div>
               <span className="text-neutral-500 block font-medium">Authorized Signatory:</span>
-              <span className="font-bold text-neutral-900">Pranshu</span>
+              <span className="font-bold text-neutral-900">Vivek</span>
             </div>
           </div>
 

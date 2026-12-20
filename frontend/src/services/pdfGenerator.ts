@@ -243,7 +243,7 @@ export class PDFGeneratorService {
     const sigX = W - 64;
     const signature = hasDrawnSignature(cert.issuedByName) ? await loadSignature() : null;
     if (signature) {
-      const sigH = 18.5;
+      const sigH = 21; // top stays at the band top, clear of the description above
       const sigW = Math.min(50, sigH * signature.ratio);
       doc.addImage(signature.dataUrl, 'PNG', sigX - sigW / 2, bandTop + 21.6 - sigH, sigW, sigH, 'ecs-signature');
     } else {

@@ -271,7 +271,7 @@ const DEFAULT_CERTIFICATES: Certificate[] = [
     durationHours: 16,
     gradeScore: 98,
     issueDate: '2026-11-05T10:00:00Z',
-    issuedByName: 'Pranshu',
+    issuedByName: 'Vivek',
     issuedByRole: 'Head - Training Academy',
     status: 'ISSUED',
     verificationCount: 142,

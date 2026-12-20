@@ -3,9 +3,9 @@ import { Certificate } from '../types';
 /**
  * The one authorised signatory printed on every ESSOR Academy certificate. It does NOT depend
  * on which admin clicks "issue". Override with CERTIFICATE_SIGNATORY_NAME / _TITLE if the
- * signatory ever changes (the frontend shows the handwritten signature only for Pranshu).
+ * signatory ever changes (the frontend shows the handwritten signature only for Vivek).
  */
-export const DEFAULT_SIGNATORY_NAME = 'Pranshu';
+export const DEFAULT_SIGNATORY_NAME = 'Vivek';
 export const DEFAULT_SIGNATORY_TITLE = 'Head - Training Academy';
 
 export function officialSignatory(): { name: string; title: string } {
