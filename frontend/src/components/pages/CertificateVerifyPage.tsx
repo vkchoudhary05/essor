@@ -300,7 +300,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
         ['Completion date', formatDate(cert.completionDate)],
         ['Issue date', formatDate(cert.issueDate)],
         ['Assessment result', cert.gradeScore ? `${cert.gradeScore}% · Pass` : undefined],
-        ['Lead auditor', CERTIFICATE_LEAD_AUDITOR],
+        ['Trainer', `${CERTIFICATE_LEAD_AUDITOR} (Lead Auditor)`],
         ['Authorised signatory', signatory],
         ['Replaces certificate', cert.reissuedFromCertNumber],
       ]

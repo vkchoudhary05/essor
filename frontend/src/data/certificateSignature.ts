@@ -7,7 +7,7 @@ import signatureImageUrl from '../assets/images/signature-vivek.png';
 /** Head - Training Academy: signs every certificate. */
 export const SIGNATURE_OWNER = 'Vivek';
 
-/** Lead auditor, shown as "Lead auditor" on the certificate verification page. */
+/** Lead auditor, shown as "Trainer: Pranshu (Lead Auditor)" on the certificate verification page. */
 export const CERTIFICATE_LEAD_AUDITOR = 'Pranshu';
 
 export function hasDrawnSignature(signatoryName?: string): boolean {
