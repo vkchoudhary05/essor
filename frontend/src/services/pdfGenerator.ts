@@ -24,25 +24,16 @@ export function getPublicSiteUrl(): string {
 export const getCertificateVerifyUrl = (certificateNumber: string) =>
   `${getPublicSiteUrl()}/verify-certificate?cert=${encodeURIComponent(certificateNumber)}`;
 
-/** Makes a piece of text safe for a file name: letters, digits and single underscores only. */
-const fileNamePart = (value: string | undefined, maxLength: number) =>
-  (value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^A-Za-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, maxLength)
-    .replace(/_+$/g, '');
-
 /**
- * Download name for a certificate: "<Participant>_<Course>_Certificate.pdf",
- * e.g. "Rahul_Sharma_HACCP_Level_3_Certificate.pdf". Falls back to the certificate number.
+ * Download name for a certificate: the participant name exactly as it was entered
+ * when the certificate was generated, e.g. "Rahul Sharma.pdf". Only characters that
+ * file systems refuse are removed. Falls back to the certificate number.
  */
 export const getCertificateFileName = (cert: Pick<Certificate, 'participantName' | 'courseTitle' | 'certificateNumber'>) => {
-  const parts = [fileNamePart(cert.participantName, 40), fileNamePart(cert.courseTitle, 60)].filter(Boolean);
-  if (!parts.length) parts.push(fileNamePart(cert.certificateNumber, 40) || 'ESSOR');
-  return `${parts.join('_')}_Certificate.pdf`;
+  const clean = (value?: string) =>
+    (value || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80).trim();
+  const name = clean(cert.participantName) || clean(cert.certificateNumber) || 'ESSOR Certificate';
+  return `${name}.pdf`;
 };
 
 export class PDFGeneratorService {
