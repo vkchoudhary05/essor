@@ -61,6 +61,15 @@ const PRINT_BODY_CLASS = 'has-verify-report';
 const formatDate = (date?: string | Date) =>
   date ? new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : undefined;
 
+/** Training is completed 3 days before the certificate is issued. */
+const completionBeforeIssue = (issueDate?: string | Date) => {
+  if (!issueDate) return undefined;
+  const d = new Date(issueDate);
+  if (Number.isNaN(d.getTime())) return undefined;
+  d.setDate(d.getDate() - 3);
+  return d;
+};
+
 const formatTimestamp = (date: Date) =>
   date.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short' });
 
@@ -297,7 +306,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
         ['Programme', cert.courseTitle],
         ['Organisation', cert.organizationName],
         ['Training hours', cert.durationHours ? `${cert.durationHours} hours` : undefined],
-        ['Completion date', formatDate(cert.completionDate)],
+        ['Completion date', formatDate(completionBeforeIssue(cert.issueDate) || cert.completionDate)],
         ['Issue date', formatDate(cert.issueDate)],
         ['Assessment result', cert.gradeScore ? `${cert.gradeScore}% · Pass` : undefined],
         ['Trainer', `${CERTIFICATE_LEAD_AUDITOR} (Lead Auditor)`],
