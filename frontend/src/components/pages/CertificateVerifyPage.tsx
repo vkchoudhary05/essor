@@ -27,7 +27,7 @@ import {
 import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService, getCertificateFileName, getCertificateVerifyUrl } from '../../services/pdfGenerator';
 import { Certificate } from '../../types';
-import { CERTIFICATE_TRAINER } from '../../data/certificateSignature';
+import { CERTIFICATE_LEAD_AUDITOR } from '../../data/certificateSignature';
 import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
 
 interface CertificateVerifyPageProps {
@@ -300,7 +300,7 @@ export const CertificateVerifyPage: React.FC<CertificateVerifyPageProps> = ({ in
         ['Completion date', formatDate(cert.completionDate)],
         ['Issue date', formatDate(cert.issueDate)],
         ['Assessment result', cert.gradeScore ? `${cert.gradeScore}% · Pass` : undefined],
-        ['Trainer', CERTIFICATE_TRAINER],
+        ['Lead auditor', CERTIFICATE_LEAD_AUDITOR],
         ['Authorised signatory', signatory],
         ['Replaces certificate', cert.reissuedFromCertNumber],
       ]
