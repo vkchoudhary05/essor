@@ -1,18 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Award,
-  BadgeCheck,
-  Calendar,
-  ClipboardCheck,
-  Clock3,
-  CreditCard,
-  GraduationCap,
-  MonitorPlay,
-  ShieldCheck,
-  Sparkles,
-  Timer
-} from 'lucide-react';
+import { ArrowRight, BadgeCheck, Calendar, Check, ClipboardCheck, Clock3, GraduationCap, ShieldCheck, Timer } from 'lucide-react';
 import { TrainingCourse } from '../../types';
 import { INITIAL_COURSES } from '../../data/initialData';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
@@ -26,7 +13,7 @@ interface TrainingSectionProps {
 }
 
 /** How many courses the home page shows; the full list is on /training. */
-const HOME_COURSE_LIMIT = 8;
+const HOME_COURSE_LIMIT = 4;
 
 type Level = 'ELEMENTARY' | 'PROFESSIONAL' | 'AUDITOR';
 
@@ -59,12 +46,7 @@ function getOfferCycleRemaining(): string {
   return `${hrs}:${mins}:${secs}`;
 }
 
-const BENEFITS = [
-  { Icon: MonitorPlay, title: 'Live online classes', text: 'Join from anywhere on Zoom' },
-  { Icon: ClipboardCheck, title: 'Real practice', text: 'Mock audits, floor exercises, exam' },
-  { Icon: Award, title: 'QR-verified certificate', text: 'Employers check it in seconds' },
-  { Icon: CreditCard, title: 'Secure payment', text: 'Pay online via PayU, GST invoice' }
-];
+const PERKS = ['Live online class', 'QR-verified certificate', 'GST invoice'];
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E7D25]';
 
@@ -125,69 +107,40 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({ courses, onNav
   return (
     <section
       id="training-section"
-      className="relative overflow-hidden border-y border-emerald-900/10 py-12 sm:py-16"
-      style={{ background: 'linear-gradient(180deg,#F3F8F1 0%,#FFFFFF 55%,#F7FAFC 100%)' }}
+      className="relative overflow-hidden border-y border-emerald-900/10 py-10 sm:py-14"
+      style={{ background: 'linear-gradient(180deg,#F3F8F1 0%,#FFFFFF 60%)' }}
       aria-labelledby="training-heading"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#A4D65E]/20 blur-3xl" />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Offer ribbon */}
-        {maxDiscount > 0 && (
-          <div className="mx-auto mb-7 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full px-4 py-2 text-xs font-bold text-white shadow-md sm:text-sm" style={{ background: 'linear-gradient(90deg,#BE123C,#E11D48)' }}>
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Batch offer: up to {maxDiscount}% off every course</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 tabular-nums">
-              <Timer className="h-3.5 w-3.5" aria-hidden="true" /> ends in {countdown}
-            </span>
-          </div>
-        )}
-
-        {/* Header */}
-        <div className="flex flex-col gap-5 text-left md:flex-row md:items-end md:justify-between">
+        {/* Header: what this is, in one look */}
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#3E7D25]">
-              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" /> ESSOR Training Academy
+            <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.16em] text-[#3E7D25]">
+              <GraduationCap className="h-4 w-4" aria-hidden="true" /> Training Academy
             </p>
-            <h2 id="training-heading" className="mt-3 text-3xl font-black leading-tight tracking-tight text-[#012B53] sm:text-4xl">
-              Learn food safety. Get certified.{' '}
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(90deg,#0C5A91,#3E7D25)' }}>
-                Get hired.
-              </span>
+            <h2 id="training-heading" className="mt-2 text-[1.75rem] font-black leading-tight tracking-tight text-[#012B53] sm:text-4xl">
+              Food safety courses with a certificate
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600">
-              Short, practical courses taught by food safety auditors, for students, freshers and plant teams.
-            </p>
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+              {PERKS.map((perk) => (
+                <li key={perk} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600">
+                  <Check className="h-4 w-4 text-[#2F8F3A]" strokeWidth={3} aria-hidden="true" /> {perk}
+                </li>
+              ))}
+            </ul>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('/training')}
-            className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md ${FOCUS}`}
-            style={{ background: 'linear-gradient(90deg,#012B53 0%,#0C5A91 60%,#3E7D25 100%)' }}
-          >
-            All {orderedCourses.length} courses &amp; dates <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+          {maxDiscount > 0 && (
+            <p className="inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold text-white shadow-sm sm:text-sm" style={{ background: '#BE123C' }}>
+              Up to {maxDiscount}% off
+              <span className="inline-flex items-center gap-1 tabular-nums opacity-90">
+                <Timer className="h-3.5 w-3.5" aria-hidden="true" /> {countdown}
+              </span>
+            </p>
+          )}
         </div>
 
-        {/* Why learn with us */}
-        <ul className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {BENEFITS.map(({ Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/80 p-3 shadow-sm sm:p-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50">
-                <Icon className="h-5 w-5 text-[#3E7D25]" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-extrabold text-[#012B53]">{title}</span>
-                <span className="block text-xs leading-snug text-slate-500">{text}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {/* Level tabs */}
-        <div className="mt-9 flex items-center justify-between gap-3">
-          <h3 className="text-lg font-extrabold text-[#012B53]">Pick your level</h3>
-        </div>
-        <div role="tablist" aria-label="Course level" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        {/* Level filter: simple pills */}
+        <div role="tablist" aria-label="Course level" className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
           {(['ALL', 'ELEMENTARY', 'PROFESSIONAL', 'AUDITOR'] as const).map((key) => {
             const active = level === key;
             const info = key === 'ALL' ? undefined : LEVELS[key];
@@ -200,122 +153,99 @@ export const TrainingSection: React.FC<TrainingSectionProps> = ({ courses, onNav
                 role="tab"
                 aria-selected={active}
                 onClick={() => setLevel(key)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition-all ${FOCUS}`}
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold transition-colors ${FOCUS}`}
                 style={
                   active
                     ? { background: info ? info.accent : '#012B53', borderColor: 'transparent', color: '#FFFFFF' }
                     : { background: '#FFFFFF', borderColor: '#E2E8F0', color: '#012B53' }
                 }
               >
-                <span className="block text-sm font-extrabold">{info ? info.label : 'All courses'}</span>
-                <span className="block text-[11px] font-semibold" style={{ opacity: active ? 0.9 : 0.6 }}>
-                  {stat ? `${stat.count} courses · from ${stat.fromLabel}` : `${orderedCourses.length} courses`}
-                </span>
+                {info ? info.label : 'All'}
+                {stat && <span className="ml-1.5 font-semibold" style={{ opacity: active ? 0.9 : 0.6 }}>from {stat.fromLabel}</span>}
               </button>
             );
           })}
         </div>
 
-        {/* Course cards */}
-        <div className="-mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+        {/* Course cards: compact */}
+        <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
           {shown.map((course) => {
             const pricing = getCoursePricing(course);
             const lv = LEVELS[levelOf(course)];
-            const LevelIcon = lv.Icon;
             return (
               <article
                 key={course.id}
-                className="group flex w-[80%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:w-auto"
+                className="group flex w-[76%] shrink-0 snap-start flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-lg sm:w-auto"
+                style={{ borderTop: `4px solid ${lv.accent}` }}
               >
-                {/* Level band */}
-                <div className="relative h-24 overflow-hidden p-4" style={{ background: lv.band }}>
-                  <LevelIcon className="absolute -bottom-3 -right-2 h-24 w-24 text-white/15" aria-hidden="true" />
-                  <div className="relative flex items-start justify-between gap-2">
-                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">{lv.label}</span>
-                    {pricing.discountPercent > 0 && (
-                      <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-black" style={{ color: '#BE123C' }}>
-                        {pricing.discountPercent}% OFF
-                      </span>
-                    )}
-                  </div>
-                  <p className="relative mt-3 inline-flex items-center gap-1 text-xs font-semibold text-white/90">
-                    <Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {course.duration || '1 Day'} · {lv.short}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: lv.soft, color: lv.accent }}>
+                    {lv.label}
+                  </span>
+                  {pricing.discountPercent > 0 && (
+                    <span className="text-xs font-black" style={{ color: '#BE123C' }}>
+                      {pricing.discountPercent}% OFF
+                    </span>
+                  )}
                 </div>
 
-                {/* Body */}
-                <div className="flex flex-1 flex-col p-4">
-                  <h4 className="line-clamp-2 min-h-[2.75rem] text-base font-extrabold leading-snug text-[#012B53]">{cleanTitle(course.title)}</h4>
-                  <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
-                    {course.trainingDate && (
-                      <li className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 shrink-0" style={{ color: lv.accent }} aria-hidden="true" /> Next batch: <strong className="text-slate-800">{course.trainingDate}</strong>
-                      </li>
-                    )}
-                    <li className="flex items-center gap-1.5">
-                      <MonitorPlay className="h-3.5 w-3.5 shrink-0" style={{ color: lv.accent }} aria-hidden="true" /> Live online class
-                    </li>
-                    <li className="flex items-center gap-1.5">
-                      <BadgeCheck className="h-3.5 w-3.5 shrink-0" style={{ color: lv.accent }} aria-hidden="true" /> Certificate included
-                    </li>
-                  </ul>
+                <h3 className="mt-3 line-clamp-2 min-h-[2.75rem] text-base font-extrabold leading-snug text-[#012B53]">{cleanTitle(course.title)}</h3>
 
-                  <div className="mt-auto pt-4">
-                    <div className="flex items-end justify-between gap-2 rounded-xl px-3 py-2.5" style={{ background: lv.soft }}>
-                      <div>
-                        {pricing.savings > 0 && <span className="block text-xs font-semibold text-slate-400 line-through">{pricing.originalPriceLabel}</span>}
-                        <span className="text-2xl font-black text-[#012B53]">{pricing.finalPriceLabel}</span>
-                        <span className="ml-1 text-[11px] font-semibold text-slate-500">+ GST</span>
-                      </div>
-                      {pricing.savings > 0 && (
-                        <span className="text-right text-[11px] font-extrabold" style={{ color: '#2F8F3A' }}>
-                          You save
-                          <br />
-                          {pricing.savingsLabel}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setBookingCourse(course)}
-                      aria-label={`Book ${cleanTitle(course.title)}`}
-                      className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-bold text-white transition-opacity hover:opacity-90 ${FOCUS}`}
-                      style={{ background: lv.band }}
-                    >
-                      Book now <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                    </button>
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock3 className="h-3.5 w-3.5" style={{ color: lv.accent }} aria-hidden="true" /> {course.duration || '1 Day'}
+                  </span>
+                  {course.trainingDate && (
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" style={{ color: lv.accent }} aria-hidden="true" /> {course.trainingDate}
+                    </span>
+                  )}
+                </p>
+
+                <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+                  <div className="leading-none">
+                    {pricing.savings > 0 && <span className="block text-xs font-semibold text-slate-400 line-through">{pricing.originalPriceLabel}</span>}
+                    <span className="mt-1 inline-block text-xl font-black text-[#012B53]">{pricing.finalPriceLabel}</span>
+                    <span className="ml-1 text-xs font-semibold text-slate-500">+ GST</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setBookingCourse(course)}
+                    aria-label={`Book ${cleanTitle(course.title)}`}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90 ${FOCUS}`}
+                    style={{ background: lv.accent }}
+                  >
+                    Book <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </button>
                 </div>
               </article>
             );
           })}
         </div>
 
-        {/* Certificate proof + see all */}
-        <div className="mt-6 flex flex-col items-center gap-4 rounded-2xl border border-emerald-900/10 bg-white p-4 text-center shadow-sm sm:flex-row sm:justify-between sm:p-5 sm:text-left">
-          <div className="flex items-center gap-3">
-            <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 sm:grid">
-              <Award className="h-6 w-6 text-[#3E7D25]" aria-hidden="true" />
+        {/* One clear next step, plus the certificate links */}
+        <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+          <button
+            type="button"
+            onClick={() => onNavigate('/training')}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-white shadow-md sm:w-auto ${FOCUS}`}
+            style={{ background: '#012B53' }}
+          >
+            See all courses &amp; dates <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+              <BadgeCheck className="h-4 w-4 text-[#2F8F3A]" aria-hidden="true" /> Certificate included
             </span>
-            <p className="text-sm text-slate-600">
-              <strong className="text-[#012B53]">Every course ends with a QR-verifiable certificate.</strong> Download it as a PDF and share it with employers.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap justify-center gap-2">
             {onOpenCertModal && (
-              <button type="button" onClick={onOpenCertModal} className={`min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-[#012B53] hover:bg-slate-50 ${FOCUS}`}>
-                See a sample certificate
+              <button type="button" onClick={onOpenCertModal} className={`font-bold text-[#0C5A91] underline-offset-2 hover:underline ${FOCUS}`}>
+                See sample
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onNavigate('/verify-certificate')}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white ${FOCUS}`}
-              style={{ background: '#2F8F3A' }}
-            >
-              <BadgeCheck className="h-4 w-4" aria-hidden="true" /> Verify a certificate
+            <button type="button" onClick={() => onNavigate('/verify-certificate')} className={`font-bold text-[#0C5A91] underline-offset-2 hover:underline ${FOCUS}`}>
+              Verify
             </button>
-          </div>
+          </p>
         </div>
       </div>
 

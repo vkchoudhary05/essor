@@ -53,17 +53,17 @@ const PRODUCE_STRIPE = 'linear-gradient(90deg, #E4572E 0%, #F2B705 20%, #75B72B 
 /** Food-safety messages for the moving strip above the header. */
 const TICKER_ITEMS: { emoji: string; lead: string; rest: string }[] = [
   { emoji: '🍽️', lead: 'Professional Food Safety Audits', rest: 'for every business' },
-  { emoji: '🎓', lead: 'IIT, IIM & NIFTEM professionals', rest: 'guide your compliance' },
+  { emoji: '🥗', lead: 'IIT, IIM & NIFTEM professionals', rest: 'guide your compliance' },
   { emoji: '👩‍🍳', lead: 'Certified trainers', rest: 'for students & food industry professionals' },
-  { emoji: '📋', lead: 'FSSAI, HACCP & GMP', rest: 'audit and compliance support' },
-  { emoji: '🛡️', lead: 'ISO 22000, FSSC 22000 & BRCGS', rest: 'implementation support' },
-  { emoji: '🧼', lead: 'GHP, PRP & food hygiene', rest: 'assessments for food businesses' },
+  { emoji: '🍅', lead: 'FSSAI, HACCP & GMP', rest: 'audit and compliance support' },
+  { emoji: '🧀', lead: 'ISO 22000, FSSC 22000 & BRCGS', rest: 'implementation support' },
+  { emoji: '🥬', lead: 'GHP, PRP & food hygiene', rest: 'assessments for food businesses' },
   { emoji: '🥛', lead: 'Dairy · Spices · Bakery · Packaging', rest: 'serving every food sector' },
-  { emoji: '🌍', lead: 'IFS Food, SQF & global standards', rest: 'support' },
+  { emoji: '🌾', lead: 'IFS Food, SQF & global standards', rest: 'support' },
   { emoji: '🌿', lead: 'Halal, Kosher & Organic', rest: 'certification readiness' },
-  { emoji: '🏭', lead: 'Internal, supplier & third-party audits', rest: 'for food industries' },
+  { emoji: '🍞', lead: 'Internal, supplier & third-party audits', rest: 'for food industries' },
   { emoji: '🍎', lead: 'Practical food safety training', rest: 'for students & graduates' },
-  { emoji: '💼', lead: 'Affordable audit & compliance', rest: 'solutions for food businesses' }
+  { emoji: '🥭', lead: 'Affordable audit & compliance', rest: 'solutions for food businesses' }
 ];
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -333,17 +333,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               {[0, 1].map((copy) => (
                 <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1 ? true : undefined}>
                   {TICKER_ITEMS.map((item) => (
-                    <span
-                      key={item.lead}
-                      className="mr-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.07] py-0.5 pl-0.5 pr-3"
-                    >
-                      <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm ${EMOJI}`}>
-                        {item.emoji}
-                      </span>
-                      <span>
+                    <span key={item.lead} className="inline-flex items-center">
+                      <span aria-hidden="true" className={`mr-2 text-[15px] ${EMOJI}`}>{item.emoji}</span>
+                      <span className="text-[12.5px] tracking-[0.01em] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]">
                         <strong className="font-black text-white">{item.lead}</strong>{' '}
-                        <span className="text-emerald-100/90">{item.rest}</span>
+                        <span className="font-bold text-[#C5EB8E]">{item.rest}</span>
                       </span>
+                      <span aria-hidden="true" className="mx-5 h-1.5 w-1.5 rotate-45 rounded-[1px] bg-[#A4D65E]" />
                     </span>
                   ))}
                 </div>
