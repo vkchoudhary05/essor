@@ -10,7 +10,7 @@ import { CopyButton } from './CopyButton';
 /** 16px text on phones stops iPhones zooming into a field. */
 export const ENQ_FIELD =
   'w-full min-h-11 px-3.5 py-2.5 text-base sm:text-sm text-neutral-900 placeholder:text-neutral-400 rounded-xl border border-neutral-300 bg-white shadow-xs transition-colors hover:border-[#0C5A91]/50 focus:outline-none focus:border-[#0C5A91] focus:ring-2 focus:ring-[#0C5A91]/20';
-export const ENQ_LABEL = 'block text-[13px] font-semibold text-neutral-800 mb-1.5';
+export const ENQ_LABEL = 'block text-[13px] font-semibold text-neutral-800 mb-1';
 export const ENQ_HINT = 'font-normal text-neutral-500';
 export const ENQ_GRADIENT = 'linear-gradient(120deg, #012B53 0%, #0C5A91 60%, #2E6B1F 100%)';
 
@@ -31,7 +31,7 @@ export const NeedChips: React.FC<{ value: string; onChange: (value: string) => v
     <legend className={ENQ_LABEL}>
       What do you need? <span className={ENQ_HINT}>(optional)</span>
     </legend>
-    <div className="flex flex-wrap gap-2">
+    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
       {ENQUIRY_NEEDS.map(({ value: need, Icon }) => {
         const active = value === need;
         return (
@@ -40,7 +40,7 @@ export const NeedChips: React.FC<{ value: string; onChange: (value: string) => v
             type="button"
             aria-pressed={active}
             onClick={() => onChange(active ? '' : need)}
-            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 whitespace-nowrap text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex shrink-0 min-h-10 items-center gap-1.5 rounded-full border px-3.5 whitespace-nowrap text-[13px] font-semibold sm:text-sm transition-all cursor-pointer ${
               active
                 ? 'border-[#0C5A91] bg-[#EAF4FB] text-[#012B53] ring-2 ring-[#0C5A91]/20'
                 : 'border-neutral-300 bg-white text-neutral-700 hover:border-[#0C5A91]/50'
@@ -57,21 +57,19 @@ export const NeedChips: React.FC<{ value: string; onChange: (value: string) => v
 
 /** Thin progress bar for the required fields. */
 export const RequiredProgress: React.FC<{ done: number; total: number }> = ({ done, total }) => (
-  <div>
-    <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-600">
-      <span>Required details</span>
-      <span className={done === total ? 'text-emerald-700' : ''}>
-        {done} of {total} done
-      </span>
-    </div>
-    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-neutral-100">
+  <div className="flex items-center gap-3" aria-label={`Required details: ${done} of ${total} done`}>
+    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-100">
       <div
         className="h-full rounded-full transition-all duration-300"
         style={{ width: `${Math.round((done / total) * 100)}%`, background: 'linear-gradient(90deg, #0C5A91, #3E7D25)' }}
       />
     </div>
+    <span className={`shrink-0 text-xs font-semibold ${done === total ? 'text-emerald-700' : 'text-neutral-500'}`}>
+      {done}/{total} required
+    </span>
   </div>
 );
+
 
 export type ContactMethod = 'EMAIL' | 'PHONE' | 'EITHER';
 
@@ -103,15 +101,15 @@ export const ContactMethodSwitch: React.FC<{ value: ContactMethod; onChange: (va
 );
 
 export const PrivacyConsent: React.FC<{ checked: boolean; onChange: (checked: boolean) => void }> = ({ checked, onChange }) => (
-  <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+  <label className="flex items-start gap-3 cursor-pointer rounded-xl bg-neutral-50 p-3">
     <input
       type="checkbox"
       required
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#012B53] cursor-pointer"
+      className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#012B53] cursor-pointer"
     />
-    <span className="text-xs leading-relaxed text-neutral-700">
+    <span className="text-xs leading-snug text-neutral-600">
       I agree that ESSOR Compliance Solutions may use these details to reply to my enquiry, as described in the privacy policy.
       ESSOR provides independent food safety consulting and audit preparation.
       <Req />

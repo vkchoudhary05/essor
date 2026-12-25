@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { createPortal } from 'react-dom';
 
 import { TrainingCourse } from '../../types';
 import { BackendApiService } from '../../services/api';
@@ -212,6 +213,27 @@ export const TrainingBookingModal: React.FC<{
     };
   }, []);
 
+  // Real phones: keep the sheet inside the part of the screen that is visible (the on-screen
+  // keyboard shrinks it), and bring the field being typed into view.
+  const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setViewport({ height: Math.round(vv.height), top: Math.round(vv.offsetTop) });
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  const onFieldFocus = (event: React.FocusEvent<HTMLElement>) => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return;
+    window.setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+  };
+
   // GST preview (18%, SAC 999293). The server works out the amount actually charged, the same way.
   const gstinValue = normalizeGstin(form.gstin);
   const gstQuote = quoteTrainingGst(pricing.finalPrice, {
@@ -338,18 +360,21 @@ export const TrainingBookingModal: React.FC<{
     }
   };
 
-  return (
+  // Rendered into <body> so no section around the button (overflow, transforms) can clip or trap it.
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-x-0 top-0 z-[70] flex h-[100dvh] items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-4"
+      style={viewport ? { height: viewport.height, transform: `translateY(${viewport.top}px)` } : undefined}
       onClick={onClose}
+      data-lenis-prevent
     >
       <motion.div
         initial={{ opacity: 0, y: 40 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: 'easeOut' }}
-        className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-3xl"
+        className="flex max-h-[94%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl"
         data-lenis-prevent
         data-training-booking-modal
         role="dialog"
@@ -396,7 +421,7 @@ export const TrainingBookingModal: React.FC<{
 
         {bookingSuccess ? (
           /* Seat reserved (used when online payment is not switched on) */
-          <div className="overflow-y-auto overscroll-contain p-5 sm:p-6">
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-5 [-webkit-overflow-scrolling:touch] [touch-action:pan-y] sm:p-6">
             <div className="flex flex-col items-center text-center">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
                 <CheckCircle2 className="h-9 w-9 text-emerald-600" />
@@ -444,8 +469,8 @@ export const TrainingBookingModal: React.FC<{
             </div>
           </div>
         ) : (
-          <form onSubmit={pay} noValidate className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          <form onSubmit={pay} noValidate className="flex min-h-0 flex-1 flex-col" onFocus={onFieldFocus}>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 [-webkit-overflow-scrolling:touch] [touch-action:pan-y] sm:px-6">
               {/* Price */}
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                 <div>
@@ -798,6 +823,7 @@ export const TrainingBookingModal: React.FC<{
           </form>
         )}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 };
