@@ -19,13 +19,14 @@ import {
   LogOut,
   Video,
   Zap,
+  BookOpen,
 } from 'lucide-react';
 import { User, UserRole } from '../../types';
 import { adminCan, canOpenAdminSection } from '../../utils/adminAccess';
 
 interface AdminLayoutProps {
   currentUser: User;
-  activeSection: 'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS';
+  activeSection: 'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'BROCHURES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS';
   onSelectSection: (section: any) => void;
   /** Kept for compatibility; the role-switch dropdown is no longer shown (it signed in as another account). */
   onRoleChange?: (role: UserRole) => void;
@@ -34,6 +35,8 @@ interface AdminLayoutProps {
   /** Opens the Instant certificate form. */
   onInstantCertificate?: () => void;
   unreadCount?: number;
+  /** New (not yet handled) brochure requests, shown on the Brochure Downloads tab. */
+  brochureNewCount?: number;
   children: React.ReactNode;
 }
 
@@ -58,6 +61,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onLogout,
   onInstantCertificate,
   unreadCount = 0,
+  brochureNewCount = 0,
   children
 }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -71,7 +75,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'TRAINING_DESK', label: 'Students & Bookings', icon: Video, hint: 'Paid students, class link' },
     { id: 'CERTIFICATES', label: 'Certificates', icon: Award, hint: 'Find, download, revoke' },
     { id: 'TRAINING', label: 'Courses & Prices', icon: GraduationCap, hint: 'Price, offer, date' },
-    { id: 'ENQUIRIES', label: 'Enquiries', icon: Inbox, badge: unreadCount, hint: 'Website enquiries' }
+    { id: 'ENQUIRIES', label: 'Enquiries', icon: Inbox, badge: unreadCount, hint: 'Website enquiries' },
+    { id: 'BROCHURES', label: 'Brochure Downloads', icon: BookOpen, badge: brochureNewCount, hint: 'Who asked for the brochure' }
   ]);
   const moreItems = allowed([
     { id: 'SESSIONS', label: 'Corporate Batches', icon: Calendar },

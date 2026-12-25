@@ -40,6 +40,8 @@ const AdminTrainingDesk = lazy(() => import('./components/admin/AdminTrainingDes
 const AdminSessions = lazy(() => import('./components/admin/AdminSessions').then((m) => ({ default: m.AdminSessions })));
 const AdminCertificates = lazy(() => import('./components/admin/AdminCertificates').then((m) => ({ default: m.AdminCertificates })));
 const AdminCAPA = lazy(() => import('./components/admin/AdminCAPA').then((m) => ({ default: m.AdminCAPA })));
+const AdminBrochureLeads = lazy(() => import('./components/admin/AdminBrochureLeads').then((m) => ({ default: m.AdminBrochureLeads })));
+const AdminLeadAlerts = lazy(() => import('./components/admin/AdminLeadAlerts').then((m) => ({ default: m.AdminLeadAlerts })));
 const AdminEnquiries = lazy(() => import('./components/admin/AdminEnquiries').then((m) => ({ default: m.AdminEnquiries })));
 const AdminServices = lazy(() => import('./components/admin/AdminServices').then((m) => ({ default: m.AdminServices })));
 const AdminTraining = lazy(() => import('./components/admin/AdminTraining').then((m) => ({ default: m.AdminTraining })));
@@ -62,6 +64,7 @@ import { ServiceItem, TrainingCourse, Enquiry, CMSContent, AdminUser, UserRole }
 import { canOpenAdminSection } from './utils/adminAccess';
 import { useSmoothScroll, scrollToElement } from './hooks/useSmoothScroll';
 import { INDIA_SEO, standardSeo } from './data/seoPages';
+import { isBrochureLead } from './utils/brochureLeads';
 
 
 const EMPTY_CMS: CMSContent = { companyName: '', tagline: '', heroHeadline: '', heroSubheadline: '', purpose: '', vision: '', mission: '', contactEmail: '', businessEmail: '', trainingEmail: '', contactPhone: '', officeAddress: '', linkedinUrl: '', disclaimer: '', privacyPolicy: '', termsOfService: '', cookiesPolicy: '' };
@@ -75,6 +78,8 @@ export default function App() {
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [courses, setCourses] = useState<TrainingCourse[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  /** True once the staff enquiry list has loaded (the brochure pop-up waits for it). */
+  const [enquiriesLoaded, setEnquiriesLoaded] = useState(false);
   const [cms, setCms] = useState<CMSContent>(EMPTY_CMS);
   const [currentUser, setCurrentUser] = useState<AdminUser>(ANONYMOUS_USER);
 
@@ -83,7 +88,7 @@ export default function App() {
   const [modalPreselectedService, setModalPreselectedService] = useState<string | undefined>(undefined);
 
   // Admin Section State
-  const [adminSection, setAdminSection] = useState<'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS'>('DASHBOARD');
+  const [adminSection, setAdminSection] = useState<'DASHBOARD' | 'TRAINING_DESK' | 'ORGANIZATIONS' | 'VISITS' | 'CAPA' | 'SESSIONS' | 'CERTIFICATES' | 'ENQUIRIES' | 'BROCHURES' | 'SERVICES' | 'TRAINING' | 'CONTENT' | 'AUDIT_LOGS' | 'API_DOCS'>('DASHBOARD');
   const [instantCertOpen, setInstantCertOpen] = useState(false);
   const [selectedEnquiryId, setSelectedEnquiryId] = useState<string | undefined>(undefined);
 
@@ -223,8 +228,11 @@ export default function App() {
         const user = await BackendApiService.getMe();
         setCurrentUser(user);
         if (['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'SALES', 'CONTENT_MANAGER'].includes(user.role)) {
-          const enq = await BackendApiService.getEnquiries().catch(() => []);
-          setEnquiries(enq);
+          const enq = await BackendApiService.getEnquiries().catch(() => null);
+          if (enq) {
+            setEnquiries(enq);
+            setEnquiriesLoaded(true);
+          }
         } else {
           setEnquiries([]);
         }
@@ -238,6 +246,34 @@ export default function App() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // While staff have the admin panel open, re-read enquiries every 30 seconds (and when they come
+  // back to the tab) so new brochure requests and enquiries appear and pop up without a reload.
+  const inAdmin = currentPath === '/admin' || currentPath.startsWith('/admin/');
+  const canSeeLeads = !!currentUser.id && canOpenAdminSection(currentUser.role, 'BROCHURES');
+  useEffect(() => {
+    if (!inAdmin || !canSeeLeads) return;
+    let busy = false;
+    const signature = (list: Enquiry[]) => list.map((e) => `${e.id}:${e.updatedAt}`).join('|');
+    const poll = async () => {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try {
+        const latest = await BackendApiService.getEnquiries();
+        // Only update when something changed, so open screens are not disturbed.
+        setEnquiries((current) => (signature(current) === signature(latest) ? current : latest));
+        setEnquiriesLoaded(true);
+      } catch { /* offline or signed out: try again next time */ }
+      finally { busy = false; }
+    };
+    const timer = window.setInterval(poll, 30_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') poll(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [inAdmin, canSeeLeads]);
 
   // The booking form can create or sign in to a student account; pick that session up here.
   useEffect(() => {
@@ -260,6 +296,7 @@ export default function App() {
     await BackendApiService.logout();
     setCurrentUser(ANONYMOUS_USER);
     setEnquiries([]);
+    setEnquiriesLoaded(false);
     navigateTo('/login');
   };
 
@@ -276,6 +313,7 @@ export default function App() {
   };
 
   const unreadEnquiriesCount = enquiries.filter(e => e.status === 'NEW').length;
+  const newBrochureCount = enquiries.filter(e => e.status === 'NEW' && isBrochureLead(e)).length;
 
   // Render Admin View
   if (currentPath === '/admin' || currentPath.startsWith('/admin/')) {
@@ -357,6 +395,7 @@ export default function App() {
         onLogout={handleLogout}
         onInstantCertificate={() => setInstantCertOpen(true)}
         unreadCount={unreadEnquiriesCount}
+        brochureNewCount={newBrochureCount}
       >
         <Suspense fallback={<PageLoading />}>
         {shownSection === 'DASHBOARD' && (
@@ -418,6 +457,29 @@ export default function App() {
             currentUser={currentUser}
             onRefresh={loadData}
             selectedEnquiryId={selectedEnquiryId}
+          />
+        )}
+
+        {shownSection === 'BROCHURES' && (
+          <AdminBrochureLeads
+            enquiries={enquiries}
+            onRefresh={loadData}
+            onOpenEnquiry={(id) => {
+              setSelectedEnquiryId(id);
+              setAdminSection('ENQUIRIES');
+            }}
+          />
+        )}
+
+        {canOpenAdminSection(currentUser.role, 'BROCHURES') && (
+          <AdminLeadAlerts
+            enquiries={enquiries}
+            loaded={enquiriesLoaded}
+            onViewAll={() => setAdminSection('BROCHURES')}
+            onOpenLead={(id) => {
+              setSelectedEnquiryId(id);
+              setAdminSection('ENQUIRIES');
+            }}
           />
         )}
 

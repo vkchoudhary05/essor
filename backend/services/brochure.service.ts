@@ -32,6 +32,23 @@ function makeToken(reference: string, days = LINK_DAYS): string {
   return `${payload}.${sign(payload)}`;
 }
 
+/** The lead reference inside a valid token, or null. */
+export function brochureTokenReference(token: string): string | null {
+  return isValidBrochureToken(token) ? token.split('.')[1] : null;
+}
+
+/** Notes the admin panel reads to show "PDF opened" and repeat requests on a brochure lead. */
+export const BROCHURE_OPENED_NOTE = 'Opened the brochure link (PDF downloaded).';
+const BROCHURE_NOTE_AUTHOR = { name: 'ESSOR Website', email: 'business@essorcompliance.com' };
+
+/** Records the first time a lead opens their download link (later opens are not repeated). */
+export async function recordBrochureOpened(reference: string): Promise<void> {
+  const lead = await enquiries.findByReference(reference);
+  if (!lead || lead.serviceTitle !== SERVICE_TITLE) return;
+  if (lead.notes.some((n) => n.note === BROCHURE_OPENED_NOTE)) return;
+  await EnquiryService.addBookingNote(reference, BROCHURE_OPENED_NOTE, BROCHURE_NOTE_AUTHOR);
+}
+
 /** True when the token is ours and not expired. */
 export function isValidBrochureToken(token: string): boolean {
   const parts = (token || '').split('.');
@@ -121,6 +138,9 @@ export class BrochureService {
         skipAutoEmail: true
       });
       reference = created.referenceNumber;
+    } else {
+      // Same person asked again today: keep one lead, but let the desk see it.
+      await EnquiryService.addBookingNote(reference, `Asked for the brochure again (${source}).`, BROCHURE_NOTE_AUTHOR).catch(() => undefined);
     }
 
     const apiOrigin = (process.env.API_PUBLIC_URL?.trim() || publicOrigin(requestOrigin) || '').replace(/\/$/, '');

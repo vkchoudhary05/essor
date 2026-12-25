@@ -217,15 +217,19 @@ export class EnquiryService {
 
   /** Records a verified PayU failure/cancellation on the booking so the student and admins see it. */
   /** Adds a staff-visible note to a booking without changing its status. */
-  static async addBookingNote(referenceNumber: string, noteText: string): Promise<void> {
+  static async addBookingNote(
+    referenceNumber: string,
+    noteText: string,
+    author: { name: string; email: string } = { name: 'ESSOR Booking System', email: 'training@essorcompliance.com' }
+  ): Promise<void> {
     const target = await enquiries.findByReference(referenceNumber);
     if (!target) return;
     const now = new Date().toISOString();
     target.notes.unshift({
       id: `note-${randomUUID()}`,
       enquiryId: target.id,
-      authorName: 'ESSOR Booking System',
-      authorEmail: 'training@essorcompliance.com',
+      authorName: author.name,
+      authorEmail: author.email,
       note: noteText.slice(0, 500),
       createdAt: now
     });

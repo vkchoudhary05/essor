@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { BrochureService, BROCHURE_DOWNLOAD_NAME, brochureFile, isValidBrochureToken } from '../services/brochure.service';
+import { BrochureService, BROCHURE_DOWNLOAD_NAME, brochureFile, brochureTokenReference, recordBrochureOpened } from '../services/brochure.service';
 import { publicFormLimit } from '../middlewares/rateLimit.middleware';
 import { asyncHandler } from './async-handler';
 
@@ -25,7 +25,8 @@ brochureRouter.post(
 /** Public: streams the PDF for a valid link. */
 brochureRouter.get('/download', (req: Request, res: Response) => {
   const token = typeof req.query.token === 'string' ? req.query.token : '';
-  if (!isValidBrochureToken(token)) {
+  const reference = brochureTokenReference(token);
+  if (!reference) {
     res.status(410).type('html').send(
       '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link expired</title>' +
         '<body style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:60px auto;padding:0 20px;color:#0f172a">' +
@@ -39,6 +40,8 @@ brochureRouter.get('/download', (req: Request, res: Response) => {
     res.status(503).json({ error: 'The brochure is not available right now.' });
     return;
   }
+  // Shown on the lead in the admin panel. Never blocks or breaks the download.
+  recordBrochureOpened(reference).catch((err) => console.error('[Brochure] Could not record the download:', err?.message || err));
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.setHeader('X-Robots-Tag', 'noindex');
   // Shared CORP is "same-site"; the website (www) and API (api.) are the same site.
