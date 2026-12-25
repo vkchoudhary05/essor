@@ -7,6 +7,14 @@
   RewriteEngine On
   RewriteBase /
 
+  # Public pages have a ready-made copy with their own title and text for search engines
+  # (written at build time by seo-prerender.ts). The address in the browser does not change.
+  RewriteRule ^$ /seo/home.html [L]
+  RewriteCond %{DOCUMENT_ROOT}/seo/$1.html -f
+  RewriteRule ^([a-z0-9-]+)/?$ /seo/$1.html [L]
+  RewriteCond %{DOCUMENT_ROOT}/seo/$1__$2.html -f
+  RewriteRule ^([a-z0-9-]+)/([a-z0-9-]+)/?$ /seo/$1__$2.html [L]
+
   # Real files and folders (assets, images, robots.txt, sitemap.xml) are served as they are.
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
@@ -34,8 +42,8 @@ ErrorDocument 404 /index.html
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
   Header always unset X-Powered-By
 
-  # Always fetch the latest index.html so a new deploy shows up straight away...
-  <FilesMatch "^index\.html$">
+  # Always fetch the latest HTML pages so a new deploy shows up straight away...
+  <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   # ...while fingerprinted build files can be cached for a year.
