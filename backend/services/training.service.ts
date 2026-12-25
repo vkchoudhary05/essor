@@ -6,6 +6,7 @@ import { AuditLogService } from './auditLog.service';
 import { EnquiryService } from './enquiry.service';
 import { EmailService, LiveClassInfo } from './email.service';
 import { withKeyedLock } from './keyed-lock';
+import { classifyPayuStatus, learnerReason, PayuOutcome, PayuVerification, verifyPayuTransaction } from './payu-verify';
 import { officialSignatory, withOfficialSignatory } from './certificateSignatory';
 import { certificateDownloadUrl } from './certificate.service';
 import { calculateTrainingGst, findIndianState, GstBreakdown, gstPriceLabel, gstRecordNote, isValidGstin, normalizeGstin } from './gst';
@@ -33,7 +34,33 @@ export interface StudentOrderRecord {
   emailStatus?: 'SENT' | 'QUEUED_NO_SMTP' | 'FAILED';
   enquiryId?: string;
   createdAt: string;
+  /** Last outcome PayU reported for this checkout. */
+  lastOutcome?: PayuOutcome;
 }
+
+/** What the learner is told about one PayU transaction (no personal details). */
+export interface PaymentStatusView {
+  state: 'success' | 'cancelled' | 'failed' | 'pending';
+  txnid?: string;
+  reg?: string;
+  course?: string;
+  amount?: string;
+  mail?: string;
+  reason?: string;
+}
+
+/** /training?payment=... link the learner lands on after PayU. Email is left out on purpose. */
+function paymentResultPath(view: PaymentStatusView): string {
+  const params = new URLSearchParams({ payment: view.state });
+  for (const k of ['reg', 'txnid', 'course', 'amount', 'mail', 'reason'] as const) {
+    if (view[k]) params.set(k, String(view[k]));
+  }
+  return `/training?${params.toString()}`;
+}
+
+const STATUS_CHECK_INTERVAL_MS = 8_000;
+const recentStatusChecks = new Map<string, { at: number; view: PaymentStatusView }>();
+let reconcilerTimer: ReturnType<typeof setInterval> | undefined;
 
 /** A training booking as the student sees it in their portal. */
 export interface StudentBooking {
@@ -120,6 +147,18 @@ function safeReturnOrigin(returnOrigin: string | undefined, requestOrigin: strin
     if (wanted.protocol !== 'https:' && wanted.protocol !== 'http:') return undefined;
     if (wanted.host.toLowerCase() !== actual.host.toLowerCase()) return undefined;
     return wanted.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The request's own origin, as https unless it is a local address (proxies may report http). */
+export function publicOrigin(origin: string | undefined): string | undefined {
+  if (!origin) return undefined;
+  try {
+    const url = new URL(origin);
+    const local = /^(localhost|127\.|\[?::1\]?|0\.0\.0\.0)/.test(url.hostname);
+    return `${local ? url.protocol : 'https:'}//${url.host}`;
   } catch {
     return undefined;
   }
@@ -401,7 +440,15 @@ export class TrainingService {
     // Send PayU back to the exact origin the student is browsing (localhost vs 127.0.0.1,
     // www vs bare domain): the login lives in that origin's browser storage. It is only
     // trusted when its host matches the host this request arrived on, so it cannot point elsewhere.
-    const baseOrigin = (safeReturnOrigin(input.returnOrigin, callbackOrigin) || process.env.APP_URL?.trim() || callbackOrigin || 'http://localhost:3000').replace(/\/$/, '');
+    // On the live site the pages (www) and the API (api.) are separate Hostinger apps: PayU must
+    // post back to the API host this order was created on, never to the static website.
+    const baseOrigin = (
+      safeReturnOrigin(input.returnOrigin, callbackOrigin) ||
+      process.env.API_PUBLIC_URL?.trim() ||
+      publicOrigin(callbackOrigin) ||
+      process.env.APP_URL?.trim() ||
+      'http://localhost:3000'
+    ).replace(/\/$/, '');
     const surl = `${baseOrigin}/api/v1/training/payu/success`;
     const furl = `${baseOrigin}/api/v1/training/payu/failure`;
 
@@ -502,22 +549,25 @@ export class TrainingService {
     };
   }
 
+  /**
+   * PayU sends the learner's browser back here (surl/furl). The browser's word is never
+   * taken alone: PayU's own verify_payment API is asked what really happened, so a faked
+   * "success", a "failure" the bank later captured, or a cancelled checkout all end up right.
+   */
   static async handlePayuCallback(body: Record<string, string | undefined>): Promise<{ redirectPath: string }> {
     const payuSalt = process.env.PAYU_MERCHANT_SALT?.trim();
     const txnid = (body.txnid || '').trim();
     const status = (body.status || '').trim().toLowerCase();
-    const mihpayid = (body.mihpayid || '').trim();
     const receivedHash = (body.hash || '').trim().toLowerCase();
 
-    if (!payuSalt || !txnid || !receivedHash) {
+    if (!txnid || !/^[A-Za-z0-9_-]{6,64}$/.test(txnid)) {
       return {
-        redirectPath: `/training?payment=failed&reason=${encodeURIComponent('Missing PayU verification parameters.')}`
+        redirectPath: paymentResultPath({
+          state: 'failed',
+          reason: 'We could not read the payment details sent back by PayU. If money left your account, email training@essorcompliance.com.'
+        })
       };
     }
-
-    const failed = (reason: string) => ({
-      redirectPath: `/training?payment=failed&txnid=${encodeURIComponent(txnid)}&reason=${encodeURIComponent(reason)}`
-    });
 
     // The merchant key is ours; never trust the one echoed in the request.
     const key = (process.env.PAYU_MERCHANT_KEY || '').trim();
@@ -532,93 +582,200 @@ export class TrainingService {
     const udf5 = (body.udf5 || '').trim();
     const additionalCharges = (body.additionalCharges || '').trim();
 
-    const reverseBase = `${payuSalt}|${status}||||||${udf5}|${udf4}|${udf3}|${udf2}|${udf1}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
-    const expectedHash = sha512Hex(additionalCharges ? `${additionalCharges}|${reverseBase}` : reverseBase);
-
-    const hashMatches =
-      expectedHash.length === receivedHash.length &&
-      timingSafeEqual(Buffer.from(expectedHash), Buffer.from(receivedHash));
-
+    let hashMatches = false;
+    if (payuSalt && receivedHash) {
+      const reverseBase = `${payuSalt}|${status}||||||${udf5}|${udf4}|${udf3}|${udf2}|${udf1}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
+      const expectedHash = sha512Hex(additionalCharges ? `${additionalCharges}|${reverseBase}` : reverseBase);
+      hashMatches =
+        expectedHash.length === receivedHash.length &&
+        timingSafeEqual(Buffer.from(expectedHash), Buffer.from(receivedHash));
+    }
     if (!hashMatches) {
-      // Unverified request: change nothing. Otherwise anyone could cancel another
-      // student's pending payment by posting its (guessable) transaction id here.
-      return failed('Payment hash verification failed');
+      console.warn(`[PayU] Callback for ${txnid} failed hash verification; asking PayU directly.`);
     }
 
-    // Serialize callbacks for the same transaction (PayU may call surl and redirect the browser too).
+    const bankText = body.error_Message || body.field9 || '';
+    const fromCallback: PayuVerification = {
+      outcome: classifyPayuStatus(status, body.unmappedstatus, bankText),
+      status,
+      unmappedStatus: body.unmappedstatus,
+      amount,
+      mihpayid: (body.mihpayid || '').trim(),
+      mode: body.mode,
+      reason: bankText
+    };
+
+    // PayU's server-to-server answer wins; the signed callback is the fallback when PayU
+    // cannot be reached. An unsigned callback alone changes nothing (anyone could post one).
+    const verified = await verifyPayuTransaction(txnid);
+    let truth: PayuVerification | null = null;
+    if (verified && verified.outcome !== 'unknown') truth = verified;
+    else if (hashMatches) truth = fromCallback;
+    else if (verified) truth = verified;
+
+    if (verified && hashMatches && verified.outcome !== fromCallback.outcome && verified.outcome !== 'unknown') {
+      console.warn(`[PayU] ${txnid}: browser said ${fromCallback.outcome}, PayU says ${verified.outcome}. Using PayU's answer.`);
+    }
+
+    if (!truth) {
+      // Unsigned and PayU unreachable: say nothing final; the page keeps checking.
+      return {
+        redirectPath: paymentResultPath({
+          state: 'pending',
+          txnid,
+          reason: 'We are confirming your payment with PayU. This page will update by itself.'
+        })
+      };
+    }
+
+    const view = await this.applyPayuOutcome(txnid, truth, hashMatches ? { udf1, udf2, productinfo, firstname, email } : {});
+    return { redirectPath: paymentResultPath(view) };
+  }
+
+  /**
+   * Records what PayU says happened to one transaction and returns what the learner sees.
+   * Safe to call many times (callback, status checks, background sweep): a confirmed
+   * payment is never undone and its confirmation email is sent only once.
+   */
+  private static async applyPayuOutcome(
+    txnid: string,
+    truth: PayuVerification,
+    signed: { udf1?: string; udf2?: string; productinfo?: string; firstname?: string; email?: string },
+    /** Only report the state already on record; change nothing. */
+    peek = false
+  ): Promise<PaymentStatusView> {
     return withKeyedLock(`payu:${txnid}`, async () => {
       const order = inMemoryStudentOrders[txnid];
 
-      // The amount we expect, from memory or (after a restart) from the database.
+      // What we expect, from memory or (after a restart) from the database.
       let expectedPaise = order ? toPaise(order.amountStr) : NaN;
-      let alreadyPaid = order?.status === 'PAID';
+      let dbStatus: string | undefined;
+      let dbReg: { registration_number?: string; course_id?: string; student_name?: string; student_email?: string } = {};
       if (isMySqlConnected()) {
-        const [rows] = await db.execute<any[]>(
-          'SELECT amount_paise, status FROM training_payments WHERE provider_order_id = ? LIMIT 1',
-          [txnid]
-        );
-        if (rows[0]) {
-          expectedPaise = Number(rows[0].amount_paise);
-          alreadyPaid = alreadyPaid || rows[0].status === 'PAID';
+        try {
+          const [rows] = await db.execute<any[]>(
+            `SELECT p.amount_paise, p.status, r.registration_number, r.course_id, r.student_name, r.student_email
+               FROM training_payments p LEFT JOIN student_registrations r ON r.id = p.registration_id
+              WHERE p.provider_order_id = ? LIMIT 1`,
+            [txnid]
+          );
+          if (rows[0]) {
+            expectedPaise = Number(rows[0].amount_paise);
+            dbStatus = String(rows[0].status || '');
+            dbReg = rows[0];
+          }
+        } catch (err) {
+          console.warn('[PayU] Could not read payment row:', err);
         }
-      }
-      if (!Number.isFinite(expectedPaise)) {
-        return failed('Payment session expired or unknown transaction ID.');
       }
 
-      if (status !== 'success') {
-        const reason = body.error_Message || body.field9 || 'Payment was cancelled or declined';
-        if (alreadyPaid) {
-          // A late failure notice must never undo a confirmed payment.
-          return failed(reason);
+      const regNumber = order?.registrationNumber || dbReg.registration_number || signed.udf1 || undefined;
+      const courseId = order?.courseId || dbReg.course_id || signed.udf2;
+      let courseTitle = order?.courseTitle;
+      if (!courseTitle && courseId) {
+        courseTitle = ((await records.courses.find(courseId).catch(() => undefined)) as { title?: string } | undefined)?.title;
+      }
+      courseTitle = courseTitle || signed.productinfo?.replace(/^ESSOR Compliance Solutions - /, '') || 'Food Safety Training';
+      const priceLabel =
+        order?.priceLabel ||
+        (Number.isFinite(expectedPaise) ? `₹${(expectedPaise / 100).toLocaleString('en-IN')}` : undefined);
+      const alreadyPaid = order?.status === 'PAID' || dbStatus === 'PAID';
+
+      const base = { txnid, reg: regNumber, course: courseTitle, amount: priceLabel };
+
+      if (alreadyPaid) {
+        // Duplicate or late notice: the booking is confirmed; never undo it or email again.
+        return { ...base, state: 'success', mail: order?.emailStatus || 'SENT' };
+      }
+
+      if (peek) {
+        const recorded = order?.lastOutcome || (dbStatus === 'CANCELLED' || dbStatus === 'ABANDONED' ? 'cancelled' : dbStatus === 'FAILED' ? 'failed' : undefined) || (order?.status === 'FAILED' ? 'failed' : undefined);
+        if (recorded === 'cancelled' || recorded === 'failed') return { ...base, state: recorded, reason: learnerReason(recorded) };
+        if (!Number.isFinite(expectedPaise)) return { ...base, state: 'failed', reason: 'This payment session has expired. Please book again; no money was taken.' };
+        return { ...base, state: 'pending', reason: 'We are still confirming your payment with PayU.' };
+      }
+
+      if (!Number.isFinite(expectedPaise)) {
+        if (truth.outcome === 'success') {
+          console.error(`[PayU] Money captured for ${txnid} but no matching booking was found. Reconcile by hand.`);
+          return {
+            ...base,
+            state: 'pending',
+            reason: 'PayU has your payment, but we need to match it to your booking. Our training desk will confirm your seat within one working day.'
+          };
         }
-        if (order) order.status = 'FAILED';
-        if (isMySqlConnected()) {
-          await db
-            .execute("UPDATE training_payments SET status = 'FAILED' WHERE provider_order_id = ? AND status <> 'PAID'", [txnid])
-            .catch(() => undefined);
+        return { ...base, state: 'failed', reason: 'This payment session has expired. Please book again; no money was taken.' };
+      }
+
+      const setDbStatus = async (next: string) => {
+        if (!isMySqlConnected()) return;
+        await db
+          .execute("UPDATE training_payments SET status = ? WHERE provider_order_id = ? AND status <> 'PAID'", [next, txnid])
+          .catch((err) => console.warn('[PayU] Could not update payment status:', err));
+      };
+
+      if (truth.outcome === 'pending') {
+        if (dbStatus !== 'PENDING' && order?.lastOutcome !== 'pending' && regNumber) {
+          await EnquiryService.addBookingNote(
+            regNumber,
+            `PayU payment awaiting bank confirmation (TXN: ${txnid}${truth.unmappedStatus ? `, PayU status: ${truth.unmappedStatus}` : ''}). It is re-checked automatically.`
+          ).catch(() => undefined);
         }
-        const failedReg = order?.registrationNumber || udf1;
-        if (failedReg) {
-          await EnquiryService.markBookingPaymentFailed(failedReg, `${reason} (TXN: ${txnid})`).catch((err) =>
+        if (order) order.lastOutcome = 'pending';
+        await setDbStatus('PENDING');
+        return { ...base, state: 'pending', reason: learnerReason('pending') };
+      }
+
+      if (truth.outcome === 'unknown') {
+        // PayU has no record: the learner left before paying. Nothing to record yet.
+        return { ...base, state: 'failed', reason: learnerReason('unknown') };
+      }
+
+      if (truth.outcome === 'cancelled' || truth.outcome === 'failed') {
+        const reason = learnerReason(truth.outcome, truth.unmappedStatus, truth.reason);
+        if (order) {
+          order.status = 'FAILED';
+          order.lastOutcome = truth.outcome;
+        }
+        await setDbStatus(truth.outcome === 'cancelled' ? 'CANCELLED' : 'FAILED');
+        if (regNumber) {
+          const staffNote = truth.outcome === 'cancelled'
+            ? 'Cancelled by the learner on the PayU page'
+            : `Declined${truth.unmappedStatus ? ` (${truth.unmappedStatus})` : ''}${truth.reason ? `: ${truth.reason}` : ''}`;
+          await EnquiryService.markBookingPaymentFailed(regNumber, `${staffNote} (TXN: ${txnid})`).catch((err) =>
             console.warn('Could not record failed PayU payment on booking:', err)
           );
         }
-        return failed(reason);
+        return { ...base, state: truth.outcome, reason };
       }
 
-      if (toPaise(amount) !== expectedPaise) {
-        console.error(`[PayU] Amount mismatch for ${txnid}: received ${amount}, expected ${expectedPaise / 100}`);
-        return failed('The paid amount does not match the course fee. Please contact ESSOR with your transaction ID.');
+      // success
+      if (toPaise(truth.amount) !== expectedPaise) {
+        console.error(`[PayU] Amount mismatch for ${txnid}: received ${truth.amount}, expected ${expectedPaise / 100}`);
+        if (regNumber) {
+          await EnquiryService.addBookingNote(
+            regNumber,
+            `PayU reported ₹${truth.amount || '?'} for TXN ${txnid}, but the booked fee is ₹${expectedPaise / 100}. Not confirmed: check in the PayU dashboard.`
+          ).catch(() => undefined);
+        }
+        await setDbStatus('AMOUNT_MISMATCH');
+        return {
+          ...base,
+          state: 'failed',
+          reason: 'The paid amount does not match the course fee. Our training desk will contact you; please keep the reference below.'
+        };
       }
 
-      const regNumber = order?.registrationNumber || udf1 || `ESTR-${new Date().getFullYear()}-${txnid.slice(-6)}`;
-      const courseTitle = order?.courseTitle || productinfo || 'Food Safety Training';
-      const studentName = order?.studentName || firstname || 'Learner';
-      const studentEmail = order?.studentEmail || email;
-      const priceLabel = order?.priceLabel || `₹${Number(amount || 0).toLocaleString('en-IN')}`;
-
-      // The student's email is deliberately left out of the URL: it would end up in
-      // browser history, server logs and analytics (Google Tag Manager).
-      const successPath = (mailStatus: string) =>
-        `/training?${new URLSearchParams({
-          payment: 'success',
-          reg: regNumber,
-          txnid,
-          course: courseTitle,
-          amount: priceLabel,
-          mail: mailStatus
-        }).toString()}`;
-
-      if (alreadyPaid) {
-        // Duplicate callback: the booking is confirmed already; don't email the student again.
-        return { redirectPath: successPath(order?.emailStatus || 'SENT') };
-      }
+      const mihpayid = truth.mihpayid || '';
+      const studentName = order?.studentName || dbReg.student_name || signed.firstname || 'Learner';
+      const studentEmail = order?.studentEmail || dbReg.student_email || signed.email || '';
+      const reg = regNumber || `ESTR-${new Date().getFullYear()}-${txnid.slice(-6)}`;
 
       if (order) {
         order.status = 'PAID';
+        order.lastOutcome = 'success';
         order.payuMihpayId = mihpayid;
-        order.paymentMode = body.mode;
+        order.paymentMode = truth.mode;
       }
 
       if (isMySqlConnected()) {
@@ -631,7 +788,7 @@ export class TrainingService {
           );
           await connection.execute(
             "UPDATE student_registrations SET status = 'PAID' WHERE registration_number = ?",
-            [regNumber]
+            [reg]
           );
           await connection.commit();
         } catch (dbErr) {
@@ -642,38 +799,142 @@ export class TrainingService {
         }
       }
 
-      const emailResult = await EmailService.sendTrainingConfirmationEmail({
-        enquiryId: order?.enquiryId,
-        registrationNumber: regNumber,
-        studentName,
-        studentEmail,
-        studentPhone: order?.studentPhone,
-        collegeOrCompany: order?.collegeOrCompany,
-        courseTitle,
-        duration: order?.duration,
-        trainingDate: order?.trainingDate,
-        priceLabel,
-        paymentMode: 'PAYU',
-        paymentStatus: 'PAID',
-        transactionId: txnid,
-        payuMihpayId: mihpayid,
-        liveClass: await this.getLiveClass(order?.courseId || udf2)
-      });
-
-      if (order) {
-        order.emailStatus = emailResult.status;
+      let mail = 'FAILED';
+      if (studentEmail) {
+        const emailResult = await EmailService.sendTrainingConfirmationEmail({
+          enquiryId: order?.enquiryId,
+          registrationNumber: reg,
+          studentName,
+          studentEmail,
+          studentPhone: order?.studentPhone,
+          collegeOrCompany: order?.collegeOrCompany,
+          courseTitle,
+          duration: order?.duration,
+          trainingDate: order?.trainingDate,
+          priceLabel: priceLabel || '',
+          paymentMode: 'PAYU',
+          paymentStatus: 'PAID',
+          transactionId: txnid,
+          payuMihpayId: mihpayid,
+          liveClass: await this.getLiveClass(courseId)
+        });
+        mail = emailResult.status;
+        if (order) order.emailStatus = emailResult.status;
+        await EnquiryService.updateBookingMailStatus(
+          reg,
+          emailResult.status,
+          emailResult.fromAddress,
+          `PayU payment verified (${priceLabel}, TXN: ${txnid}${mihpayid ? `, PayU ID: ${mihpayid}` : ''}). Confirmation email: ${emailResult.status}.`,
+          'CONVERTED'
+        );
+      } else {
+        console.error(`[PayU] ${txnid} paid but no learner email is on record; confirm by hand.`);
       }
 
-      await EnquiryService.updateBookingMailStatus(
-        regNumber,
-        emailResult.status,
-        emailResult.fromAddress,
-        `PayU payment verified (${priceLabel}, TXN: ${txnid}${mihpayid ? `, PayU ID: ${mihpayid}` : ''}). Confirmation email: ${emailResult.status}.`,
-        'CONVERTED'
-      );
-
-      return { redirectPath: successPath(emailResult.status) };
+      return { ...base, reg, state: 'success', mail };
     });
+  }
+
+  /**
+   * Public status check for one transaction, used by the training page while a payment is
+   * pending or when the learner returns without a clear answer. Asks PayU at most every
+   * few seconds per transaction and returns no personal details.
+   */
+  static async getPayuPaymentStatus(txnid: string): Promise<PaymentStatusView> {
+    const id = (txnid || '').trim();
+    if (!/^PAYU\d{10,16}[A-Z0-9]{4}$/i.test(id)) {
+      throw Object.assign(new Error('Unknown payment reference.'), { status: 404 });
+    }
+    const cached = recentStatusChecks.get(id);
+    if (cached && Date.now() - cached.at < STATUS_CHECK_INTERVAL_MS) return cached.view;
+
+    let view: PaymentStatusView;
+    const verified = await verifyPayuTransaction(id);
+    if (verified) {
+      view = await this.applyPayuOutcome(id, verified, {});
+    } else {
+      // PayU not reachable: report what we already know.
+      view = await this.applyPayuOutcome(id, { outcome: 'unknown' }, {}, true);
+    }
+    if (!view.reg && view.state === 'failed' && /expired/.test(view.reason || '')) {
+      throw Object.assign(new Error('Unknown payment reference.'), { status: 404 });
+    }
+    recentStatusChecks.set(id, { at: Date.now(), view });
+    if (recentStatusChecks.size > 2000) {
+      const oldest = [...recentStatusChecks.entries()].sort((a, b) => a[1].at - b[1].at).slice(0, 500);
+      oldest.forEach(([k]) => recentStatusChecks.delete(k));
+    }
+    return view;
+  }
+
+  /**
+   * Background sweep: learners often pay and close the tab before PayU sends them back,
+   * or the bank answers minutes later. Every few minutes, unfinished checkouts between
+   * 15 minutes and 2 days old are checked with PayU and settled.
+   */
+  static startPayuReconciler(): void {
+    if (reconcilerTimer) return;
+    if (!process.env.PAYU_MERCHANT_KEY?.trim() || !process.env.PAYU_MERCHANT_SALT?.trim()) return;
+    if ((process.env.PAYU_RECONCILE_DISABLED || '').trim().toLowerCase() === 'true') return;
+    const everyMs = Math.max(60_000, Number(process.env.PAYU_RECONCILE_INTERVAL_MS) || 10 * 60_000);
+    reconcilerTimer = setInterval(() => {
+      this.reconcilePendingPayments().catch((err) => console.warn('[PayU] Reconcile sweep failed:', err));
+    }, everyMs);
+    reconcilerTimer.unref?.();
+  }
+
+  /** One reconcile pass; returns how many transactions were checked. */
+  static async reconcilePendingPayments(minAgeMs = 15 * 60_000): Promise<number> {
+    const now = Date.now();
+    const maxAgeMs = ORDER_RETENTION_MS;
+    const abandonAfterMs = 3 * 60 * 60_000;
+    const due = new Map<string, number>(); // txnid -> createdAt ms
+
+    for (const order of Object.values(inMemoryStudentOrders)) {
+      if (order.status !== 'PENDING_PAYMENT') continue;
+      const age = now - new Date(order.createdAt).getTime();
+      if (age >= minAgeMs && age <= maxAgeMs) due.set(order.txnid, new Date(order.createdAt).getTime());
+    }
+    if (isMySqlConnected()) {
+      try {
+        const [rows] = await db.execute<any[]>(
+          `SELECT provider_order_id, created_at FROM training_payments
+            WHERE provider = 'PAYU' AND status IN ('CREATED', 'PENDING')
+              AND created_at <= ? AND created_at >= ?
+            ORDER BY created_at ASC LIMIT 50`,
+          [new Date(now - minAgeMs), new Date(now - maxAgeMs)]
+        );
+        for (const row of rows) due.set(String(row.provider_order_id), new Date(row.created_at).getTime());
+      } catch (err) {
+        console.warn('[PayU] Could not list pending payments:', err);
+      }
+    }
+
+    let checked = 0;
+    for (const [txnid, createdAt] of [...due.entries()].slice(0, 50)) {
+      const verified = await verifyPayuTransaction(txnid);
+      if (!verified) continue; // PayU unreachable: try again next sweep
+      checked++;
+      if (verified.outcome === 'unknown') {
+        // Never reached PayU. After a few hours, close the checkout so the learner can rebook.
+        if (now - createdAt >= abandonAfterMs) {
+          await this.applyPayuOutcome(
+            txnid,
+            { outcome: 'cancelled', unmappedStatus: 'abandoned', reason: 'Checkout left before payment' },
+            {}
+          );
+          if (isMySqlConnected()) {
+            await db
+              .execute("UPDATE training_payments SET status = 'ABANDONED' WHERE provider_order_id = ? AND status <> 'PAID'", [txnid])
+              .catch(() => undefined);
+          }
+        }
+        continue;
+      }
+      await this.applyPayuOutcome(txnid, verified, {});
+    }
+    if (checked) console.log(`[PayU] Reconcile sweep checked ${checked} unfinished payment(s).`);
+    return checked;
   }
 
   static async getStudentBookings(actor: User): Promise<StudentBooking[]> {
@@ -858,9 +1119,8 @@ export class TrainingService {
     return withKeyedLock('certificate-issue', () => this.approveAndIssueLocked(sessionId, enrollmentId, actor));
   }
 
-  /** Next free ECS-CERT-<year>-NNNNN number, based on the highest number issued this year. */
-  private static async nextCertificateNumber(): Promise<string> {
-    const year = new Date().getFullYear();
+  /** Next free ECS-CERT-<year>-NNNNN number for the given year (default: this year). */
+  private static async nextCertificateNumber(year = new Date().getFullYear()): Promise<string> {
     const prefix = `ECS-CERT-${year}-`;
     const all = (await records.certificates.list()) as Certificate[];
     const highest = all.reduce((max, c) => {
@@ -1187,6 +1447,8 @@ export class TrainingService {
       courseId?: string;
       courseTitle?: string;
       completionDate?: string;
+      /** Certificate (issue) date; may be in the past. Defaults to now. */
+      issueDate?: string;
       durationHours?: number;
       sendEmail?: boolean;
     },
@@ -1210,14 +1472,31 @@ export class TrainingService {
     const courseTitle = course?.title || clean(input.courseTitle, 200);
     if (courseTitle.length < 3) throw Object.assign(new Error('Pick a course, or type the training name.'), { status: 400 });
 
-    let completion = new Date();
+    // A plain YYYY-MM-DD from a date picker is read as midday in India, so it never shifts a day.
+    const parseDay = (value: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T06:30:00.000Z` : value);
+    let issued = new Date();
+    if (input.issueDate) {
+      const parsed = parseDay(String(input.issueDate));
+      if (Number.isNaN(parsed.getTime())) throw Object.assign(new Error('Enter a valid certificate date.'), { status: 400 });
+      if (parsed.getTime() > Date.now() + 36 * 3600_000) {
+        throw Object.assign(new Error('The certificate date cannot be in the future.'), { status: 400 });
+      }
+      if (parsed.getFullYear() < 2015) throw Object.assign(new Error('The certificate date is too far in the past.'), { status: 400 });
+      issued = parsed;
+    }
+    const backDated = issued.getTime() < Date.now() - 36 * 3600_000;
+
+    let completion = new Date(issued.getTime());
     if (input.completionDate) {
-      const parsed = new Date(input.completionDate);
+      const parsed = parseDay(String(input.completionDate));
       if (Number.isNaN(parsed.getTime())) throw Object.assign(new Error('Enter a valid completion date.'), { status: 400 });
       if (parsed.getTime() > Date.now() + 36 * 3600_000) {
         throw Object.assign(new Error('The completion date cannot be in the future.'), { status: 400 });
       }
       completion = parsed;
+    }
+    if (completion.getTime() > issued.getTime() + 36 * 3600_000) {
+      throw Object.assign(new Error('The completion date cannot be after the certificate date.'), { status: 400 });
     }
     const hoursInput = Number(input.durationHours);
     const durationHours =
@@ -1241,7 +1520,7 @@ export class TrainingService {
       const organizationName = clean(input.organizationName, 160);
       const certificate: Certificate = {
         id: `cert-${randomUUID()}`,
-        certificateNumber: await this.nextCertificateNumber(),
+        certificateNumber: await this.nextCertificateNumber(issued.getFullYear()),
         verificationToken: randomUUID(),
         participantId: users[0]?.id || `ext-${randomUUID()}`,
         participantName,
@@ -1252,7 +1531,8 @@ export class TrainingService {
         sessionId: `instant-${randomUUID()}`,
         completionDate: completion.toISOString(),
         durationHours,
-        issueDate: now,
+        // createdAt keeps the real time it was made; issueDate is the date printed on it.
+        issueDate: issued.toISOString(),
         issuedByName: signatory.name,
         issuedByRole: signatory.title,
         status: 'ISSUED',
@@ -1266,7 +1546,8 @@ export class TrainingService {
         'ISSUE_CERTIFICATE',
         'CERTIFICATE',
         certificate.id,
-        `Instant certificate ${certificate.certificateNumber} issued to ${participantName} for "${courseTitle}"`
+        `Instant certificate ${certificate.certificateNumber} issued to ${participantName} for "${courseTitle}"` +
+          (backDated ? ` (dated ${certificate.issueDate.slice(0, 10)}, created ${now.slice(0, 10)})` : '')
       );
 
       let emailStatus: string | undefined;

@@ -13,6 +13,7 @@ import { apiRateLimit } from './middlewares/rateLimit.middleware';
 import { securityHeaders } from './middlewares/security.middleware';
 import { runMigrations } from './db/migrate';
 import { checkAuthConfiguration } from './services/auth.service';
+import { TrainingService } from './services/training.service';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -152,6 +153,8 @@ async function startServer() {
     );
     console.log(`[Environment] ${config.env}`);
     console.log('====================================================');
+    // Settle PayU checkouts the learner never came back from (tab closed, bank slow).
+    TrainingService.startPayuReconciler();
   });
 }
 

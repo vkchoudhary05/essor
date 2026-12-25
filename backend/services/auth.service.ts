@@ -188,13 +188,73 @@ export async function authenticateToken(token: string): Promise<User | undefined
 
 /* ------------------------------------------------------------------------------------------------
  * Forgot password: a 6-digit code sent by email.
- * Codes live in memory only as an HMAC (never the code itself), expire after 10 minutes, allow
- * 5 wrong tries and can be re-sent once a minute. A server restart simply invalidates them.
+ * Only an HMAC of the code is stored (never the code itself), in MySQL when connected so a
+ * server restart does not break a code the learner already has (in memory otherwise). Codes
+ * expire after 10 minutes, allow 5 tries in total and can be re-sent once a minute.
  * ---------------------------------------------------------------------------------------------- */
 const RESET_CODE_MINUTES = 10;
 const RESET_MAX_ATTEMPTS = 5;
 const RESET_RESEND_MS = 60_000;
-const resetCodes = new Map<string, { codeHash: string; expiresAt: number; attempts: number; sentAt: number }>();
+/** Shortest time a "send me a code" reply takes, whatever happened (see requestPasswordReset). */
+const RESET_MIN_RESPONSE_MS = 1_500;
+type ResetEntry = { codeHash: string; expiresAt: number; attempts: number; sentAt: number };
+const memoryResetCodes = new Map<string, ResetEntry>();
+
+/** Where reset codes are kept: MySQL when connected (survives restarts), memory otherwise. */
+const resetCodes = {
+  async get(email: string): Promise<ResetEntry | undefined> {
+    if (isMySqlConnected()) {
+      const [rows] = await db.execute<any[]>(
+        'SELECT code_hash, expires_at, attempts, sent_at FROM password_reset_codes WHERE email = ?',
+        [email]
+      );
+      const r = rows[0];
+      return r ? { codeHash: r.code_hash, expiresAt: Number(r.expires_at), attempts: Number(r.attempts), sentAt: Number(r.sent_at) } : undefined;
+    }
+    return memoryResetCodes.get(email);
+  },
+  async set(email: string, entry: ResetEntry): Promise<void> {
+    if (isMySqlConnected()) {
+      await db.execute(
+        `INSERT INTO password_reset_codes (email, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at), attempts = VALUES(attempts), sent_at = VALUES(sent_at)`,
+        [email, entry.codeHash, entry.expiresAt, entry.attempts, entry.sentAt]
+      );
+      return;
+    }
+    memoryResetCodes.set(email, entry);
+  },
+  /** Uses up one try before the code is compared, so parallel guesses cannot exceed the limit. */
+  async takeAttempt(email: string): Promise<ResetEntry | undefined> {
+    if (isMySqlConnected()) {
+      const [result] = await db.execute<any>(
+        'UPDATE password_reset_codes SET attempts = attempts + 1 WHERE email = ? AND attempts < ? AND expires_at > ?',
+        [email, RESET_MAX_ATTEMPTS, Date.now()]
+      );
+      if (!result?.affectedRows) return undefined;
+      return this.get(email);
+    }
+    const entry = memoryResetCodes.get(email);
+    if (!entry || entry.expiresAt <= Date.now() || entry.attempts >= RESET_MAX_ATTEMPTS) return undefined;
+    entry.attempts += 1;
+    return entry;
+  },
+  async delete(email: string): Promise<void> {
+    if (isMySqlConnected()) {
+      await db.execute('DELETE FROM password_reset_codes WHERE email = ?', [email]);
+      return;
+    }
+    memoryResetCodes.delete(email);
+  },
+  async purgeExpired(): Promise<void> {
+    const now = Date.now();
+    if (isMySqlConnected()) {
+      await db.execute('DELETE FROM password_reset_codes WHERE expires_at <= ?', [now]);
+      return;
+    }
+    for (const [email, entry] of memoryResetCodes) if (entry.expiresAt <= now) memoryResetCodes.delete(email);
+  }
+};
 
 const hashResetCode = (email: string, code: string): string =>
   createHmac('sha256', getJwtSecret()).update(`password-reset:${email}:${code}`).digest('hex');
@@ -225,8 +285,7 @@ async function storeNewPasswordHash(email: string, passwordHash: string): Promis
 
 // Drop expired codes now and then so the map stays small.
 setInterval(() => {
-  const now = Date.now();
-  for (const [email, entry] of resetCodes) if (entry.expiresAt <= now) resetCodes.delete(email);
+  resetCodes.purgeExpired().catch(() => undefined);
 }, 5 * 60_000).unref();
 
 async function hasInitializedCredentials(): Promise<boolean> {
@@ -683,27 +742,49 @@ export class AuthService {
    */
   static async requestPasswordReset(emailInput: string): Promise<void> {
     const email = emailInput.trim().toLowerCase();
-    const existing = resetCodes.get(email);
-    if (existing && Date.now() - existing.sentAt < RESET_RESEND_MS) return; // one code per minute
+    const startedAt = Date.now();
+    // Every answer takes at least this long, so its timing does not reveal whether the account exists.
+    const evenOut = async () => {
+      const wait = RESET_MIN_RESPONSE_MS + randomInt(0, 400) - (Date.now() - startedAt);
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    };
+
+    const existing = await resetCodes.get(email);
+    if (existing && Date.now() - existing.sentAt < RESET_RESEND_MS) return evenOut(); // one code per minute
 
     const user = await findUserByEmail(email);
-    if (!user || !user.isActive || !(await hasActiveCredential(email))) return;
+    if (!user || !user.isActive || !(await hasActiveCredential(email))) return evenOut();
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    resetCodes.set(email, {
+    await resetCodes.set(email, {
       codeHash: hashResetCode(email, code),
       expiresAt: Date.now() + RESET_CODE_MINUTES * 60_000,
       attempts: 0,
       sentAt: Date.now()
     });
-    // Not awaited: the reply takes the same time whether or not the account exists.
-    void EmailService.sendPasswordResetCode({
-      to: user.email,
-      name: user.name,
-      code,
-      minutes: RESET_CODE_MINUTES,
-      category: mailCategoryFor(user)
-    }).catch((error) => console.error('[Auth] Could not send password reset code:', error));
+    // Awaited: Hostinger may pause the app as soon as the reply is sent, and an email still
+    // being sent in the background would then be lost. A slow mail server is cut off after a while.
+    try {
+      const result = await Promise.race([
+        EmailService.sendPasswordResetCode({
+          to: user.email,
+          name: user.name,
+          code,
+          minutes: RESET_CODE_MINUTES,
+          category: mailCategoryFor(user)
+        }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('SMTP timed out')), 20_000))
+      ]);
+      if (result?.status !== 'SENT') {
+        console.error(`[Auth] Password reset code not delivered (${result?.status}${result?.error ? `: ${result.error}` : ''}).`);
+        // Let the learner ask again at once instead of waiting out the resend timer.
+        await resetCodes.delete(email).catch(() => undefined);
+      }
+    } catch (error) {
+      console.error('[Auth] Could not send password reset code:', error);
+      await resetCodes.delete(email).catch(() => undefined);
+    }
+    return evenOut();
   }
 
   /** Step 2 of "Forgot password": checks the code and sets the new password. */
@@ -712,18 +793,17 @@ export class AuthService {
     const code = codeInput.replace(/\s+/g, '');
     const invalid = () => Object.assign(new Error('This code is not valid or has expired. Please request a new code.'), { status: 400 });
 
-    const entry = resetCodes.get(email);
-    if (!entry || entry.expiresAt <= Date.now() || entry.attempts >= RESET_MAX_ATTEMPTS) {
-      resetCodes.delete(email);
+    const entry = await resetCodes.takeAttempt(email);
+    if (!entry) {
+      await resetCodes.delete(email);
       throw invalid();
     }
     const expected = Buffer.from(entry.codeHash, 'hex');
     const actual = Buffer.from(hashResetCode(email, code), 'hex');
     if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, actual)) {
-      entry.attempts += 1;
       const left = RESET_MAX_ATTEMPTS - entry.attempts;
       if (left <= 0) {
-        resetCodes.delete(email);
+        await resetCodes.delete(email);
         throw invalid();
       }
       throw Object.assign(new Error(`That code is not correct. ${left} ${left === 1 ? 'try' : 'tries'} left.`), { status: 400 });
@@ -733,12 +813,12 @@ export class AuthService {
     const passwordHash = await hashPassword(newPassword);
     const user = await findUserByEmail(email);
     if (!user || !user.isActive) {
-      resetCodes.delete(email);
+      await resetCodes.delete(email);
       throw invalid();
     }
 
     await storeNewPasswordHash(email, passwordHash);
-    resetCodes.delete(email);
+    await resetCodes.delete(email);
     user.passwordChangedAt = new Date().toISOString();
     await records.users.save(user, { organizationId: user.organizationId, email: user.email, status: user.role });
     await AuditLogService.log(user, 'PASSWORD_RESET', 'USER', user.id, 'Password reset with an emailed code');

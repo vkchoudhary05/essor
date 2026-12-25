@@ -155,3 +155,30 @@ export const passwordResetConfirmLimit = createRateLimiter({
   countOnlyFailures: true,
   message: 'Too many wrong codes from your network. Please wait a few minutes and try again.'
 });
+
+/**
+ * Public forms that create records and send email (enquiries, call-backs, bookings):
+ * enough for an office sharing one connection, too few for a spam script.
+ */
+export const publicFormLimit = createRateLimiter({
+  name: 'public-form',
+  windowMs: () => 15 * 60_000,
+  limit: () => numberFromEnv('PUBLIC_FORM_MAX', 30),
+  message: 'Too many submissions from your network. Please wait a few minutes and try again.'
+});
+
+/** The public AI advisor (each question costs an AI call). */
+export const aiQueryLimit = createRateLimiter({
+  name: 'ai-query',
+  windowMs: () => 10 * 60_000,
+  limit: () => numberFromEnv('AI_QUERY_MAX', 40),
+  message: 'You have asked a lot of questions in a short time. Please wait a few minutes.'
+});
+
+/** Payment status checks (each one may call PayU). The training page polls every 10 s. */
+export const paymentStatusLimit = createRateLimiter({
+  name: 'payment-status',
+  windowMs: () => 60_000,
+  limit: () => numberFromEnv('PAYMENT_STATUS_MAX', 30),
+  message: 'Too many payment checks. Please wait a moment.'
+});

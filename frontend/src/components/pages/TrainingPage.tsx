@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Award, BookOpen, Calendar, CheckCircle2, ChevronRight, Clock3, GraduationCap, LayoutGrid, Mail, MessageCircle, Search, ShieldCheck, Table2, Timer, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Award, BookOpen, Calendar, CheckCircle2, ChevronRight, Clock3, GraduationCap, LayoutGrid, Loader2, Mail, MessageCircle, Search, ShieldCheck, Table2, Timer, X } from 'lucide-react';
 import { BackendApiService } from '../../services/api';
 import { CopyButton } from '../common/CopyButton';
 import { motion } from 'motion/react';
@@ -115,7 +115,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
   const [guidanceOpen, setGuidanceOpen] = useState(false);
   const [countdown, setCountdown] = useState<string>(() => formatOfferCountdown());
   const [paymentBanner, setPaymentBanner] = useState<{
-    status: 'success' | 'failed';
+    status: 'success' | 'failed' | 'cancelled' | 'pending';
     reg?: string;
     txnid?: string;
     course?: string;
@@ -123,6 +123,8 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
     amount?: string;
     mail?: string;
     reason?: string;
+    /** Pending only: stopped re-checking after a few minutes. */
+    gaveUp?: boolean;
   } | null>(null);
   const catalogueRef = useRef<HTMLElement>(null);
   const isSignedIn = !!BackendApiService.getToken();
@@ -143,7 +145,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const payment = params.get('payment');
-    if (payment === 'success' || payment === 'failed') {
+    if (payment === 'success' || payment === 'failed' || payment === 'cancelled' || payment === 'pending') {
       setPaymentBanner({
         status: payment,
         reg: params.get('reg') || undefined,
@@ -157,6 +159,40 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
+
+  // While the bank has not answered, keep asking the server (which asks PayU) every 10 s
+  // for up to 5 minutes, then tell the learner we will email them; never ask them to pay twice.
+  const pendingTxnid = paymentBanner?.status === 'pending' && !paymentBanner.gaveUp ? paymentBanner.txnid : undefined;
+  useEffect(() => {
+    if (!pendingTxnid) return;
+    let cancelled = false;
+    let tries = 0;
+    let timer: number | undefined;
+    const check = async () => {
+      tries += 1;
+      try {
+        const result = await BackendApiService.getPayuPaymentStatus(pendingTxnid);
+        if (cancelled) return;
+        if (result.state !== 'pending') {
+          setPaymentBanner((prev) => ({ ...(prev || {}), ...result, status: result.state, gaveUp: false }));
+          return;
+        }
+      } catch {
+        // Network blip or unknown reference: keep the pending message and try again.
+      }
+      if (cancelled) return;
+      if (tries >= 30) {
+        setPaymentBanner((prev) => (prev ? { ...prev, gaveUp: true } : prev));
+        return;
+      }
+      timer = window.setTimeout(check, 10_000);
+    };
+    timer = window.setTimeout(check, 2_000);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [pendingTxnid]);
 
   const orderedCourses = useMemo(
     () => [...courses].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)),
@@ -262,16 +298,97 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                 </button>
               </div>
             </div>
+          ) : paymentBanner.status === 'pending' ? (
+            <div role="status" aria-live="polite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-950 shadow-xs sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  {paymentBanner.gaveUp
+                    ? <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+                    : <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-sky-700" />}
+                  <div className="min-w-0">
+                    <p className="text-base font-black">
+                      {paymentBanner.gaveUp ? 'Waiting for your bank' : 'Confirming your payment…'}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed">
+                      {paymentBanner.gaveUp
+                        ? 'Your bank is taking longer than usual. We will email your booking confirmation as soon as it confirms. If it fails, any money taken is returned by your bank automatically.'
+                        : paymentBanner.reason || 'Your bank has not confirmed the payment yet. This usually takes under a minute.'}
+                    </p>
+                    <p className="mt-1.5 text-sm font-bold">Please do not pay again for this booking.</p>
+                    {paymentBanner.txnid && (
+                      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span>Reference:</span>
+                        <span className="font-mono font-bold break-all">{paymentBanner.txnid}</span>
+                        <CopyButton text={paymentBanner.txnid} label="Copy payment reference" />
+                      </p>
+                    )}
+                    {paymentBanner.gaveUp && paymentBanner.txnid && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentBanner((prev) => (prev ? { ...prev, gaveUp: false } : prev))}
+                        className={`mt-3 ${BLUE_BUTTON} px-5`}
+                      >
+                        Check again <ArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentBanner(null)}
+                  aria-label="Dismiss payment status"
+                  className="rounded-lg p-1.5 text-sky-900 hover:bg-sky-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : paymentBanner.status === 'cancelled' ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 shadow-xs sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <div className="min-w-0">
+                    <p className="text-base font-black">Payment cancelled · Seat not booked</p>
+                    <p className="mt-1 text-sm leading-relaxed">
+                      {paymentBanner.reason || 'You cancelled the payment, so no money was taken.'} Your seat is not booked yet; you can try again any time.
+                    </p>
+                    {paymentBanner.txnid && (
+                      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span>Reference:</span>
+                        <span className="font-mono font-bold break-all">{paymentBanner.txnid}</span>
+                        <CopyButton text={paymentBanner.txnid} label="Copy payment reference" />
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => catalogueRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                      className={`mt-3 ${BLUE_BUTTON} px-5`}
+                    >
+                      Book again <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentBanner(null)}
+                  aria-label="Dismiss payment cancelled message"
+                  className="rounded-lg p-1.5 text-amber-900 hover:bg-amber-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900 shadow-xs">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
                   <div>
-                    <p className="text-base font-black">Payment not completed</p>
+                    <p className="text-base font-black">Payment not completed · Seat not booked</p>
                     <p className="mt-1 text-sm leading-relaxed">
-                      {paymentBanner.reason || 'Your payment was cancelled or declined.'}{' '}
-                      No money is taken for a failed payment. If your account was debited, it is refunded automatically by your bank, or email training@essorcompliance.com with the reference below.
+                      {paymentBanner.reason || 'Your payment was declined, so no money was taken.'}{' '}
+                      If money did leave your account, your bank returns it automatically (usually within 5–7 working days). Questions? Email training@essorcompliance.com with the reference below.
                     </p>
                     {paymentBanner.txnid && (
                       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">

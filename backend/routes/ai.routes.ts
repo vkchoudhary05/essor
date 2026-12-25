@@ -1,4 +1,8 @@
 import { Router, Request, Response } from 'express';
+import { aiQueryLimit } from '../middlewares/rateLimit.middleware';
+
+/** Conversation ids are server-made UUIDs; anything else is refused (no guessable ids like "1"). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { askFoodSafetyAdvisor } from '../services/ai.service';
 import { getChatMessages, saveChatMessage } from '../services/chat.service';
 import { randomUUID } from 'crypto';
@@ -6,14 +10,14 @@ import { randomUUID } from 'crypto';
 export const aiRouter = Router();
 
 // POST /api/ai/query
-aiRouter.post('/query', async (req: Request, res: Response) => {
+aiRouter.post('/query', aiQueryLimit, async (req: Request, res: Response) => {
   try {
     const { query, conversationId: requestedConversationId, visitorName, intent } = req.body;
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
       return res.status(400).json({ error: 'Query parameter is required' });
     }
 
-    const conversationId = typeof requestedConversationId === 'string' && requestedConversationId.trim()
+    const conversationId = typeof requestedConversationId === 'string' && UUID_RE.test(requestedConversationId.trim())
       ? requestedConversationId.trim()
       : randomUUID();
     const cleanedName = typeof visitorName === 'string' ? visitorName.trim().slice(0, 80) : undefined;
@@ -49,6 +53,9 @@ aiRouter.post('/query', async (req: Request, res: Response) => {
 
 // Retrieve a single visitor's saved conversation for this browser session.
 aiRouter.get('/conversations/:conversationId', async (req: Request, res: Response) => {
+  if (!UUID_RE.test(req.params.conversationId || '')) {
+    return res.status(404).json({ error: 'Conversation not found' });
+  }
   try {
     const messages = await getChatMessages(req.params.conversationId);
     return res.json({ success: true, messages });

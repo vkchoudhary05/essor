@@ -3,6 +3,19 @@ import { AuthenticatedRequest } from '../types';
 import { TrainingService } from '../services/training.service';
 import { getActor } from '../middlewares/auth.middleware';
 
+/**
+ * Where the learner's browser goes after PayU. PayU returns to the API (api.essorcompliance.com),
+ * which has no pages, so a bare "/training" would show "Cannot GET /training". Send them to the
+ * website: PUBLIC_SITE_URL, else the www twin of an api. host, else this same host (local runs).
+ */
+function siteUrlFor(req: AuthenticatedRequest, path: string): string {
+  const configured = process.env.PUBLIC_SITE_URL?.trim().replace(/\/$/, '');
+  if (configured && /^https?:\/\//.test(configured)) return `${configured}${path}`;
+  const host = (req.get('host') || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '');
+  if (host.startsWith('api.')) return `https://www.${host.slice(4)}${path}`;
+  return path;
+}
+
 export class TrainingController {
   static async getAllSessions(req: AuthenticatedRequest, res: Response): Promise<void> {
     const list = await TrainingService.getAllSessions(getActor(req));
@@ -78,10 +91,27 @@ export class TrainingController {
     try {
       const payload = { ...(req.query as Record<string, string>), ...(req.body as Record<string, string>) };
       const { redirectPath } = await TrainingService.handlePayuCallback(payload);
-      res.redirect(303, redirectPath);
+      res.redirect(303, siteUrlFor(req, redirectPath));
     } catch (err: any) {
-      const reason = err?.message || 'Unable to verify PayU payment callback';
-      res.redirect(303, `/training?payment=failed&reason=${encodeURIComponent(reason)}`);
+      // Internal errors are logged, not shown: the learner gets a safe message and their reference.
+      console.error('[PayU] Callback handling failed:', err);
+      const txnid = typeof req.body?.txnid === 'string' ? req.body.txnid : typeof req.query?.txnid === 'string' ? req.query.txnid : '';
+      const params = new URLSearchParams({
+        payment: 'pending',
+        reason: 'We could not confirm your payment just now. This page will keep checking; no need to pay again.'
+      });
+      if (/^[A-Za-z0-9_-]{6,64}$/.test(txnid)) params.set('txnid', txnid);
+      res.redirect(303, siteUrlFor(req, `/training?${params.toString()}`));
+    }
+  }
+
+  /** Public: current state of one PayU payment (re-checked with PayU). */
+  static async getPayuPaymentStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      res.set('Cache-Control', 'no-store');
+      res.json(await TrainingService.getPayuPaymentStatus(String(req.params.txnid || '')));
+    } catch (err: any) {
+      res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not check the payment right now.' });
     }
   }
 

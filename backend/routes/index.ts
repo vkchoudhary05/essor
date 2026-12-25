@@ -13,6 +13,7 @@ import { certificateRouter } from './certificate.routes';
 import { serviceRouter, courseRouter } from './catalog.routes';
 import { cmsRouter } from './cms.routes';
 import { auditLogRouter } from './auditLog.routes';
+import { brochureRouter } from './brochure.routes';
 import { aiRouter } from './ai.routes';
 import { dbRouter } from './db.routes';
 import { guidanceRouter } from './guidance.routes';
@@ -38,6 +39,7 @@ apiRouter.get('/health', (_req: Request, res: Response) => {
 
 // 2. Sub-domain modular routes
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/brochure', brochureRouter);
 apiRouter.use('/stats', statsRouter);
 apiRouter.use('/enquiries', enquiryRouter);
 apiRouter.use('/organizations', organizationRouter);

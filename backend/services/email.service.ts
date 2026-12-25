@@ -747,6 +747,60 @@ export class EmailService {
     });
   }
 
+  /** The brochure link for a visitor who filled in the brochure form. */
+  static async sendBrochureEmail(input: { to: string; name: string; downloadUrl: string; days: number }): Promise<SendEnquiryEmailResult> {
+    const mailbox = this.getMailboxConfig('BUSINESS').notifyAddress;
+    const html = brandedEmail({
+      preheader: 'Your copy of the ESSOR Compliance Solutions company brochure.',
+      kicker: 'Company brochure',
+      title: 'Here is your ESSOR brochure',
+      mailbox,
+      body: `
+        <p style="margin:0 0 12px;">Hello ${escapeHtml(input.name || 'there')},</p>
+        <p style="margin:0;">Thank you for your interest in ESSOR Compliance Solutions. Our brochure covers our food safety consulting, certification readiness (FSSAI, HACCP, ISO 22000, FSSC 22000, BRCGS and more), audits and training.</p>
+        ${emailButton('Download the brochure (PDF)', input.downloadUrl)}
+        <p style="margin:0;font-size:13px;color:#64748b;">This link works for ${input.days} days. Want to talk about your plant or certification? Just reply to this email.</p>
+      `
+    });
+    const text =
+      `Hello ${input.name || 'there'},\n\nThank you for your interest in ESSOR Compliance Solutions.\n` +
+      `Download our company brochure (link valid for ${input.days} days):\n${input.downloadUrl}\n\n` +
+      `Want to talk about your plant or certification? Reply to this email.\n\nESSOR Compliance Solutions (${mailbox})`;
+    return this.deliverStudentMail({
+      to: input.to,
+      subject: 'Your ESSOR Compliance Solutions brochure',
+      html,
+      text,
+      referenceNumber: 'BROCHURE',
+      category: 'BUSINESS'
+    });
+  }
+
+  /** Tells the business desk that someone downloaded the brochure (a warm lead). */
+  static async sendBrochureLeadNotice(input: { name: string; email: string; phone?: string; company?: string; source: string; reference: string }): Promise<SendEnquiryEmailResult> {
+    const mailbox = this.getMailboxConfig('BUSINESS').notifyAddress;
+    const rows = [['Name', input.name], ['Email', input.email], ['Phone', input.phone || '-'], ['Company', input.company || '-'], ['From', input.source], ['Reference', input.reference]]
+      .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#64748b;">${escapeHtml(k)}</td><td style="padding:4px 0;font-weight:700;">${escapeHtml(v)}</td></tr>`)
+      .join('');
+    const html = brandedEmail({
+      preheader: `${input.name} downloaded the company brochure.`,
+      kicker: 'New lead',
+      title: 'Brochure downloaded',
+      mailbox,
+      body: `<p style="margin:0 0 12px;">Someone downloaded the company brochure from the website. A quick follow-up call works well.</p><table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;">${rows}</table>`
+    });
+    const text = `Brochure downloaded\n\nName: ${input.name}\nEmail: ${input.email}\nPhone: ${input.phone || '-'}\nCompany: ${input.company || '-'}\nFrom: ${input.source}\nReference: ${input.reference}`;
+    return this.deliverStudentMail({
+      to: mailbox,
+      subject: `[Brochure lead] ${input.name}${input.company ? ` · ${input.company}` : ''}`,
+      html,
+      text,
+      referenceNumber: input.reference,
+      category: 'BUSINESS',
+      replyTo: input.email
+    });
+  }
+
   /** Lets the account owner know the password was changed (so an unexpected change gets noticed). */
   static async sendPasswordChangedEmail(input: { to: string; name: string; category: EnquiryCategory }): Promise<SendEnquiryEmailResult> {
     const mailbox = this.getMailboxConfig(input.category).notifyAddress;

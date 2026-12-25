@@ -9,6 +9,7 @@ import { TrainingSection } from '../home/TrainingSection';
 import { GoogleReviewsSection } from '../home/GoogleReviewsSection';
 import { CtaBanner } from '../home/CtaBanner';
 import { CertificateModal } from '../common/CertificateModal';
+import { BrochureBand, BrochurePrompt } from '../home/BrochureCta';
 
 interface HomePageProps {
   cms: CMSContent;
@@ -60,6 +61,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         onOpenEnquiry={onOpenEnquiry} 
       />
 
+      {/* Company brochure: visitors enter their email and the brochure is emailed to them */}
+      <BrochureBand />
+
       {/* Google reviews: live review cards when the Places API key works, otherwise Google's map card with our rating */}
       <GoogleReviewsSection />
 
@@ -72,6 +76,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         onNavigate={onNavigate} 
         onOpenEnquiry={onOpenEnquiry} 
       />
+
+      {/* Small card at the bottom after a few seconds, once per visit; it never covers the page */}
+      <BrochurePrompt />
 
       {/* Interactive Full-Screen Certificate Sample Modal */}
       <CertificateModal 

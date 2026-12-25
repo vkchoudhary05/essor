@@ -12,7 +12,19 @@ interface InstantCertificateModalProps {
 }
 
 const OTHER_COURSE = '__other__';
-const today = () => new Date().toISOString().slice(0, 10);
+/** Local date as YYYY-MM-DD (not UTC, so it is right in India after midnight). */
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => ymd(new Date());
+/** Training is completed 3 days before the certificate date (the verify page shows it the same way). */
+const COMPLETION_DAYS_BEFORE = 3;
+const daysBefore = (value: string, days: number) => {
+  const [y, m, d] = value.split('-').map(Number);
+  return ymd(new Date(y, m - 1, d - days));
+};
+const niceDate = (value: string) => {
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+};
 
 /**
  * Instant certificate: the admin types a name and picks a course; the certificate is issued
@@ -23,7 +35,7 @@ export const InstantCertificateModal: React.FC<InstantCertificateModalProps> = (
   const [name, setName] = useState('');
   const [courseId, setCourseId] = useState('');
   const [customTitle, setCustomTitle] = useState('');
-  const [completionDate, setCompletionDate] = useState(today());
+  const [certDate, setCertDate] = useState(today());
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,7 +81,8 @@ export const InstantCertificateModal: React.FC<InstantCertificateModalProps> = (
         organizationName: company.trim() || undefined,
         courseId: courseId === OTHER_COURSE ? undefined : courseId,
         courseTitle: courseId === OTHER_COURSE ? customTitle.trim() : undefined,
-        completionDate: completionDate || undefined
+        issueDate: certDate || undefined,
+        completionDate: certDate ? daysBefore(certDate, COMPLETION_DAYS_BEFORE) : undefined
       });
       setResult(res);
       onIssued(res.certificate);
@@ -203,8 +216,16 @@ export const InstantCertificateModal: React.FC<InstantCertificateModalProps> = (
               </div>
             )}
             <div>
-              <label className="block font-semibold text-neutral-700 mb-1">Completion date</label>
-              <input type="date" className={field} value={completionDate} max={today()} onChange={(e) => setCompletionDate(e.target.value)} />
+              <label htmlFor="instant-cert-date" className="block font-semibold text-neutral-700 mb-1">Certificate date (issue date)</label>
+              <input id="instant-cert-date" type="date" className={field} value={certDate} min="2015-01-01" max={today()} onChange={(e) => setCertDate(e.target.value)} />
+              {certDate && (
+                <p className="mt-1 text-xs text-neutral-500">
+                  Completion date will show as <strong className="text-neutral-700">{niceDate(daysBefore(certDate, COMPLETION_DAYS_BEFORE))}</strong>.
+                  {certDate < today() && (
+                    <span className="ml-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800">Back-dated</span>
+                  )}
+                </p>
+              )}
             </div>
             <details className="rounded-lg border border-neutral-200 p-3">
               <summary className="cursor-pointer font-semibold text-neutral-700">Optional: email and company</summary>

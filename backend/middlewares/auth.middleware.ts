@@ -27,7 +27,9 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
     req.path.startsWith('/ai/') ||
     req.path.startsWith('/guidance/') ||
     req.path === '/training/registrations/order' ||
-    req.path.startsWith('/training/payu/');
+    req.path.startsWith('/training/payu/') ||
+    req.path === '/brochure/request' ||
+    req.path === '/brochure/download';
   if (publicRequest) { next(); return; }
   const token = req.header('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) { res.status(401).json({ success: false, error: 'Authentication is required' }); return; }

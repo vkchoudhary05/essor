@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { publicFormLimit } from '../middlewares/rateLimit.middleware';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { db, isMySqlConnected } from '../config/database';
 import { EnquiryService } from '../services/enquiry.service';
@@ -14,6 +15,7 @@ const inMemoryCompanyOrders: Record<string, { id: string; referenceNumber: strin
 
 guidanceRouter.post(
   '/student',
+  publicFormLimit,
   asyncHandler(async (req: Request, res: Response) => {
     const {
       name,
@@ -104,6 +106,7 @@ guidanceRouter.post(
 // Free discovery consultation for a company before a proposal or audit is scoped.
 guidanceRouter.post(
   '/audit-request',
+  publicFormLimit,
   asyncHandler(async (req: Request, res: Response) => {
     const {
       contactName,
@@ -207,6 +210,7 @@ guidanceRouter.post(
 
 guidanceRouter.post(
   '/company/order',
+  publicFormLimit,
   asyncHandler(async (req: Request, res: Response) => {
     const { contactName, companyName, email, phone, industry, facilityLocation, targetStandard, message } = req.body || {};
     if (!escape(contactName) || !escape(companyName) || !validEmail(email) || !escape(phone) || !escape(message)) {
@@ -308,6 +312,7 @@ guidanceRouter.post(
 
 guidanceRouter.post(
   '/company/verify-payment',
+  publicFormLimit,
   asyncHandler(async (req: Request, res: Response) => {
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
     const secret = process.env.RAZORPAY_KEY_SECRET;

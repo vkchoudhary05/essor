@@ -1,16 +1,18 @@
 import { Router } from 'express';
+import { paymentStatusLimit, publicFormLimit } from '../middlewares/rateLimit.middleware';
 import { TrainingController } from '../controllers/training.controller';
 import { requireRoles, roleGroups } from '../middlewares/authorization.middleware';
 import { asyncHandler } from './async-handler';
 
 export const trainingRouter = Router();
 
-trainingRouter.post('/registrations/order', asyncHandler(TrainingController.createStudentRegistrationOrder));
+trainingRouter.post('/registrations/order', publicFormLimit, asyncHandler(TrainingController.createStudentRegistrationOrder));
 trainingRouter.post('/payu/callback', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.post('/payu/success', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.post('/payu/failure', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.get('/payu/success', asyncHandler(TrainingController.handlePayuCallback));
 trainingRouter.get('/payu/failure', asyncHandler(TrainingController.handlePayuCallback));
+trainingRouter.get('/payu/status/:txnid', paymentStatusLimit, asyncHandler(TrainingController.getPayuPaymentStatus));
 trainingRouter.get('/my-bookings', asyncHandler(TrainingController.getMyBookings));
 trainingRouter.get('/admin/bookings', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.listAdminBookings));
 trainingRouter.put('/admin/courses/:courseId/live-class', requireRoles(...roleGroups.OPERATIONS), asyncHandler(TrainingController.saveLiveClass));

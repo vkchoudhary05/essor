@@ -345,6 +345,19 @@ export class BackendApiService {
     });
   }
 
+  /** Current state of a PayU payment; the server re-checks it with PayU. */
+  static async getPayuPaymentStatus(txnid: string): Promise<{
+    state: 'success' | 'cancelled' | 'failed' | 'pending';
+    txnid?: string;
+    reg?: string;
+    course?: string;
+    amount?: string;
+    mail?: string;
+    reason?: string;
+  }> {
+    return fetchJSON(`${API_BASE}/training/payu/status/${encodeURIComponent(txnid)}`);
+  }
+
   /** Admin training desk: every booking, plus the Zoom class saved for each course. */
   static async getAdminTrainingBookings(): Promise<{ bookings: AdminTrainingBooking[]; liveClasses: Record<string, LiveClassInfo> }> {
     return fetchJSON(`${API_BASE}/training/admin/bookings`);
@@ -378,6 +391,7 @@ export class BackendApiService {
     courseId?: string;
     courseTitle?: string;
     completionDate?: string;
+    issueDate?: string;
     durationHours?: number;
     sendEmail?: boolean;
   }): Promise<{ certificate: Certificate; alreadyIssued: boolean; emailStatus?: string }> {
@@ -441,6 +455,14 @@ export class BackendApiService {
     emailFrom?: string;
   }> {
     return fetchJSON(`${API_BASE}/enquiries`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  /** Company brochure: emailed to the visitor (the link comes back only if the email failed). */
+  static async requestBrochure(payload: { email: string; name?: string; phone?: string; company?: string; consent: boolean; source?: string }) {
+    return fetchJSON<{ emailed: boolean; alreadySent?: boolean; downloadUrl?: string; sizeMb: number }>(`${API_BASE}/brochure/request`, {
       method: 'POST',
       body: JSON.stringify(payload)
     });
