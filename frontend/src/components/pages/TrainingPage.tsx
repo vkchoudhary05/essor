@@ -10,11 +10,8 @@ import { CertificationBadge } from '../home/CertificationBadge';
 import { CertificatePreview } from '../common/CertificatePreview';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { GuidanceModal } from '../common/GuidanceModal';
+import { getCourseImage } from '../../data/courseImages';
 import seminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
-import labImage from '../../assets/images/food_factory_lab_testing_1791965811882.jpg';
-import auditImage from '../../assets/images/audit_readiness_inspection_1791962115904.jpg';
-import hygieneImage from '../../assets/images/kitchen_hygiene_audit_1792394924443.jpg';
-import factoryImage from '../../assets/images/packaging_line_audit_1792395423537.jpg';
 
 interface TrainingPageProps {
   courses: TrainingCourse[];
@@ -25,13 +22,6 @@ interface TrainingPageProps {
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
 const BLUE_BUTTON = `min-h-11 rounded-xl bg-[#012B53] hover:bg-[#0C5A91] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${FOCUS}`;
 const WRAP = 'mx-auto max-w-7xl 2xl:max-w-[1536px] px-3 sm:px-6 lg:px-8';
-
-const courseArtwork = (category: string) => {
-  if (category.includes('Internal Auditor')) return auditImage;
-  if (category.includes('Professional')) return labImage;
-  if (category.includes('Elementary')) return hygieneImage;
-  return factoryImage;
-};
 
 /** Colour per course level, for the card tag, price box and button. */
 const levelLook = (category = '') => {
@@ -648,7 +638,7 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                       <>
                         {/* Photo with level, offer, duration and date on top */}
                         <button type="button" onClick={() => setSelected(course)} className={`relative block aspect-[16/9] overflow-hidden bg-neutral-100 text-left ${FOCUS}`} aria-label={`Details: ${course.title}`}>
-                          <img src={courseArtwork(course.category)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                          <img src={getCourseImage(course)} alt={course.title} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
                           <span aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(1,43,83,0.05) 35%, rgba(1,43,83,0.85) 100%)' }} />
                           <span className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-black shadow-sm" style={{ background: look.soft, color: look.ink }}>
                             {look.label}
