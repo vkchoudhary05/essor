@@ -222,9 +222,10 @@ export function renderPage(template: string, page: Page): string {
     `  <script type="application/ld+json" id="page-seo-schema">${jsonForScript(pageSchema)}</script>\n  </head>`
   );
 
-  // Readable text for crawlers and for the moment before the app starts. React replaces it.
+  // Readable text for crawlers and link previews. Invisible to visitors (it would flash for a
+  // split second before the app starts); React replaces it on load. Without JavaScript it shows.
   const content =
-    `<div class="essor-prerender" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,sans-serif;line-height:1.6;color:#0F241C">` +
+    `<style>.essor-prerender{opacity:0}</style><noscript><style>.essor-prerender{opacity:1}</style></noscript><div class="essor-prerender" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,sans-serif;line-height:1.6;color:#0F241C">` +
     `${navHtml()}<main><h1>${esc(page.h1)}</h1>${page.body}</main></div>`;
   const rootTag = /<div id="root"([^>]*)><\/div>/;
   if (!rootTag.test(html)) throw new Error('seo-prerender: <div id="root"></div> not found in index.html');
