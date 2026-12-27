@@ -2,30 +2,18 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   X,
-  ShieldCheck,
   Award,
   GraduationCap,
   Layers,
   Sparkles,
   ExternalLink,
-  ArrowRight,
-  Loader2
+  ArrowRight
 } from 'lucide-react';
 import { AUDIT_STANDARDS } from '../../data/standardsData';
 import { CertificationBadge } from '../home/CertificationBadge';
 import { ServiceItem, TrainingCourse } from '../../types';
-import { BackendApiService } from '../../services/api';
-
-interface CertificateMatch {
-  id: string;
-  certificateNumber: string;
-  participantName: string;
-  organizationName: string;
-  courseTitle: string;
-  issueDate: string;
-  durationHours: number;
-  status: string;
-}
+// Issued certificates are never listed in search (people's names stay private); a certificate is
+// checked by its exact number on the Verify Certificate page only.
 
 interface UniversalSearchBarProps {
   services?: ServiceItem[];
@@ -50,8 +38,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
 }) => {
   const [query, setQuery] = useState(initialQuery);
   const [open, setOpen] = useState(false);
-  const [certMatches, setCertMatches] = useState<CertificateMatch[]>([]);
-  const [certLoading, setCertLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,36 +54,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
-
-  // Debounced live certificate lookup against backend
-  useEffect(() => {
-    const clean = query.trim();
-    if (clean.length < 2 || variant === 'page') {
-      setCertMatches([]);
-      setCertLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setCertLoading(true);
-    const timer = setTimeout(async () => {
-      try {
-        const res = await BackendApiService.searchCertificates(clean);
-        if (!cancelled) {
-          setCertMatches(res.results || []);
-        }
-      } catch {
-        if (!cancelled) setCertMatches([]);
-      } finally {
-        if (!cancelled) setCertLoading(false);
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, variant]);
 
   const trimmed = query.trim();
   const normalized = trimmed.toLowerCase();
@@ -130,7 +86,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
       .slice(0, 4);
   }, [normalized, services]);
 
-  const looksLikeCertCode = /^(ecs|cert|fostac)[-\w]*\d+/i.test(trimmed) || /\bcert(ificate)?\b/i.test(trimmed);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +108,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
       <form
         onSubmit={handleSubmit}
         role="search"
-        aria-label="Search certificates, food safety schemes, training, or ask a question"
+        aria-label="Search food safety schemes, training, or ask a question"
         className="flex flex-col sm:flex-row items-stretch gap-2 rounded-2xl border border-[#0C5A91]/20 bg-white/95 p-1.5 shadow-lg shadow-[#012B53]/10 backdrop-blur-md focus-within:border-[#0C5A91] focus-within:ring-4 focus-within:ring-[#0C5A91]/15"
       >
         <div className="relative flex flex-1 items-center">
@@ -166,8 +121,8 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
               setQuery(e.target.value);
               setOpen(true);
             }}
-            placeholder="Search certificate ID, training certificate, EIA, FSSC 22000, or any food query..."
-            aria-label="Search certificates, standards, training, or food safety queries"
+            placeholder="Search FSSC 22000, EIA, HACCP training, or any food safety question..."
+            aria-label="Search standards, training, or food safety queries"
             className="min-h-11 w-full rounded-xl bg-transparent pl-10 pr-9 text-sm font-medium text-[#012B53] placeholder:text-neutral-500 focus:outline-none"
           />
           {query && (
@@ -175,7 +130,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
               type="button"
               onClick={() => {
                 setQuery('');
-                setCertMatches([]);
               }}
               aria-label="Clear search"
               className="absolute right-2 rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
@@ -211,7 +165,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-medium text-neutral-600">
         <span className="font-bold text-[#012B53]">Quick search:</span>
         {[
-          { label: 'Verify ECS-CERT-2026-0089', action: () => onNavigate('/verify-certificate?cert=ECS-CERT-2026-0089') },
           { label: 'EIA Certificate', action: () => onNavigate('/standards/eia') },
           { label: 'FSSC 22000 V7', action: () => onNavigate('/standards/fssc-22000') },
           { label: 'FoSTaC Training', action: () => onNavigate('/training') },
@@ -237,65 +190,6 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
           aria-label="Live search results"
           className="absolute left-0 right-0 top-[calc(100%-1.25rem)] z-50 mt-2 max-h-[72vh] overflow-y-auto rounded-2xl border border-[#0C5A91]/20 bg-white shadow-2xl shadow-[#012B53]/20 divide-y divide-neutral-100"
         >
-          {/* 1. Certificate Verification Matches */}
-          <div className="p-3 sm:p-4">
-            <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[#3E7D25] mb-2">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4" />
-                Training Certificate Verification
-              </span>
-              {certLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0C5A91]" />}
-            </div>
-
-            {certMatches.length > 0 ? (
-              <div className="space-y-1.5">
-                {certMatches.map((cert) => (
-                  <button
-                    key={cert.id}
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      onNavigate(`/verify-certificate?cert=${encodeURIComponent(cert.certificateNumber)}`);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 px-3 py-2 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-black text-[#012B53] truncate">
-                        {cert.certificateNumber} · {cert.participantName}
-                      </p>
-                      <p className="text-[11px] text-neutral-600 truncate">
-                        {cert.courseTitle} · {cert.organizationName}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-[11px] font-bold text-[#3E7D25] flex items-center gap-1">
-                      Verify <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate(
-                    looksLikeCertCode
-                      ? `/verify-certificate?cert=${encodeURIComponent(trimmed)}`
-                      : '/verify-certificate'
-                  );
-                }}
-                className="w-full flex items-center justify-between rounded-xl border border-neutral-200 hover:border-[#3E7D25] bg-neutral-50/70 px-3 py-2 text-left text-xs font-semibold text-[#012B53] transition-colors cursor-pointer"
-              >
-                <span>
-                  {looksLikeCertCode
-                    ? `Check certificate ID "${trimmed}" in Verification Registry`
-                    : 'Open Training Certificate Verification Registry'}
-                </span>
-                <ArrowRight className="h-3.5 w-3.5 text-[#3E7D25]" />
-              </button>
-            )}
-          </div>
-
           {/* 2. 17 Certification Schemes Matches */}
           {standardMatches.length > 0 && (
             <div className="p-3 sm:p-4">

@@ -1327,7 +1327,9 @@ export class TrainingService {
     }
     return mapped.map((booking) => {
       const enquiry = byId.get(booking.id)!;
-      const cert =
+      // Only a paid booking carries a certificate: a failed or unpaid booking for the same course
+      // must never look certified (a certificate is issued by the desk for a paid booking only).
+      const cert = booking.status !== 'PAID' ? undefined :
         certByKey.get(certKey(enquiry.email, booking.courseId)) ||
         certByKey.get(certKey(enquiry.email, undefined, booking.courseTitle));
       return {

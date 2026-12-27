@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Logo } from './Logo';
 import { 
   ShieldCheck, 
@@ -19,7 +19,7 @@ import {
   Search
 } from 'lucide-react';
 import { ChevronDown, LayoutDashboard, LogOut, UserRound } from 'lucide-react';
-import { scrollToElement } from '../../hooks/useSmoothScroll';
+import { scrollToElement, getLenis } from '../../hooks/useSmoothScroll';
 import { User, UserRole } from '../../types';
 import { getDefaultRouteForRole, getWorkspaceLabel } from '../../utils/portalRoutes';
 
@@ -248,15 +248,39 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Lock body scroll cleanly when mobile menu is open
+  /** Set when a menu link is tapped, so closing the menu does not scroll the new page back down. */
+  const leavingForPageRef = useRef(false);
+
+  // While the phone menu is open: close the keyboard (a focused search box would leave the screen
+  // shifted on iPhones), pause the smooth scroll and pin the page behind, as the pop-ups do.
   useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!mobileMenuOpen) return;
+    leavingForPageRef.current = false;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) active.blur();
+    const scrollY = window.scrollY;
+    const previous = {
+      html: document.documentElement.style.overflow,
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      width: document.body.style.width
+    };
+    getLenis()?.stop();
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
     return () => {
-      document.body.style.overflow = '';
+      document.documentElement.style.overflow = previous.html;
+      document.body.style.overflow = previous.overflow;
+      document.body.style.position = previous.position;
+      document.body.style.top = previous.top;
+      document.body.style.width = previous.width;
+      // Back where the visitor was, unless they picked a page (that one opens at the top).
+      window.scrollTo(0, leavingForPageRef.current ? 0 : scrollY);
+      getLenis()?.start();
     };
   }, [mobileMenuOpen]);
 
@@ -283,6 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const handleLinkClick = (path: string) => {
+    leavingForPageRef.current = true;
     setMobileMenuOpen(false);
     if (path.startsWith('/#')) {
       const targetId = path.replace('/#', '');
@@ -653,8 +678,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => handleLinkClick('/search')}
                 className="inline-flex items-center justify-center rounded-full border border-[#0C5A91]/20 bg-white p-2.5 text-[#012B53] hover:bg-[#EAF4FB] hover:text-[#0C5A91] transition-colors shadow-xs cursor-pointer"
-                aria-label="Search certificates, standards, and food safety queries"
-                title="Search certificates, standards & food queries"
+                aria-label="Search courses, standards and food safety questions"
+                title="Search courses, standards & food safety questions"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -680,7 +705,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => handleLinkClick('/search')}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#012B53] transition-colors hover:bg-[#EAF4FB] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#75B72B]"
-                aria-label="Search certificates and food safety queries"
+                aria-label="Search courses and food safety questions"
                 title="Search"
               >
                 <Search className="h-[18px] w-[18px]" />
@@ -737,6 +762,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Mobile Navigation Menu"
+        data-lenis-prevent
       >
         {/* Drawer Header */}
         <div className="relative flex items-center justify-between border-b border-neutral-200 bg-white px-4 py-3">
@@ -752,7 +778,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 pt-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-4 [-webkit-overflow-scrolling:touch]" data-lenis-prevent>
           {/* Profile card (signed in) or welcome card (signed out) */}
           <div
             style={{ transitionDelay: mobileMenuOpen ? '60ms' : '0ms' }}

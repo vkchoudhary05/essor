@@ -315,18 +315,18 @@ export const AdminCAPA: React.FC<AdminCAPAProps> = ({ currentUser, onRefresh }) 
                 ) : (
                   <div className="space-y-2">
                     {selectedCapa.evidenceList.map(ev => (
-                      <div key={ev.id} className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <Paperclip className="w-4 h-4 text-neutral-400" />
-                          <div>
-                            <span className="font-semibold text-neutral-800 block">{ev.filename}</span>
+                      <div key={ev.id} className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Paperclip className="w-4 h-4 shrink-0 text-neutral-400" />
+                          <div className="min-w-0">
+                            <span className="font-semibold text-neutral-800 block break-all">{ev.filename}</span>
                             <span className="text-[11px] text-neutral-500">
                               Uploaded by {ev.uploadedBy} ({ev.uploadedByRole}) · {new Date(ev.createdAt).toLocaleDateString()}
                             </span>
                           </div>
                         </div>
 
-                        <span className="text-[11px] font-mono text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="self-start sm:self-auto shrink-0 text-[11px] font-mono text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           Verified Attached
                         </span>
                       </div>

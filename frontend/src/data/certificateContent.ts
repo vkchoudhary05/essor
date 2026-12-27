@@ -3,6 +3,10 @@
  * narrative, description and seal change with the training programme so that a
  * HACCP Level 3 learner, an internal auditor and an awareness-course participant
  * each receive the certificate that matches what they actually completed.
+ *
+ * Wording rule: ESSOR certifies training it delivered and assessed. A certificate must never read
+ * like an externally recognised qualification (no "qualified auditor", "competence assured",
+ * "certificate of competence"), so employers and certified sites are not misled.
  */
 
 export type CertificateTier = 'PARTICIPATION' | 'COMPLETION' | 'ACHIEVEMENT' | 'COMPETENCE';
@@ -22,13 +26,15 @@ export interface CertificateContent {
   sealBottom: string;
   /** Accent colour (RGB) used for the course title and ornaments. */
   accent: [number, number, number];
+  /** Course name as printed on the certificate (a formal name for some programmes). */
+  displayTitle: string;
 }
 
 const GOLD: [number, number, number] = [166, 124, 46];
 const DEEP_GOLD: [number, number, number] = [140, 98, 24];
 const GREEN: [number, number, number] = [46, 107, 31];
 
-const TIER_BASE: Record<CertificateTier, Omit<CertificateContent, 'description' | 'levelLabel'>> = {
+const TIER_BASE: Record<CertificateTier, Omit<CertificateContent, 'description' | 'levelLabel' | 'displayTitle'>> = {
   PARTICIPATION: {
     tier: 'PARTICIPATION',
     subtitle: 'OF TRAINING & PARTICIPATION',
@@ -49,16 +55,16 @@ const TIER_BASE: Record<CertificateTier, Omit<CertificateContent, 'description' 
     tier: 'ACHIEVEMENT',
     subtitle: 'OF ACHIEVEMENT',
     narrative: 'has successfully completed and passed the assessment for',
-    sealTop: 'CERTIFIED LEARNER',
-    sealBottom: 'ASSESSED & QUALIFIED',
+    sealTop: 'VERIFIED TRAINING',
+    sealBottom: 'ASSESSMENT COMPLETED',
     accent: DEEP_GOLD
   },
   COMPETENCE: {
     tier: 'COMPETENCE',
-    subtitle: 'OF COMPETENCE',
-    narrative: 'has completed the training and has been assessed as competent in',
-    sealTop: 'QUALIFIED AUDITOR',
-    sealBottom: 'COMPETENCE ASSURED',
+    subtitle: 'OF TRAINING AND ASSESSMENT',
+    narrative: 'has completed the training and passed the assessment for',
+    sealTop: 'INTERNAL AUDITOR',
+    sealBottom: 'TRAINING COMPLETED',
     accent: GREEN
   }
 };
@@ -68,7 +74,12 @@ interface ProgrammeRule {
   tier: CertificateTier;
   levelLabel: string;
   description: string;
+  /** Formal course name for the certificate, built from the booked course title. */
+  formalTitle?: (courseTitle: string) => string;
 }
+
+/** "Issue 9" from a title such as "BRCGS: Issue 9 Internal Auditor Training" (Issue 9 if none given). */
+const brcgsIssue = (title: string) => title.match(/issue\s*(\d+)/i)?.[1] || '9';
 
 /** Order matters: the first rule whose pattern matches the course title wins. */
 const PROGRAMME_RULES: ProgrammeRule[] = [
@@ -96,35 +107,36 @@ const PROGRAMME_RULES: ProgrammeRule[] = [
   {
     match: /internal\s*auditor.*fssc|fssc.*internal\s*auditor/i,
     tier: 'COMPETENCE',
-    levelLabel: 'Internal Auditor',
+    levelLabel: 'Internal Auditor Training',
     description:
       'covering the planning, conduct, reporting and follow-up of internal audits of an FSSC 22000 food safety management system, in line with ISO 19011 guidance.'
   },
   {
     match: /internal\s*auditor.*brc|brc.*internal\s*auditor/i,
     tier: 'COMPETENCE',
-    levelLabel: 'Internal Auditor',
+    levelLabel: 'Internal Auditor Training',
+    formalTitle: (t) => `Internal Auditor Training – BRCGS Global Standard Food Safety Issue ${brcgsIssue(t)}`,
     description:
       'covering the planning, conduct and reporting of internal audits against the BRCGS Global Standard for Food Safety, including evidence review and CAPA follow-up.'
   },
   {
     match: /haccp.*internal\s*auditor|internal\s*auditor.*haccp/i,
     tier: 'COMPETENCE',
-    levelLabel: 'Internal Auditor',
+    levelLabel: 'Internal Auditor Training',
     description:
       'covering the auditing of HACCP plans, prerequisite programmes and CCP records, raising non-conformities and verifying corrective actions.'
   },
   {
     match: /iso\s*22000/i,
     tier: 'COMPETENCE',
-    levelLabel: 'Awareness & Internal Auditor',
+    levelLabel: 'Awareness & Internal Auditor Training',
     description:
       'covering ISO 22000:2018 requirements and the competence to plan and conduct internal audits of a food safety management system per ISO 19011.'
   },
   {
     match: /internal\s*auditor/i,
     tier: 'COMPETENCE',
-    levelLabel: 'Internal Auditor',
+    levelLabel: 'Internal Auditor Training',
     description:
       'covering the planning, conduct, reporting and follow-up of internal audits of food safety management systems, in line with ISO 19011 guidance.'
   },
@@ -210,7 +222,8 @@ export function getCertificateContent(courseTitle: string): CertificateContent {
   return {
     ...TIER_BASE[tier],
     levelLabel: rule?.levelLabel ?? 'Professional Training',
-    description: rule?.description ?? DEFAULT_DESCRIPTION
+    description: rule?.description ?? DEFAULT_DESCRIPTION,
+    displayTitle: rule?.formalTitle ? rule.formalTitle(title) : title
   };
 }
 

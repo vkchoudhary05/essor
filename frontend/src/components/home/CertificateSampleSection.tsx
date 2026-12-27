@@ -187,7 +187,7 @@ export const CertificateSampleSection: React.FC<CertificateSampleSectionProps> =
                   <Award className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-neutral-900">Standard-Specific Competency</h4>
+                  <h4 className="text-xs font-bold text-neutral-900">Standard-Specific Training</h4>
                   <p className="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">
                     Aligned with ISO 22000:2018, HACCP Codex, BRCGS Issue 9, and FSSAI FoSTaC frameworks.
                   </p>

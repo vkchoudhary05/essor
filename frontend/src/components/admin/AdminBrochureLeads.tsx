@@ -8,6 +8,7 @@ import {
   brochureRepeatCount,
   brochurePhone,
   brochureCompany,
+  brochureIsStudent,
 } from '../../utils/brochureLeads';
 
 interface AdminBrochureLeadsProps {
@@ -81,12 +82,13 @@ export const AdminBrochureLeads: React.FC<AdminBrochureLeadsProps> = ({ enquirie
   }, [leads, range, search]);
 
   const exportCsv = () => {
-    const header = ['Date', 'Name', 'Email', 'Phone', 'Company', 'Asked from', 'PDF opened', 'Asked again', 'Status', 'Reference'];
+    const header = ['Date', 'Name', 'Email', 'Phone', 'Type', 'Company / College', 'Asked from', 'PDF opened', 'Asked again', 'Status', 'Reference'];
     const rows = shown.map((l) => [
       fmt(l.createdAt),
       l.name,
       l.email,
       brochurePhone(l),
+      brochureIsStudent(l) ? 'Student' : 'Business',
       brochureCompany(l),
       brochureSource(l),
       brochureOpenedAt(l) ? fmt(brochureOpenedAt(l)!) : 'No',
@@ -153,7 +155,7 @@ export const AdminBrochureLeads: React.FC<AdminBrochureLeadsProps> = ({ enquirie
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, phone or company"
+            placeholder="Search name, email, company or college"
             className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-400"
           />
         </div>
@@ -186,7 +188,10 @@ export const AdminBrochureLeads: React.FC<AdminBrochureLeadsProps> = ({ enquirie
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[#012B53]">{l.name}</span>
-                    {company && <span className="text-xs text-neutral-500">· {company}</span>}
+                    {company && <span className="text-xs text-neutral-500">· {brochureIsStudent(l) ? 'College: ' : ''}{company}</span>}
+                    {brochureIsStudent(l)
+                      ? <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-800">Student</span>
+                      : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">Business</span>}
                     {l.status === 'NEW' && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">NEW</span>}
                     <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">{brochureSource(l)}</span>
                     {repeats > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Asked again ×{repeats}</span>}

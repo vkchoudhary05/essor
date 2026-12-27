@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, BadgeCheck, CheckCircle2, ClipboardCheck, Download, FileText, GraduationCap, Loader2, Mail, Send, X } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, Download, FileText, GraduationCap, Loader2, Mail, Send, X } from 'lucide-react';
 import { BackendApiService } from '../../services/api';
 import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
 
-/** Set once a visitor has asked for the brochure, so the timed card stops appearing. */
+/** Set once a visitor has asked for the brochure (pop-up or home page): the pop-up stops for good. */
 const BROCHURE_GOT_KEY = 'essor-brochure-got';
-/** Set once the pop-up has been shown: it never appears again on that device. */
-const WELCOME_SHOWN_KEY = 'essor-brochure-welcome-shown';
+/** Set when the pop-up has been shown in this visit (browser session), so it shows once per visit. */
+const SHOWN_THIS_VISIT_KEY = 'essor-brochure-shown-this-visit';
 
 const storage = {
   get: (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } },
@@ -19,10 +19,14 @@ const storage = {
  */
 const BrochureEmailForm: React.FC<{ source: string; tone: 'dark' | 'light'; onSent?: (emailed: boolean) => void; stacked?: boolean; autoFocus?: boolean; buttonLabel?: string; fancy?: boolean }> = ({ source, tone, onSent, stacked, autoFocus, buttonLabel = 'Email me the brochure', fancy }) => {
   const [email, setEmail] = useState('');
+  const [visitorType, setVisitorType] = useState<'BUSINESS' | 'STUDENT'>('BUSINESS');
+  const [org, setOrg] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<{ to: string; fallbackUrl?: string } | null>(null);
   const dark = tone === 'dark';
+  const isStudent = visitorType === 'STUDENT';
+  const inputClass = 'w-full min-h-12 rounded-xl border border-neutral-300 bg-white pl-11 pr-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-[#0C5A91] focus:outline-none focus:ring-4 focus:ring-[#0C5A91]/20';
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -32,10 +36,21 @@ const BrochureEmailForm: React.FC<{ source: string; tone: 'dark' | 'light'; onSe
       setError('Please enter a valid email address.');
       return;
     }
+    const orgName = org.trim();
+    if (orgName.length < 2) {
+      setError(isStudent ? 'Please enter your college name.' : 'Please enter your company name.');
+      return;
+    }
     setBusy(true);
     try {
       // Pressing Send with the notice shown below is the visitor's consent to the email.
-      const result = await BackendApiService.requestBrochure({ email: value, consent: true, source });
+      const result = await BackendApiService.requestBrochure({
+        email: value,
+        visitorType,
+        ...(isStudent ? { college: orgName } : { company: orgName }),
+        consent: true,
+        source
+      });
       setSent({ to: value, fallbackUrl: result.emailed ? undefined : result.downloadUrl });
       storage.set(localStorage, BROCHURE_GOT_KEY, '1');
       onSent?.(result.emailed);
@@ -68,7 +83,26 @@ const BrochureEmailForm: React.FC<{ source: string; tone: 'dark' | 'light'; onSe
 
   return (
     <form onSubmit={submit} noValidate className="w-full">
-      <div className={`flex flex-col gap-2 ${stacked ? '' : 'sm:flex-row'}`}>
+      {/* Business or student: decides whether we ask for a company or a college */}
+      <div role="radiogroup" aria-label="I am a" className="mb-2 flex items-center gap-2">
+        <span className="text-[12px] font-bold" style={{ color: dark ? '#DCEBF7' : '#475569' }}>I am a</span>
+        {([['BUSINESS', 'Business', Building2], ['STUDENT', 'Student', GraduationCap]] as const).map(([value, label, Icon]) => {
+          const active = visitorType === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => { setVisitorType(value); setError(''); }}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-black transition-colors ${active ? 'border-[#75B72B] bg-[#75B72B] text-[#012B53]' : dark ? 'border-white/30 bg-white/10 text-white hover:bg-white/20' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'}`}
+            >
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          );
+        })}
+      </div>
+      <div className={`flex flex-col gap-2 ${stacked ? '' : 'lg:flex-row'}`}>
         <label htmlFor={`brochure-email-${source}`} className="sr-only">Your email</label>
         <span className="relative block min-w-0 flex-1">
           <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" aria-hidden="true" />
@@ -82,7 +116,23 @@ const BrochureEmailForm: React.FC<{ source: string; tone: 'dark' | 'light'; onSe
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Your email address"
             autoFocus={autoFocus}
-            className="w-full min-h-12 rounded-xl border border-neutral-300 bg-white pl-11 pr-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-[#0C5A91] focus:outline-none focus:ring-4 focus:ring-[#0C5A91]/20 sm:text-[15px]"
+            className={inputClass}
+          />
+        </span>
+        <label htmlFor={`brochure-org-${source}`} className="sr-only">{isStudent ? 'College name' : 'Company name'}</label>
+        <span className="relative block min-w-0 flex-1">
+          {isStudent
+            ? <GraduationCap className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+            : <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" aria-hidden="true" />}
+          <input
+            id={`brochure-org-${source}`}
+            type="text"
+            autoComplete={isStudent ? 'off' : 'organization'}
+            maxLength={120}
+            value={org}
+            onChange={(e) => setOrg(e.target.value)}
+            placeholder={isStudent ? 'Your college name' : 'Your company name'}
+            className={inputClass}
           />
         </span>
         <button
@@ -131,7 +181,7 @@ export const BrochureBand: React.FC = () => (
         <p className="mt-2 max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: '#DCEBF7' }}>
           Our services, the certifications we prepare you for (ISO 22000, FSSC 22000, BRCGS, HACCP and more), audits and training, in one brochure. Enter your email and we will send it to you.
         </p>
-        <div className="mt-4 max-w-xl">
+        <div className="mt-4 max-w-3xl">
           <BrochureEmailForm source="home-section" tone="dark" />
         </div>
       </div>
@@ -140,12 +190,11 @@ export const BrochureBand: React.FC = () => (
 );
 
 /**
- * The brochure pop-up appears ONCE per browser: 5 seconds into the first visit. After it has
- * been seen (closed, ignored or filled in) it never comes back on that device, and it never
- * appears for someone who already asked for the brochure (from the pop-up or the home page
- * section). It waits while another pop-up is open or the visitor is typing.
+ * The brochure pop-up appears 10 seconds into every visit, once per visit (browser session),
+ * until the visitor asks for the brochure (from the pop-up or the home page section); after that
+ * it never comes back on that device. It waits while another pop-up is open or the visitor is typing.
  */
-export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 5000 }) => {
+export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 10000 }) => {
   const [visible, setVisible] = useState(false);
   // Testing: add ?brochure-popup to the address to see the pop-up again.
   const [forced] = useState(() => new URLSearchParams(window.location.search).has('brochure-popup'));
@@ -155,7 +204,7 @@ export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 5000 
   const handleSent = (emailed: boolean) => { setSent(true); setAutoClose(emailed); };
 
   useEffect(() => {
-    if (!forced && (storage.get(localStorage, BROCHURE_GOT_KEY) || storage.get(localStorage, WELCOME_SHOWN_KEY))) return;
+    if (!forced && (storage.get(localStorage, BROCHURE_GOT_KEY) || storage.get(sessionStorage, SHOWN_THIS_VISIT_KEY))) return;
 
     let timer: number;
     const tryShow = (attempt: number) => {
@@ -170,8 +219,8 @@ export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 5000 
         if (attempt < 6) timer = window.setTimeout(() => tryShow(attempt + 1), 5000);
         return;
       }
-      // Remembered as soon as it is shown: seen once = never again on this device.
-      storage.set(localStorage, WELCOME_SHOWN_KEY, String(Date.now()));
+      // Once per visit: not again when the visitor comes back to the home page in this visit.
+      storage.set(sessionStorage, SHOWN_THIS_VISIT_KEY, String(Date.now()));
       setVisible(true);
     };
     timer = window.setTimeout(() => tryShow(0), delayMs);
@@ -235,7 +284,7 @@ const RotatingWord: React.FC = () => {
 };
 
 /**
- * First-visit pop-up (5 s after the page opens): ESSOR logo, a FREE badge, a rotating hook,
+ * Brochure pop-up (10 s after the home page opens): ESSOR logo, a FREE badge, a rotating hook,
  * three reasons and one email field. Phone: a bottom sheet that scrolls inside itself.
  * It does not lock the page, and closes with X, Esc or a tap outside.
  */

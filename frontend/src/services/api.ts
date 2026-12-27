@@ -461,7 +461,7 @@ export class BackendApiService {
   }
 
   /** Company brochure: emailed to the visitor (the link comes back only if the email failed). */
-  static async requestBrochure(payload: { email: string; name?: string; phone?: string; company?: string; consent: boolean; source?: string }) {
+  static async requestBrochure(payload: { email: string; name?: string; phone?: string; company?: string; college?: string; visitorType?: 'BUSINESS' | 'STUDENT'; consent: boolean; source?: string }) {
     return fetchJSON<{ emailed: boolean; alreadySent?: boolean; downloadUrl?: string; sizeMb: number }>(`${API_BASE}/brochure/request`, {
       method: 'POST',
       body: JSON.stringify(payload)

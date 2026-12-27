@@ -91,13 +91,19 @@ export class BrochureService {
    * email could not be sent is the link returned, so the visitor is never left with nothing.
    */
   static async request(
-    input: { name?: unknown; email?: unknown; phone?: unknown; company?: unknown; consent?: unknown; source?: unknown },
+    input: { name?: unknown; email?: unknown; phone?: unknown; company?: unknown; college?: unknown; visitorType?: unknown; consent?: unknown; source?: unknown },
     requestOrigin?: string
   ): Promise<{ emailed: boolean; alreadySent?: boolean; downloadUrl?: string; sizeMb: number }> {
     const email = clean(input.email, 254).toLowerCase();
     const givenName = clean(input.name, 80);
     const phone = clean(input.phone, 20).replace(/[^\d+\s-]/g, '');
-    const company = clean(input.company, 120);
+    // "Business" (company name) or "Student" (college name). Older pages send neither.
+    const isStudent = input.visitorType === 'STUDENT';
+    const company = clean(isStudent ? input.college ?? input.company : input.company, 120);
+    if (input.visitorType !== undefined && company.length < 2) {
+      throw Object.assign(new Error(isStudent ? 'Please enter your college name.' : 'Please enter your company name.'), { status: 400 });
+    }
+    const orgLabel = isStudent ? 'College' : 'Company';
     const source = clean(input.source, 40) || 'home';
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw Object.assign(new Error('Please enter a valid email address.'), { status: 400 });
@@ -128,11 +134,11 @@ export class BrochureService {
         email,
         phone: phone || undefined,
         companyName: company || 'Not given',
-        industry: 'Food Business',
+        industry: isStudent ? 'Student' : 'Food Business',
         serviceTitle: SERVICE_TITLE,
         category: 'BUSINESS',
         preferredContactMethod: 'EMAIL',
-        message: `Asked for the company brochure by email on the website (${source}).${company ? ` Company: ${company}.` : ''}${phone ? ` Phone: ${phone}.` : ''}`,
+        message: `Asked for the company brochure by email on the website (${source}).${isStudent ? ' Student.' : ''}${company ? ` ${orgLabel}: ${company}.` : ''}${phone ? ` Phone: ${phone}.` : ''}`,
         sourcePage: `/#brochure-${source}`,
         privacyAcknowledged: true,
         skipAutoEmail: true
@@ -148,7 +154,7 @@ export class BrochureService {
 
     // Awaited (the host may pause the app right after replying), with a time limit.
     const jobs: Promise<unknown>[] = [EmailService.sendBrochureEmail({ to: email, name: givenName.length >= 2 ? givenName : '', downloadUrl, days: LINK_DAYS })];
-    if (isNew) jobs.push(EmailService.sendBrochureLeadNotice({ name, email, phone, company, source, reference }));
+    if (isNew) jobs.push(EmailService.sendBrochureLeadNotice({ name, email, phone, company, isStudent, source, reference }));
     const outcome = await Promise.race([Promise.allSettled(jobs), new Promise<null>((resolve) => setTimeout(() => resolve(null), 15_000))]);
     const first = Array.isArray(outcome) ? outcome[0] : undefined;
     const emailed = first?.status === 'fulfilled' && (first.value as { status?: string })?.status === 'SENT';

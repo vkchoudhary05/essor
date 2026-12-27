@@ -153,6 +153,36 @@ const SECONDARY = `inline-flex min-h-11 items-center justify-center gap-2 rounde
 const formatDate = (value?: string) =>
   value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
+/**
+ * Where a booking stands: payment, then the training, then the certificate, which only the
+ * ESSOR training desk can approve (issue). Shown on paid and reserved bookings.
+ */
+const BookingSteps: React.FC<{ paid: boolean; certified: boolean; trainingDate?: string }> = ({ paid, certified, trainingDate }) => {
+  const steps = [
+    { label: paid ? 'Payment successful' : 'Pay the course fee', done: paid },
+    { label: 'Attend the training', done: certified, hint: !certified && trainingDate ? trainingDate : undefined },
+    { label: certified ? 'Certificate approved by ESSOR' : 'Certificate approval by ESSOR', done: certified },
+  ];
+  const current = steps.findIndex((st) => !st.done);
+  return (
+    <ol className="mt-3 grid grid-cols-3 gap-1.5" aria-label="Booking progress">
+      {steps.map((st, i) => {
+        const isCurrent = i === current;
+        return (
+          <li key={st.label} className={`rounded-xl border p-2 text-[11px] leading-tight ${st.done ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : isCurrent ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+            <span className="flex items-center gap-1 font-black">
+              {st.done ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : isCurrent ? <Hourglass className="h-3.5 w-3.5 shrink-0" /> : <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px]">{i + 1}</span>}
+              <span>{st.label}</span>
+            </span>
+            {st.hint && <span className="mt-0.5 block text-[10px] opacity-80">{st.hint}</span>}
+            {!st.done && isCurrent && i === 2 && <span className="mt-0.5 block text-[10px] opacity-80">After the training</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
 const BOOKING_STATUS: Record<StudentBooking['status'], { label: string; className: string; Icon: React.ElementType }> = {
   PAID: { label: 'Confirmed · Paid', className: 'bg-emerald-100 text-emerald-800 border-emerald-200', Icon: CheckCircle2 },
   RESERVED: { label: 'Seat reserved', className: 'bg-blue-50 text-[#0C5A91] border-blue-200', Icon: CheckCircle2 },
@@ -249,12 +279,24 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
 
   const activeBookings = bookings.filter((b) => b.status !== 'PAYMENT_FAILED');
   // The certificate the training desk issued for a booking (same course), shown right on the booking.
+  // Only on a paid booking: an unpaid or failed booking never shows a certificate, even if the
+  // student holds one for the same course from another booking (that one is under Certificates).
   const certificateForBooking = (b: StudentBooking): Certificate | undefined =>
-    certificates.find(
+    b.status !== 'PAID' ? undefined : certificates.find(
       (c) => c.status === 'ISSUED' &&
         ((!!b.courseId && c.courseId === b.courseId) || c.courseTitle.trim().toLowerCase() === b.courseTitle.trim().toLowerCase())
     );
   const failedBookings = bookings.filter((b) => b.status === 'PAYMENT_FAILED');
+  // A failed payment is shown up front, with "try again", unless the student has since booked the
+  // same course again (paid, reserved or waiting for the bank). Older ones stay in the history list.
+  const sameCourse = (a: StudentBooking, b: StudentBooking) =>
+    (!!a.courseId && a.courseId === b.courseId) || a.courseTitle.trim().toLowerCase() === b.courseTitle.trim().toLowerCase();
+  const retryBookings = failedBookings.filter(
+    (f, i) =>
+      !activeBookings.some((b) => sameCourse(b, f) && b.createdAt > f.createdAt) &&
+      failedBookings.findIndex((other) => sameCourse(other, f)) === i
+  );
+  const pastFailedBookings = failedBookings.filter((b) => !retryBookings.includes(b));
   const validCertificates = certificates.filter((c) => c.status === 'ISSUED');
   const completedCount = completed.length + certificatesWithoutSession.length;
 
@@ -402,6 +444,29 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
               </article>
             ))}
 
+            {retryBookings.map((b) => (
+              <article key={b.id} role="alert" className="rounded-2xl border-2 border-red-200 bg-red-50 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] font-bold text-red-800/70">{b.registrationNumber}</p>
+                    <h2 className="mt-0.5 text-base font-black text-[#012B53] sm:text-lg">{b.courseTitle}</h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700">
+                    <XCircle className="h-3.5 w-3.5" /> Payment failed
+                  </span>
+                </div>
+                <p className="mt-3 text-sm font-black text-red-900">Your payment failed. Your seat is not booked.</p>
+                <p className="mt-1 text-xs leading-relaxed text-red-900/90">
+                  You will not get the class link or a certificate for this booking. Please try booking again.
+                  If money left your account, your bank returns it automatically (usually within 5–7 working days).
+                  {b.transactionId ? <> Payment reference: <span className="font-mono font-bold">{b.transactionId}</span>.</> : null}
+                </p>
+                <button type="button" onClick={() => onNavigate('/training')} className={`mt-3 ${PRIMARY}`}>
+                  Try booking again <ArrowRight className="h-4 w-4" />
+                </button>
+              </article>
+            ))}
+
             {activeBookings.map((b) => {
               const bookingCert = certificateForBooking(b);
               const status = bookingCert
@@ -430,9 +495,13 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
                       ? b.emailStatus === 'SENT' ? ' · Confirmation emailed' : ''
                       : ''}
                   </p>
+                  {(b.status === 'PAID' || b.status === 'RESERVED') && (
+                    <BookingSteps paid={b.status === 'PAID'} certified={!!bookingCert} trainingDate={b.trainingDate} />
+                  )}
                   {b.status === 'PENDING_PAYMENT' && (
                     <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-                      We have not received a payment confirmation for this booking yet. If you closed the payment page, book again. If money was taken, it is confirmed automatically or refunded by your bank.
+                      <strong className="block text-sm">Payment not completed yet · Seat not booked</strong>
+                      We have not received a payment confirmation for this booking, so there is no class link or certificate for it. If you closed the payment page, book again. If money was taken, it is confirmed automatically or refunded by your bank.
                       <button type="button" onClick={() => onNavigate('/training')} className={`mt-2 flex ${PRIMARY}`}>
                         Book again <ArrowRight className="h-4 w-4" />
                       </button>
@@ -485,14 +554,14 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
                       {b.status === 'PAID'
                         ? 'Your Zoom class link will appear here and be emailed to you before the class.'
                         : 'Your seat is reserved. The Zoom link is shared once the fee is paid.'}{' '}
-                      Your certificate appears under <strong>Certificates</strong> after you complete the training.
+                      After the training, the ESSOR training desk approves your certificate. It then appears here and under <strong>Certificates</strong>, ready to download.
                     </p>
                   )}
                 </article>
               );
             })}
 
-            {activeBookings.length === 0 && upcomingSessions.length === 0 && (
+            {activeBookings.length === 0 && upcomingSessions.length === 0 && retryBookings.length === 0 && (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <BookOpen className="mx-auto h-10 w-10 text-slate-300" />
                 <h2 className="mt-3 text-base font-black text-[#012B53]">No bookings yet</h2>
@@ -505,13 +574,13 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
               </div>
             )}
 
-            {failedBookings.length > 0 && (
+            {pastFailedBookings.length > 0 && (
               <details className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
                 <summary className="cursor-pointer font-bold text-slate-600">
-                  Unsuccessful payments ({failedBookings.length})
+                  Earlier unsuccessful payments ({pastFailedBookings.length})
                 </summary>
                 <ul className="mt-3 divide-y divide-slate-100">
-                  {failedBookings.map((b) => (
+                  {pastFailedBookings.map((b) => (
                     <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                       <span className="min-w-0">
                         <span className="block font-bold text-[#012B53]">{b.courseTitle}</span>
@@ -639,7 +708,7 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ currentUse
                 <Award className="mx-auto h-10 w-10 text-slate-300" />
                 <h2 className="mt-3 text-base font-black text-[#012B53]">No certificates yet</h2>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
-                  Your QR-verifiable certificate appears here once you pass the course assessment and it is approved.
+                  Your QR-verifiable certificate appears here after your payment is successful, you complete the training, and the ESSOR training desk approves it.
                 </p>
               </div>
             )}

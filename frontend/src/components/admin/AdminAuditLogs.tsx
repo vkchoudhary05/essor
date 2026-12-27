@@ -39,18 +39,18 @@ export const AdminAuditLogs: React.FC<AdminAuditLogsProps> = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <input
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search audit events..."
-            className="px-3 py-1.5 text-xs rounded-lg border border-neutral-300 bg-white"
+            className="w-full min-w-0 px-3 py-1.5 text-xs rounded-lg border border-neutral-300 bg-white sm:w-56"
           />
           <select
             value={filterType}
             onChange={e => setFilterType(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-neutral-300 bg-white"
+            className="w-full min-w-0 px-3 py-1.5 text-xs rounded-lg border border-neutral-300 bg-white sm:w-auto"
           >
             <option value="ALL">All Entity Types</option>
             <option value="ENQUIRY">ENQUIRY</option>

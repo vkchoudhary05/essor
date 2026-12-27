@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, X, Mail, ArrowRight } from 'lucide-react';
 import { Enquiry } from '../../types';
-import { isBrochureLead, brochureSource, brochureCompany } from '../../utils/brochureLeads';
+import { isBrochureLead, brochureSource, brochureCompany, brochureIsStudent } from '../../utils/brochureLeads';
 
 /**
  * Pop-up in the admin panel when someone asks for the company brochure.
@@ -113,7 +113,7 @@ export const AdminLeadAlerts: React.FC<Props> = ({ enquiries, loaded, onViewAll,
                   </p>
                   <p className="flex items-center gap-1 truncate text-xs text-neutral-600"><Mail className="h-3 w-3 shrink-0" />{a.lead.email}</p>
                   <p className="text-[11px] text-neutral-400">
-                    {brochureSource(a.lead)} · {new Date(a.lead.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                    {brochureIsStudent(a.lead) ? 'Student' : 'Business'} · {brochureSource(a.lead)} · {new Date(a.lead.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </>
               )}

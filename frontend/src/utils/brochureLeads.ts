@@ -33,6 +33,11 @@ export function brochurePhone(e: Enquiry): string {
   return e.phone || '';
 }
 
+/** Student (asked with a college name) or business (company name). */
+export function brochureIsStudent(e: Enquiry): boolean {
+  return e.industry === 'Student' || / Student\./.test(e.message || '');
+}
+
 export function brochureCompany(e: Enquiry): string {
   return e.companyName && e.companyName !== 'Not given' ? e.companyName : '';
 }

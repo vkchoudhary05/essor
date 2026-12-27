@@ -777,9 +777,11 @@ export class EmailService {
   }
 
   /** Tells the business desk that someone downloaded the brochure (a warm lead). */
-  static async sendBrochureLeadNotice(input: { name: string; email: string; phone?: string; company?: string; source: string; reference: string }): Promise<SendEnquiryEmailResult> {
+  static async sendBrochureLeadNotice(input: { name: string; email: string; phone?: string; company?: string; isStudent?: boolean; source: string; reference: string }): Promise<SendEnquiryEmailResult> {
+    const orgLabel = input.isStudent ? 'College' : 'Company';
+    const who = input.isStudent ? 'Student' : 'Business';
     const mailbox = this.getMailboxConfig('BUSINESS').notifyAddress;
-    const rows = [['Name', input.name], ['Email', input.email], ['Phone', input.phone || '-'], ['Company', input.company || '-'], ['From', input.source], ['Reference', input.reference]]
+    const rows = [['Name', input.name], ['Email', input.email], ['Phone', input.phone || '-'], ['Type', who], [orgLabel, input.company || '-'], ['From', input.source], ['Reference', input.reference]]
       .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#64748b;">${escapeHtml(k)}</td><td style="padding:4px 0;font-weight:700;">${escapeHtml(v)}</td></tr>`)
       .join('');
     const html = brandedEmail({
@@ -789,10 +791,10 @@ export class EmailService {
       mailbox,
       body: `<p style="margin:0 0 12px;">Someone downloaded the company brochure from the website. A quick follow-up call works well.</p><table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;">${rows}</table>`
     });
-    const text = `Brochure downloaded\n\nName: ${input.name}\nEmail: ${input.email}\nPhone: ${input.phone || '-'}\nCompany: ${input.company || '-'}\nFrom: ${input.source}\nReference: ${input.reference}`;
+    const text = `Brochure downloaded\n\nName: ${input.name}\nEmail: ${input.email}\nPhone: ${input.phone || '-'}\nType: ${who}\n${orgLabel}: ${input.company || '-'}\nFrom: ${input.source}\nReference: ${input.reference}`;
     return this.deliverStudentMail({
       to: mailbox,
-      subject: `[Brochure lead] ${input.name}${input.company ? ` · ${input.company}` : ''}`,
+      subject: `[Brochure lead] ${input.name}${input.company ? ` · ${input.company}` : ''}${input.isStudent ? ' (student)' : ''}`,
       html,
       text,
       referenceNumber: input.reference,

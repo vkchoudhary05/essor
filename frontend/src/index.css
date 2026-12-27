@@ -597,3 +597,15 @@ button[class*="bg-emerald-50"][class*="border"]:hover {
     margin-top: 18px; padding-top: 8px; border-top: 1px solid #D0D5DD; font-size: 8pt; break-inside: avoid;
   }
 }
+
+/* Phones and tablets: iPhone/iPad Safari zooms the whole page in when a text box with text
+   smaller than 16px is tapped, and stays zoomed (the page, menu and pop-ups then overflow the
+   screen). Any small-text form field is raised to 16px on touch screens. Computers keep the design. */
+@media (hover: none) and (pointer: coarse) {
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea):is(
+      [class*='text-xs'], [class*='text-sm'], [class*='text-[10px]'], [class*='text-[11px]'], [class*='text-[12px]'],
+      [class*='text-[13px]'], [class*='text-[14px]'], [class*='text-[15px]']
+    ) {
+    font-size: 16px;
+  }
+}

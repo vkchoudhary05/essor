@@ -4,7 +4,6 @@ import {
   Award,
   BadgeCheck,
   Calendar,
-  CheckCircle,
   ChevronRight,
   Clock3,
   ExternalLink,
@@ -12,7 +11,6 @@ import {
   Layers,
   Loader2,
   Search,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -21,19 +19,8 @@ import { CertificationBadge } from '../home/CertificationBadge';
 import { FormattedAnswer } from '../common/FormattedAnswer';
 import { triggerFoodSafetyAiQuery } from '../common/UniversalSearchBar';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
-import { BackendApiService, getApiUrl } from '../../services/api';
+import { getApiUrl } from '../../services/api';
 import { ServiceItem, TrainingCourse } from '../../types';
-
-interface CertificateMatch {
-  id: string;
-  certificateNumber: string;
-  participantName: string;
-  organizationName: string;
-  courseTitle: string;
-  issueDate: string;
-  durationHours: number;
-  status: string;
-}
 
 interface SearchResultsPageProps {
   initialQuery: string;
@@ -43,7 +30,9 @@ interface SearchResultsPageProps {
   onOpenEnquiry: (service?: string) => void;
 }
 
-type Filter = 'ALL' | 'COURSES' | 'STANDARDS' | 'SERVICES' | 'CERTIFICATES';
+// Issued certificates are never listed in search (people's names stay private). A certificate is
+// checked one at a time by its exact number on the Verify Certificate page.
+type Filter = 'ALL' | 'COURSES' | 'STANDARDS' | 'SERVICES';
 
 const POPULAR = ['HACCP', 'FSSAI', 'ISO 22000', 'FSSC 22000', 'BRCGS', 'Internal auditor', 'GMP', 'Allergen'];
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8E20]';
@@ -65,8 +54,6 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
   const [draft, setDraft] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<Filter>('ALL');
-  const [certMatches, setCertMatches] = useState<CertificateMatch[]>([]);
-  const [certLoading, setCertLoading] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [booking, setBooking] = useState<TrainingCourse | null>(null);
@@ -77,14 +64,16 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
     setQuery(initialQuery);
   }, [initialQuery]);
 
-  // Put the cursor in the search box as soon as the page opens.
+  // Put the cursor in the search box as soon as the page opens, on computers only. On phones that
+  // would pop the keyboard up straight away, cover half the page and shift the menu when opened.
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     const id = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
     return () => window.clearTimeout(id);
   }, []);
 
-  // Local results update while typing; certificate and AI lookups wait for a short pause.
+  // Local results update while typing; the AI answer waits for a short pause.
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(draft), 350);
     return () => window.clearTimeout(id);
@@ -102,18 +91,11 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
 
   useEffect(() => {
     if (trimmed.length < 2) {
-      setCertMatches([]);
       setAiAnswer('');
       return;
     }
     let cancelled = false;
-    setCertLoading(true);
     setAiLoading(true);
-
-    BackendApiService.searchCertificates(trimmed)
-      .then((res) => !cancelled && setCertMatches(res.results || []))
-      .catch(() => !cancelled && setCertMatches([]))
-      .finally(() => !cancelled && setCertLoading(false));
 
     fetch(getApiUrl('/api/ai/query'), {
       method: 'POST',
@@ -159,13 +141,12 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
     [draft, services]
   );
 
-  const total = courseMatches.length + standardMatches.length + serviceMatches.length + certMatches.length;
+  const total = courseMatches.length + standardMatches.length + serviceMatches.length;
   const FILTERS: { key: Filter; label: string; count: number }[] = [
     { key: 'ALL', label: 'All', count: total },
     { key: 'COURSES', label: 'Courses', count: courseMatches.length },
     { key: 'STANDARDS', label: 'Schemes', count: standardMatches.length },
     { key: 'SERVICES', label: 'Services', count: serviceMatches.length },
-    { key: 'CERTIFICATES', label: 'Certificates', count: certMatches.length },
   ];
   const show = (key: Filter) => filter === 'ALL' || filter === key;
 
@@ -186,7 +167,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
             What are you looking for?
           </h1>
           <p className="mt-1 text-sm" style={{ color: '#CFE3F3' }}>
-            Courses, certification schemes, services, certificate numbers or any food safety question.
+            Courses, certification schemes, services or any food safety question.
           </p>
 
           <form
@@ -207,7 +188,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
               autoComplete="off"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Try “HACCP”, “FSSAI licence” or a certificate number"
+              placeholder="Try “HACCP”, “FSSAI licence” or “internal auditor”"
               className="min-h-12 min-w-0 flex-1 bg-transparent px-1 text-base text-slate-900 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden"
             />
             {draft && (
@@ -301,8 +282,6 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
             <p aria-live="polite" className="text-sm text-slate-600">
               {total > 0 ? (
                 <>{total} result{total === 1 ? '' : 's'} for <strong className="text-[#012B53]">“{draft.trim()}”</strong></>
-              ) : certLoading ? (
-                'Searching…'
               ) : (
                 <>No results for <strong className="text-[#012B53]">“{draft.trim()}”</strong>. Try a shorter word, or one of the popular searches.</>
               )}
@@ -395,46 +374,6 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                     </div>
                   ))}
                 </div>
-              </section>
-            )}
-
-            {/* Certificates */}
-            {show('CERTIFICATES') && (certLoading || certMatches.length > 0 || filter === 'CERTIFICATES') && (
-              <section aria-labelledby="results-certs">
-                <h2 id="results-certs" className="mb-2 flex items-center gap-2 text-base font-black">
-                  <ShieldCheck className="h-5 w-5 text-[#3E7D25]" /> Training certificates
-                </h2>
-                {certLoading ? (
-                  <p className="flex items-center gap-2 text-sm text-slate-600">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Checking the certificate registry…
-                  </p>
-                ) : certMatches.length > 0 ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {certMatches.map((cert) => (
-                      <div key={cert.id} className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white p-4">
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-xs font-black text-[#3E7D25]">
-                            <CheckCircle className="h-4 w-4 shrink-0" /> {cert.certificateNumber}
-                          </p>
-                          <p className="mt-1 truncate text-sm font-black">{cert.participantName}</p>
-                          <p className="truncate text-xs text-slate-600">{cert.courseTitle}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate(`/verify-certificate?cert=${encodeURIComponent(cert.certificateNumber)}`)}
-                          className={`min-h-10 shrink-0 rounded-xl bg-[#012B53] px-3.5 text-xs font-bold text-white hover:bg-[#0C5A91] ${FOCUS}`}
-                        >
-                          Verify
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-600">
-                    No certificate matched. Enter the full certificate number, e.g. ECS/2026/TR-1022, or{' '}
-                    <button type="button" onClick={() => onNavigate('/verify-certificate')} className="font-bold text-[#0C5A91] underline">open the verifier</button>.
-                  </p>
-                )}
               </section>
             )}
 

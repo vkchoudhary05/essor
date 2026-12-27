@@ -167,12 +167,12 @@ export class PDFGeneratorService {
     doc.setFont('times', 'bold');
     let titleSize = 21;
     doc.setFontSize(titleSize);
-    while (doc.getTextWidth(cert.courseTitle) > 225 && titleSize > 13) {
+    while (doc.getTextWidth(content.displayTitle) > 225 && titleSize > 13) {
       titleSize -= 0.5;
       doc.setFontSize(titleSize);
     }
     doc.setTextColor(ar, ag, ab);
-    doc.text(cert.courseTitle, cx, y, { align: 'center' });
+    doc.text(content.displayTitle, cx, y, { align: 'center' });
 
     y += 7;
     doc.setFont('times', 'normal');

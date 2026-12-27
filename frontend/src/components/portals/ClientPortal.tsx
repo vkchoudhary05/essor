@@ -535,7 +535,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({ currentUser, onNavig
                 Staff Training Records & Official Certificates
               </h3>
               <p className="text-xs text-neutral-500">
-                Download verified credentials for company personnel to satisfy auditor competency requirements.
+                Download verified training records for company personnel, as evidence of training for your audits.
               </p>
             </div>
 
