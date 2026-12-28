@@ -1,5 +1,5 @@
 import React from 'react';
-import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
+import logoImg from '../../assets/images/ECS Compliance Solutions Logo-web.png';
 
 interface LogoProps {
   className?: string;

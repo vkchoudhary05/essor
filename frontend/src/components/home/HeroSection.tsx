@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import { CMSContent, ServiceItem, TrainingCourse } from '../../types';
 
-import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.png';
-import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.png';
+import desktopHeroFoodSafetyImage from '../../assets/images/ESSOR_food_safety_hero_1920x900.jpg';
+import mobileHeroFoodSafetyImage from '../../assets/images/Food Safety Inspectors in Action.jpg';
 
 // services/courses are kept in the props type so parent components that still
 // pass them don't break, but the hero no longer uses them (search bar removed).

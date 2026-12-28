@@ -23,6 +23,11 @@ const LegalPage = lazy(() => import('./components/pages/LegalPage').then((m) => 
 const CertificateVerifyPage = lazy(() => import('./components/pages/CertificateVerifyPage').then((m) => ({ default: m.CertificateVerifyPage })));
 const StandardDetailPage = lazy(() => import('./components/pages/StandardDetailPage').then((m) => ({ default: m.StandardDetailPage })));
 const StandardsDirectoryPage = lazy(() => import('./components/pages/StandardsDirectoryPage').then((m) => ({ default: m.StandardsDirectoryPage })));
+const CourseDetailPage = lazy(() => import('./components/pages/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage })));
+const GuidesPage = lazy(() => import('./components/pages/GuidesPage').then((m) => ({ default: m.GuidesPage })));
+const GuideDetailPage = lazy(() => import('./components/pages/GuidesPage').then((m) => ({ default: m.GuideDetailPage })));
+const AreasPage = lazy(() => import('./components/pages/AreasPage').then((m) => ({ default: m.AreasPage })));
+const AreaDetailPage = lazy(() => import('./components/pages/AreasPage').then((m) => ({ default: m.AreaDetailPage })));
 const SearchResultsPage = lazy(() => import('./components/pages/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
 
 // Portals
@@ -63,7 +68,9 @@ import { BackendApiService } from './services/api';
 import { ServiceItem, TrainingCourse, Enquiry, CMSContent, AdminUser, UserRole } from './types';
 import { canOpenAdminSection } from './utils/adminAccess';
 import { useSmoothScroll, scrollToElement } from './hooks/useSmoothScroll';
-import { INDIA_SEO, standardSeo } from './data/seoPages';
+import { INDIA_SEO, SITE_URL, standardSeo, courseSeo, guideSeo, areaSeo } from './data/seoPages';
+import { getServiceArea } from './data/locations';
+import { getGuideBySlug } from './data/guides';
 import { isBrochureLead } from './utils/brochureLeads';
 
 
@@ -120,6 +127,16 @@ export default function App() {
         seo = matchingStd
           ? standardSeo(matchingStd)
           : { title: 'Audit Standard & Certification Guide | ESSOR India', description: 'Independent food safety audit readiness and certification consulting in India.', keywords: defaultSeo.keywords };
+      } else if (currentPath.startsWith('/training/')) {
+        const slug = currentPath.replace('/training/', '');
+        const matchingCourse = courses.find((c) => c.slug === slug || c.id === slug);
+        seo = matchingCourse ? courseSeo(matchingCourse) : INDIA_SEO['/training'];
+      } else if (currentPath.startsWith('/food-safety-consultant/')) {
+        const matchingArea = getServiceArea(currentPath.replace('/food-safety-consultant/', '').replace(/\/$/, ''));
+        seo = matchingArea ? areaSeo(matchingArea) : INDIA_SEO['/areas-we-serve'];
+      } else if (currentPath.startsWith('/guides/')) {
+        const matchingGuide = getGuideBySlug(currentPath.replace('/guides/', ''));
+        seo = matchingGuide ? guideSeo(matchingGuide) : INDIA_SEO['/guides'];
       } else {
         seo = defaultSeo;
       }
@@ -160,7 +177,7 @@ export default function App() {
     if (seo.keywords) setMeta('meta[name="keywords"]', 'content', seo.keywords);
     setMeta('meta[property="og:title"]', 'content', seo.title);
     setMeta('meta[property="og:description"]', 'content', seo.description);
-    const canonicalUrl = `https://www.essorcompliance.com${currentPath === '/' ? '' : currentPath}`;
+    const canonicalUrl = `${SITE_URL}${currentPath}`;
     setMeta('meta[property="og:url"]', 'content', canonicalUrl);
     setMeta('meta[name="twitter:title"]', 'content', seo.title);
     setMeta('meta[name="twitter:description"]', 'content', seo.description);
@@ -170,13 +187,17 @@ export default function App() {
     // particularly helpful because the marketing site is client-rendered.
     const schemaId = 'page-seo-schema';
     let schema = document.getElementById(schemaId) as HTMLScriptElement | null;
+    // The page's ready-made HTML (seo-prerender.ts) already holds fuller data for this address
+    // (breadcrumbs, service, course, article, FAQs). Keep it; replace it only after moving on.
+    const prerenderedHere = schema?.dataset.route === currentPath;
+    if (schema && !prerenderedHere) delete schema.dataset.route;
     if (!schema) {
       schema = document.createElement('script');
       schema.id = schemaId;
       schema.type = 'application/ld+json';
       document.head.appendChild(schema);
     }
-    schema.textContent = JSON.stringify({
+    if (!prerenderedHere) schema.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'WebPage',
       '@id': `${canonicalUrl}#webpage`,
@@ -198,7 +219,7 @@ export default function App() {
         ? 'noindex, nofollow, noarchive'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     );
-  }, [currentPath, currentSearch, services]);
+  }, [currentPath, currentSearch, services, courses]);
 
   const navigateTo = (path: string) => {
     scrollToElement('body', 0);
@@ -340,6 +361,7 @@ export default function App() {
             cms={cms}
             onNavigate={navigateTo}
             onOpenEnquiry={handleOpenEnquiryModal}
+            courses={courses}
           />
         </div>
       );
@@ -374,7 +396,7 @@ export default function App() {
               </div>
             </div>
           </main>
-          <Footer cms={cms} onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />
+          <Footer cms={cms} onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} courses={courses} />
         </div>
       );
     }
@@ -649,6 +671,36 @@ export default function App() {
         onNavigate={navigateTo}
       />
     );
+  } else if (currentPath.startsWith('/training/')) {
+    pageContent = (
+      <CourseDetailPage
+        slug={decodeURIComponent(currentPath.replace('/training/', '').replace(/\/$/, ''))}
+        courses={courses}
+        onNavigate={navigateTo}
+        onOpenEnquiry={handleOpenEnquiryModal}
+      />
+    );
+  } else if (currentPath === '/areas-we-serve') {
+    pageContent = <AreasPage onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />;
+  } else if (currentPath.startsWith('/food-safety-consultant/')) {
+    pageContent = (
+      <AreaDetailPage
+        slug={decodeURIComponent(currentPath.replace('/food-safety-consultant/', '').replace(/\/$/, ''))}
+        courses={courses}
+        onNavigate={navigateTo}
+        onOpenEnquiry={handleOpenEnquiryModal}
+      />
+    );
+  } else if (currentPath === '/guides') {
+    pageContent = <GuidesPage onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />;
+  } else if (currentPath.startsWith('/guides/')) {
+    pageContent = (
+      <GuideDetailPage
+        slug={decodeURIComponent(currentPath.replace('/guides/', '').replace(/\/$/, ''))}
+        onNavigate={navigateTo}
+        onOpenEnquiry={handleOpenEnquiryModal}
+      />
+    );
   } else if (currentPath === '/digital-compliance') {
     pageContent = (
       <DigitalCompliancePage
@@ -804,6 +856,7 @@ export default function App() {
         cms={cms}
         onNavigate={navigateTo}
         onOpenEnquiry={handleOpenEnquiryModal}
+        courses={courses}
       />
 
       {/* Global Interactive Enquiry Modal */}

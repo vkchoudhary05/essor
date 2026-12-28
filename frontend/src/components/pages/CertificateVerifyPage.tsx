@@ -28,7 +28,7 @@ import { BackendApiService } from '../../services/api';
 import { PDFGeneratorService, getCertificateFileName, getCertificateVerifyUrl } from '../../services/pdfGenerator';
 import { Certificate } from '../../types';
 import { CERTIFICATE_LEAD_AUDITOR } from '../../data/certificateSignature';
-import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
+import logoImg from '../../assets/images/ECS Compliance Solutions Logo-web.png';
 
 interface CertificateVerifyPageProps {
   initialCertNumber?: string;

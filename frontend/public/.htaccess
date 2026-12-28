@@ -7,6 +7,12 @@
   RewriteEngine On
   RewriteBase /
 
+  # One address for search engines: essorcompliance.com moves permanently to www.essorcompliance.com
+  # (the address in every canonical link and in sitemap.xml). Payment callbacks go to the API
+  # subdomain, so no form post is redirected here.
+  RewriteCond %{HTTP_HOST} ^essorcompliance\.com$ [NC]
+  RewriteRule ^ https://www.essorcompliance.com%{REQUEST_URI} [R=301,L]
+
   # Public pages have a ready-made copy with their own title and text for search engines
   # (written at build time by seo-prerender.ts). The address in the browser does not change.
   RewriteRule ^$ /seo/home.html [L]

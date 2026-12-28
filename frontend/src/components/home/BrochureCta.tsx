@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, Download, FileText, GraduationCap, Loader2, Mail, Send, X } from 'lucide-react';
 import { BackendApiService } from '../../services/api';
-import logoImg from '../../assets/images/ECS Compliance Solutions Logo.png';
+import logoImg from '../../assets/images/ECS Compliance Solutions Logo-web.png';
 
 /** Set once a visitor has asked for the brochure (pop-up or home page): the pop-up stops for good. */
 const BROCHURE_GOT_KEY = 'essor-brochure-got';
-/** Set when the pop-up has been shown in this visit (browser session), so it shows once per visit. */
-const SHOWN_THIS_VISIT_KEY = 'essor-brochure-shown-this-visit';
+/**
+ * True once the pop-up has appeared since the site was opened (or refreshed). It lives only in
+ * memory, so every new arrival on the website shows it again, but moving between pages inside
+ * the site does not bring it back each time the home page opens.
+ */
+let shownSinceSiteOpened = false;
 
 const storage = {
   get: (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } },
@@ -190,9 +194,9 @@ export const BrochureBand: React.FC = () => (
 );
 
 /**
- * The brochure pop-up appears 10 seconds into every visit, once per visit (browser session),
- * until the visitor asks for the brochure (from the pop-up or the home page section); after that
- * it never comes back on that device. It waits while another pop-up is open or the visitor is typing.
+ * The brochure pop-up appears 10 seconds after the home page opens, every time someone comes to
+ * the website (new visit, refresh or new tab), until the visitor asks for the brochure (from the
+ * pop-up or the home page section); after that it never comes back on that device. It waits while another pop-up is open or the visitor is typing.
  */
 export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 10000 }) => {
   const [visible, setVisible] = useState(false);
@@ -204,7 +208,7 @@ export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 10000
   const handleSent = (emailed: boolean) => { setSent(true); setAutoClose(emailed); };
 
   useEffect(() => {
-    if (!forced && (storage.get(localStorage, BROCHURE_GOT_KEY) || storage.get(sessionStorage, SHOWN_THIS_VISIT_KEY))) return;
+    if (!forced && (storage.get(localStorage, BROCHURE_GOT_KEY) || shownSinceSiteOpened)) return;
 
     let timer: number;
     const tryShow = (attempt: number) => {
@@ -219,8 +223,7 @@ export const BrochurePrompt: React.FC<{ delayMs?: number }> = ({ delayMs = 10000
         if (attempt < 6) timer = window.setTimeout(() => tryShow(attempt + 1), 5000);
         return;
       }
-      // Once per visit: not again when the visitor comes back to the home page in this visit.
-      storage.set(sessionStorage, SHOWN_THIS_VISIT_KEY, String(Date.now()));
+      shownSinceSiteOpened = true;
       setVisible(true);
     };
     timer = window.setTimeout(() => tryShow(0), delayMs);

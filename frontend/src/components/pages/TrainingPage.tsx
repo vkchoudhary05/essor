@@ -11,6 +11,7 @@ import { CertificatePreview } from '../common/CertificatePreview';
 import { TrainingBookingModal, getCoursePricing } from '../common/TrainingBookingModal';
 import { GuidanceModal } from '../common/GuidanceModal';
 import { getCourseImage } from '../../data/courseImages';
+import { InternalLink } from '../common/InternalLink';
 import seminarImage from '../../assets/images/corporate_training_seminar_1792395440966.jpg';
 
 interface TrainingPageProps {
@@ -848,6 +849,15 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                 </button>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">{selected.summary}</p>
+              {selected.slug && (
+                <InternalLink
+                  to={`/training/${selected.slug}`}
+                  onNavigate={(path) => { setSelected(null); onNavigate(path); }}
+                  className={`mt-2 inline-flex items-center gap-1 text-sm font-bold text-[#0C5A91] hover:underline ${FOCUS}`}
+                >
+                  Full course page <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </InternalLink>
+              )}
               <h4 className="mt-5 text-sm font-black">What you will learn</h4>
               <ul className="mt-3 space-y-2">
                 {selected.keyTopics.map((topic) => (

@@ -1,18 +1,25 @@
 import React from 'react';
 import { Logo } from './Logo';
 import { Mail, Phone, MapPin, ShieldCheck, ArrowUpRight, MessageCircle, CheckCircle2, Search } from 'lucide-react';
-import { CMSContent } from '../../types';
+import { CMSContent, TrainingCourse } from '../../types';
+import { InternalLink } from './InternalLink';
+import { courseDisplayTitle } from '../../data/seoPages';
+import { SERVICE_AREAS } from '../../data/locations';
 
 interface FooterProps {
   cms: CMSContent;
   onNavigate: (path: string) => void;
   onOpenEnquiry: (service?: string) => void;
+  /** Published courses, for the "Popular courses" links. */
+  courses?: TrainingCourse[];
 }
 
 const SERVICES: { label: string; path: string }[] = [
   { label: 'Food Safety Certifications', path: '/services/audit-readiness' },
   { label: 'Audits & Gap Assessments', path: '/services/managed-support' },
-  { label: 'Trainings & Academy', path: '/training' },
+  { label: 'Training Courses', path: '/training' },
+  { label: 'Food Safety Guides', path: '/guides' },
+  { label: 'Areas We Serve', path: '/areas-we-serve' },
   { label: '8-Step Roadmap', path: '/our-process' },
   { label: 'Digital Compliance & CAPA', path: '/digital-compliance' },
   { label: 'Verify a Certificate', path: '/verify-certificate' }
@@ -40,7 +47,11 @@ const WHATSAPP_URL =
 const headingClass = 'text-xs font-black tracking-[0.18em] uppercase !text-[#A4D65E] mb-3';
 const linkClass = 'text-[13px] text-white/85 hover:text-[#A4D65E] transition-colors text-left cursor-pointer leading-snug';
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry, courses = [] }) => {
+  const popularCourses = courses
+    .filter((c) => c.status === 'PUBLISHED' && c.slug)
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .slice(0, 8);
   return (
     <footer className="relative overflow-hidden bg-[#012542] text-white border-t-4 border-[#75B72B]">
       <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#75B72B]/10 blur-3xl" />
@@ -51,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
           <div className="max-w-md space-y-2.5">
             <Logo size="md" theme="dark" showTagline={false} />
             <p className="text-[13px] leading-relaxed !text-white/80">
-              Food safety consulting, audit readiness and career-focused training for food businesses and professionals across India.
+              Food safety consulting, audit readiness and career-focused training for food businesses and professionals across India, on site and online: Sonipat, Panipat, Karnal, Delhi NCR, Dehradun, Haridwar, Punjab, Maharashtra, Pune, Indore and Madhya Pradesh.
             </p>
           </div>
 
@@ -85,9 +96,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
             <ul className="space-y-2">
               {SERVICES.map((item) => (
                 <li key={item.path}>
-                  <button type="button" onClick={() => onNavigate(item.path)} className={linkClass}>
+                  <InternalLink to={item.path} onNavigate={onNavigate} className={linkClass}>
                     {item.label}
-                  </button>
+                  </InternalLink>
                 </li>
               ))}
             </ul>
@@ -118,24 +129,72 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
           <div className="col-span-2 lg:col-span-6 lg:order-2">
             <div className="flex items-baseline justify-between gap-3">
               <h4 className={headingClass}>Standards we certify</h4>
-              <button
-                type="button"
-                onClick={() => onNavigate('/standards')}
+              <InternalLink
+                to="/standards"
+                onNavigate={onNavigate}
                 className="text-xs font-bold text-[#A4D65E] hover:underline cursor-pointer whitespace-nowrap"
               >
                 View all →
-              </button>
+              </InternalLink>
             </div>
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {SCHEMES.map((scheme) => (
-                <button
+                <InternalLink
                   key={scheme.slug}
-                  type="button"
-                  onClick={() => onNavigate(`/standards/${scheme.slug}`)}
+                  to={`/standards/${scheme.slug}`}
+                  onNavigate={onNavigate}
                   className="shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/90 transition-colors hover:border-[#A4D65E] hover:text-[#A4D65E] cursor-pointer"
                 >
                   {scheme.name}
-                </button>
+                </InternalLink>
+              ))}
+            </div>
+            {popularCourses.length > 0 && (
+              <>
+                <div className="mt-5 flex items-baseline justify-between gap-3">
+                  <h4 className={headingClass}>Popular courses</h4>
+                  <InternalLink
+                    to="/training"
+                    onNavigate={onNavigate}
+                    className="text-xs font-bold text-[#A4D65E] hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    All courses →
+                  </InternalLink>
+                </div>
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {popularCourses.map((course) => (
+                    <InternalLink
+                      key={course.id}
+                      to={`/training/${course.slug}`}
+                      onNavigate={onNavigate}
+                      className="shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/90 transition-colors hover:border-[#A4D65E] hover:text-[#A4D65E] cursor-pointer"
+                    >
+                      {courseDisplayTitle(course)}
+                    </InternalLink>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="mt-5 flex items-baseline justify-between gap-3">
+              <h4 className={headingClass}>Food safety consultant in</h4>
+              <InternalLink
+                to="/areas-we-serve"
+                onNavigate={onNavigate}
+                className="text-xs font-bold text-[#A4D65E] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                All areas →
+              </InternalLink>
+            </div>
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {SERVICE_AREAS.map((area) => (
+                <InternalLink
+                  key={area.slug}
+                  to={`/food-safety-consultant/${area.slug}`}
+                  onNavigate={onNavigate}
+                  className="shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/90 transition-colors hover:border-[#A4D65E] hover:text-[#A4D65E] cursor-pointer"
+                >
+                  {area.name}
+                </InternalLink>
               ))}
             </div>
             <ul className="mt-5 hidden flex-wrap gap-x-4 gap-y-2 sm:flex">
@@ -153,18 +212,18 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry }) => 
         <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 text-xs text-white/70 sm:flex-row sm:items-center sm:justify-between">
           <span style={{ color: 'rgba(255, 255, 255, 0.7)' }}>© {new Date().getFullYear()} ESSOR Compliance Solutions</span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button type="button" onClick={() => onNavigate('/about')} className="hover:text-[#A4D65E] cursor-pointer">About</button>
-            <button type="button" onClick={() => onNavigate('/contact')} className="hover:text-[#A4D65E] cursor-pointer">Contact</button>
+            <InternalLink to="/about" onNavigate={onNavigate} className="hover:text-[#A4D65E] cursor-pointer">About</InternalLink>
+            <InternalLink to="/contact" onNavigate={onNavigate} className="hover:text-[#A4D65E] cursor-pointer">Contact</InternalLink>
             <button type="button" onClick={() => onNavigate('/search')} className="inline-flex items-center gap-1 hover:text-[#A4D65E] cursor-pointer">
               <Search className="h-3 w-3" /> Search
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/verify-certificate')}
+            <InternalLink
+              to="/verify-certificate"
+              onNavigate={onNavigate}
               className="inline-flex items-center gap-1 font-bold text-[#A4D65E] hover:underline cursor-pointer"
             >
               <ShieldCheck className="h-3.5 w-3.5" /> Verify certificate
-            </button>
+            </InternalLink>
           </div>
         </div>
       </div>

@@ -32,39 +32,9 @@ export const StandardDetailPage: React.FC<StandardDetailPageProps> = ({ slug, on
     setOpenFaq(0);
   }, [slug]);
 
-  // Structured data for search engines. Hooks must run before any early return.
-  useEffect(() => {
-    if (!standard) return;
-    const site = 'https://www.essorcompliance.com';
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [['Home', '/'], ['Standards', '/standards'], [standard.name, `/standards/${standard.slug}`]].map(
-            ([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${site}${path}` })
-          ),
-        },
-        {
-          '@type': 'Service',
-          name: `${standard.name} Audit Readiness Consulting`,
-          serviceType: 'Food Safety Compliance Consulting',
-          provider: { '@type': 'ProfessionalService', name: 'ESSOR Compliance Solutions' },
-          areaServed: { '@type': 'Country', name: 'India' },
-          description: standard.fullOverview,
-          category: standard.categoryLabel,
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: getStandardFaqs(standard).map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
-        },
-      ],
-    });
-    document.head.appendChild(script);
-    return () => script.remove();
-  }, [slug]);
+  // Structured data (breadcrumbs, service, FAQs) for this page is written into its ready-made
+  // HTML at build time by seo-prerender.ts, so it is not added again here (a second FAQPage on
+  // the same address is reported as an error by Google).
 
   if (!standard) {
     return (
