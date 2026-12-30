@@ -33,10 +33,20 @@ export const INDIA_SEO: Record<string, PageSeo> = {
     description: 'Free plain-language guides for food businesses in India: FSSC 22000 certification steps, the 7 HACCP principles, FSSAI licence types, choosing a certification and audit checklists.',
     keywords: 'food safety guide, FSSC 22000 process, HACCP principles, FSSAI licence types, food safety audit checklist, ISO 22000 vs FSSC 22000, food safety internal auditor'
   },
+  '/food-safety-courses-for-students': {
+    title: 'Food Safety Courses for Students in India | HACCP & Internal Auditor | ESSOR',
+    description: 'Food safety, HACCP and internal auditor courses for food technology, microbiology, dairy and hotel management students in India. Online and on campus, with a verifiable certificate.',
+    keywords: 'food safety course for students, HACCP course for students India, food technology courses certificate, internal auditor course for freshers, QA course food industry, food safety certification for students, online food safety course India, HACCP certification for freshers'
+  },
+  '/food-safety-gap-assessment': {
+    title: 'Food Safety Gap Assessment Consultants | FSSC 22000, BRCGS, HACCP | ESSOR',
+    description: 'FSSC 22000, ISO 22000, BRCGS, HACCP and FSSAI gap assessment and audit readiness in India: a clear gap report, prioritised action plan and support to pass your certification audit.',
+    keywords: 'food safety gap assessment consultant, FSSC 22000 gap assessment, ISO 22000 gap assessment, BRCGS gap assessment, HACCP gap analysis services, HACCP gap assessment, food safety audit preparation services, ISO 22000 audit readiness assessment, pre-assessment audit'
+  },
   '/areas-we-serve': {
-    title: 'Food Safety Consultants in North India, Maharashtra & MP | ESSOR',
-    description: 'ESSOR food safety consultants serve Sonipat, Panipat, Karnal, Dehradun, Haridwar, Delhi NCR, Punjab, Maharashtra, Pune, Madhya Pradesh and Indore, on site and online.',
-    keywords: 'food safety consultant near me, food safety consultant Haryana, food safety consultant Uttarakhand, food safety consultant Maharashtra, food safety consultant Madhya Pradesh, FSSC 22000 consultant North India'
+    title: 'Food Safety Consultants Across India: Delhi, Mumbai, Bengaluru & More | ESSOR',
+    description: 'ESSOR food safety consultants serve Delhi, Gurugram, Noida, Chandigarh, Mumbai, Pune, Bengaluru, Hyderabad, Chennai, Ahmedabad, Kolkata, Lucknow, Jaipur, Indore, Dehradun, Haridwar and more.',
+    keywords: 'food safety consultant near me, food safety consultant Delhi, food safety consultant Gurugram, food safety consultant Mumbai, food safety consultant Bengaluru, food safety consultant Hyderabad, food safety consultant Chennai, food safety consultant Chandigarh, FSSC 22000 consultant India'
   },
   '/our-process': {
     title: 'How We Get You Certified: Food Safety Audit Readiness Process | ESSOR',
@@ -44,9 +54,9 @@ export const INDIA_SEO: Record<string, PageSeo> = {
     keywords: 'audit readiness process, food safety gap assessment, mock audit food plant, CAPA closure food safety, certification roadmap'
   },
   '/digital-compliance': {
-    title: 'Digital Food Safety Compliance: CAPA, Checklists & Records | ESSOR',
-    description: 'Digital food safety records, CAPA tracking, hygiene audit checklists and compliance monitoring for food manufacturing sites in India.',
-    keywords: 'digital food safety software, digital CAPA tracker, food compliance system India, digital hygiene checklist, food safety records'
+    title: 'Food Safety CAPA Software & Digital Compliance Tools | ESSOR',
+    description: 'Digital food safety compliance for food manufacturers in India: CAPA tracking, hygiene audit checklists, records, traceability and recall readiness, and compliance monitoring.',
+    keywords: 'CAPA software food, food safety software India, digital CAPA tracker, product recall management, food compliance system India, digital hygiene checklist, food safety records software'
   },
   '/verify-certificate': {
     title: 'Verify an ESSOR Training Certificate Online | ESSOR India',
@@ -97,11 +107,15 @@ export function snippet(text: string, max = 158): string {
 export function standardSeo(std: AuditStandard): PageSeo {
   const c = std.code;
   return {
-    title: `${c} Certification Consultants in India | Audit, Documents & Training | ESSOR`,
-    description: snippet(`${c} certification support across India: gap assessment, documentation, training, internal and mock audits. ${std.shortDescription}`),
+    title: `${c} Consultants in India | Gap Assessment, Audit & Certification | ESSOR`,
+    description: snippet(`${c} consultants and audit experts across India: gap assessment, documentation, internal and mock audits, certification audit support and training. ${std.shortDescription}`),
     keywords: [
       `${c} certification India`,
       `${c} consultant India`,
+      `${c} consultants`,
+      `${c} audit consultants`,
+      `${c} gap assessment`,
+      `${c} compliance consultant`,
       `${c} certification process`,
       `${c} requirements`,
       `${c} audit`,
@@ -163,7 +177,7 @@ export function areaSeo(area: ServiceArea): PageSeo {
   const n = area.name;
   const titleName = area.titleName || n;
   const alt = area.altNames?.[0];
-  const title = `Food Safety Consultant in ${titleName} | FSSC 22000, BRCGS, HACCP | ESSOR`;
+  const title = area.seoTitle || `Food Safety Consultant in ${titleName} | FSSC 22000, BRCGS, HACCP | ESSOR`;
   return {
     title: title.length <= 72 ? title : `Food Safety Consultant in ${titleName} | ESSOR`,
     description: snippet(
@@ -178,6 +192,7 @@ export function areaSeo(area: ServiceArea): PageSeo {
       `FSSAI consultant ${n}`,
       `food safety training ${n}`,
       ...(area.altNames || []).map((a) => `food safety consultant ${a}`),
+      ...(area.extraKeywords || []),
     ].join(', '),
   };
 }

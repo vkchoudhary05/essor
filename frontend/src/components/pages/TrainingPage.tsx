@@ -451,6 +451,12 @@ export const TrainingPage: React.FC<TrainingPageProps> = ({ courses, onNavigate 
                   <MessageCircle className="h-4 w-4" /> Need help?
                 </button>
               </div>
+              <p className="mt-3 text-sm" style={{ color: '#E6F4EC' }}>
+                Student or fresher?{' '}
+                <InternalLink to="/food-safety-courses-for-students" onNavigate={onNavigate} className={`font-bold underline ${FOCUS}`} style={{ color: '#B7E56F' }}>
+                  See the learning path for students
+                </InternalLink>
+              </p>
             </div>
 
             <ol className="grid shrink-0 grid-cols-3 gap-2 rounded-xl bg-white p-3 shadow-lg lg:w-80 lg:grid-cols-1 lg:gap-2.5 lg:p-4" aria-label="How booking works">

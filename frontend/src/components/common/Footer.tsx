@@ -16,8 +16,10 @@ interface FooterProps {
 
 const SERVICES: { label: string; path: string }[] = [
   { label: 'Food Safety Certifications', path: '/services/audit-readiness' },
+  { label: 'Gap Assessment', path: '/food-safety-gap-assessment' },
   { label: 'Audits & Gap Assessments', path: '/services/managed-support' },
   { label: 'Training Courses', path: '/training' },
+  { label: 'Courses for Students', path: '/food-safety-courses-for-students' },
   { label: 'Food Safety Guides', path: '/guides' },
   { label: 'Areas We Serve', path: '/areas-we-serve' },
   { label: '8-Step Roadmap', path: '/our-process' },
@@ -62,7 +64,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenEnquiry, cours
           <div className="max-w-md space-y-2.5">
             <Logo size="md" theme="dark" showTagline={false} />
             <p className="text-[13px] leading-relaxed !text-white/80">
-              Food safety consulting, audit readiness and career-focused training for food businesses and professionals across India, on site and online: Sonipat, Panipat, Karnal, Delhi NCR, Dehradun, Haridwar, Punjab, Maharashtra, Pune, Indore and Madhya Pradesh.
+              Food safety consulting, audit readiness and career-focused training for food businesses and professionals across India, on site and online: Delhi, Gurugram, Noida, Chandigarh, Sonipat, Panipat, Dehradun, Haridwar, Lucknow, Jaipur, Mumbai, Pune, Bengaluru, Hyderabad, Chennai, Ahmedabad, Kolkata and Indore.
             </p>
           </div>
 

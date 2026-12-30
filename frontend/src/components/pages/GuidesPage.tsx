@@ -169,6 +169,20 @@ export const GuideDetailPage: React.FC<PageProps & { slug: string }> = ({ slug, 
               </ul>
             </section>
           )}
+          {guide.relatedCourses && guide.relatedCourses.length > 0 && (
+            <section className={CARD} aria-labelledby="g-courses-title">
+              <h2 id="g-courses-title" className="text-base font-black text-[#012B53]">Related training</h2>
+              <ul className="mt-3 space-y-2">
+                {guide.relatedCourses.map((c) => (
+                  <li key={c.slug}>
+                    <InternalLink to={`/training/${c.slug}`} onNavigate={onNavigate} className={`flex items-center justify-between gap-2 rounded-xl bg-[#EEF8E6] px-3 py-2.5 text-sm font-bold text-[#2E6B1F] hover:bg-[#e2f2d6] ${FOCUS}`}>
+                      {c.title} <ChevronRight className="h-4 w-4 shrink-0" />
+                    </InternalLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className={CARD} aria-labelledby="g-more-title">
             <h2 id="g-more-title" className="text-base font-black text-[#012B53]">More guides</h2>
             <ul className="mt-3 space-y-2.5">

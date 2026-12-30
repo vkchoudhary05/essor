@@ -48,7 +48,7 @@ export const AreasPage: React.FC<PageProps> = ({ onNavigate, onOpenEnquiry }) =>
         <p className="flex items-center gap-2 text-sm font-bold text-[#2E6B1F]"><MapPin className="h-4 w-4" aria-hidden="true" />On site and online</p>
         <h1 className="mt-1 text-2xl font-black tracking-tight text-[#012B53] sm:text-4xl">Food Safety Consultants Near You</h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-neutral-600 sm:text-base">
-          ESSOR works with food manufacturers, exporters, hotels and kitchens across North India, Maharashtra and Madhya Pradesh, with certification support, audits and training at your site and online.
+          ESSOR works with food manufacturers, exporters, brands, hotels and kitchens in India's main food business cities and industrial belts, with certification support, audits and training at your site and online.
         </p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(byState).map(([state, areas]) => (

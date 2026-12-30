@@ -26,6 +26,8 @@ const StandardsDirectoryPage = lazy(() => import('./components/pages/StandardsDi
 const CourseDetailPage = lazy(() => import('./components/pages/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage })));
 const GuidesPage = lazy(() => import('./components/pages/GuidesPage').then((m) => ({ default: m.GuidesPage })));
 const GuideDetailPage = lazy(() => import('./components/pages/GuidesPage').then((m) => ({ default: m.GuideDetailPage })));
+const StudentsPage = lazy(() => import('./components/pages/StudentsPage').then((m) => ({ default: m.StudentsPage })));
+const GapAssessmentPage = lazy(() => import('./components/pages/GapAssessmentPage').then((m) => ({ default: m.GapAssessmentPage })));
 const AreasPage = lazy(() => import('./components/pages/AreasPage').then((m) => ({ default: m.AreasPage })));
 const AreaDetailPage = lazy(() => import('./components/pages/AreasPage').then((m) => ({ default: m.AreaDetailPage })));
 const SearchResultsPage = lazy(() => import('./components/pages/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
@@ -680,6 +682,10 @@ export default function App() {
         onOpenEnquiry={handleOpenEnquiryModal}
       />
     );
+  } else if (currentPath === '/food-safety-courses-for-students') {
+    pageContent = <StudentsPage courses={courses} onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />;
+  } else if (currentPath === '/food-safety-gap-assessment') {
+    pageContent = <GapAssessmentPage onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />;
   } else if (currentPath === '/areas-we-serve') {
     pageContent = <AreasPage onNavigate={navigateTo} onOpenEnquiry={handleOpenEnquiryModal} />;
   } else if (currentPath.startsWith('/food-safety-consultant/')) {

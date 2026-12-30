@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getStandardBySlug, getRelatedStandards, getStandardFaqs } from '../../data/standardsData';
 import { CertificationBadge } from '../home/CertificationBadge';
+import { InternalLink } from '../common/InternalLink';
 import { STANDARD_LOCAL_IMAGES, DEFAULT_STANDARD_VISUAL, AUDIT_CHECKPOINT_IMAGES } from '../../assets/standardImageAssets';
 import { ShieldCheck, CheckCircle2, ChevronRight, ChevronDown, MessageCircle, Clock, ArrowRight, CheckSquare, Square } from 'lucide-react';
 
@@ -93,6 +94,9 @@ export const StandardDetailPage: React.FC<StandardDetailPageProps> = ({ slug, on
               <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/50 px-5 text-sm font-bold ${FOCUS}`} style={{ color: '#FFFFFF' }}>
                 <MessageCircle className="h-4 w-4" /> WhatsApp an auditor
               </a>
+              <InternalLink to="/food-safety-gap-assessment" onNavigate={onNavigate} className={`inline-flex min-h-12 items-center justify-center gap-1 px-2 text-sm font-bold underline ${FOCUS}`} style={{ color: '#FFFFFF' }}>
+                What a {standard.code} gap assessment covers
+              </InternalLink>
             </div>
           </div>
         </div>

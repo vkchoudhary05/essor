@@ -31,6 +31,8 @@ import {
 import { AUDIT_STANDARDS, getStandardFaqs, type AuditStandard } from './src/data/standardsData';
 import { GUIDES, type Guide } from './src/data/guides';
 import { SERVICE_AREAS, type ServiceArea } from './src/data/locations';
+import { GAP_ASSESSMENT } from './src/data/gapAssessment';
+import { STUDENTS } from './src/data/students';
 import type { TrainingCourse } from './src/types';
 
 const COURSES_API = process.env.SEO_COURSES_API || 'https://api.essorcompliance.com/api/v1/courses';
@@ -51,6 +53,8 @@ const PAGE_LABELS: Record<string, string> = {
   '/training': 'Food Safety Training Courses',
   '/guides': 'Food Safety Guides',
   '/areas-we-serve': 'Areas We Serve',
+  '/food-safety-gap-assessment': 'Gap Assessment',
+  '/food-safety-courses-for-students': 'Courses for Students',
   '/our-process': 'Our Process',
   '/digital-compliance': 'Digital Compliance',
   '/verify-certificate': 'Verify a Certificate',
@@ -145,6 +149,64 @@ function staticPage(route: string, courses: TrainingCourse[], buildDay: string):
         itemListElement: courses.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}/training/${c.slug}`, name: courseDisplayTitle(c) })),
       });
     }
+  } else if (route === STUDENTS.route) {
+    const S = STUDENTS;
+    const used = new Set<string>();
+    const steps = S.path
+      .map((p) => {
+        const items = courses.filter((c) => !used.has(c.slug) && p.match.test(`${c.title} ${c.slug}`));
+        items.forEach((c) => used.add(c.slug));
+        const links = items.map((c) => `<li><a href="/training/${c.slug}">${esc(courseDisplayTitle(c))}</a></li>`).join('');
+        return `<li><strong>${esc(p.step)}: ${esc(p.title)}.</strong> ${esc(p.text)}${links ? `<ul>${links}</ul>` : ''}</li>`;
+      })
+      .join('');
+    body =
+      `<p>${esc(S.lead)}</p><h2>Who these courses are for</h2>${list(S.who)}` +
+      `<h2>Why food safety training helps your career</h2>${S.why.map((p) => `<p>${esc(p)}</p>`).join('')}` +
+      `<h2>Your learning path</h2><ol>${steps}</ol>` +
+      `<h2>Roles these skills are used in</h2>${list(S.roles)}` +
+      `<h2>A certificate you can prove</h2><p>Every ESSOR certificate has a unique number and QR code. <a href="/verify-certificate">Verify a certificate</a>.</p>` +
+      `<h2>For colleges</h2>${list(S.college)}` +
+      `<h2>Questions from students</h2>${S.faqs.map((f) => `<h3>${esc(f.question)}</h3><p>${esc(f.answer)}</p>`).join('')}` +
+      `<p>Read next: <a href="/guides/how-to-become-food-safety-internal-auditor">How to become a food safety internal auditor</a> · <a href="/guides/haccp-7-principles-explained">The 7 principles of HACCP</a></p>`;
+    extraSchema.push({
+      '@type': 'FAQPage',
+      '@id': `${SITE_URL}${route}#faq`,
+      mainEntity: S.faqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
+    });
+    if (courses.length) {
+      extraSchema.push({
+        '@type': 'ItemList',
+        '@id': `${SITE_URL}${route}#courses`,
+        name: 'Food safety courses for students',
+        itemListElement: courses.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}/training/${c.slug}`, name: courseDisplayTitle(c) })),
+      });
+    }
+  } else if (route === GAP_ASSESSMENT.route) {
+    const G = GAP_ASSESSMENT;
+    body =
+      `<p>${esc(G.lead)}</p><h2>What is a food safety gap assessment?</h2>${G.what.map((p) => `<p>${esc(p)}</p>`).join('')}` +
+      `<h2>Gap assessments we carry out</h2>${G.standards.map((s) => `<h3><a href="/standards/${s.slug}">${esc(s.name)}</a></h3><p>${esc(s.text)}</p>`).join('')}` +
+      `<h2>What you get</h2>${list(G.deliverables)}` +
+      `<h2>How it works</h2><ol>${G.steps.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>` +
+      `<h2>Gap assessment questions</h2>${G.faqs.map((f) => `<h3>${esc(f.question)}</h3><p>${esc(f.answer)}</p>`).join('')}`;
+    extraSchema.push(
+      {
+        '@type': 'Service',
+        '@id': `${SITE_URL}${route}#service`,
+        name: 'Food safety gap assessment',
+        serviceType: 'Gap assessment and audit readiness for FSSC 22000, ISO 22000, BRCGS, HACCP and FSSAI',
+        description: G.lead,
+        provider: ORG_REF,
+        areaServed: { '@type': 'Country', name: 'India' },
+        url: `${SITE_URL}${route}`,
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${SITE_URL}${route}#faq`,
+        mainEntity: G.faqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
+      }
+    );
   } else if (route === '/areas-we-serve') {
     body += `<h2>Food safety consultants by area</h2><ul>${SERVICE_AREAS.map((a) => `<li><a href="/food-safety-consultant/${a.slug}">Food safety consultant in ${esc(a.name)}</a> (${esc(a.state)}) – ${esc(a.places.join(', '))}</li>`).join('')}</ul>`;
   } else if (route === '/guides') {
@@ -204,6 +266,7 @@ function standardPage(std: AuditStandard, courses: TrainingCourse[], buildDay: s
       ? `<h2>Guides</h2><ul>${relatedGuides.map((g) => `<li><a href="/guides/${g.slug}">${esc(g.title)}</a></li>`).join('')}</ul>`
       : '',
     faqHtml ? `<h2>${esc(std.code)} questions</h2>${faqHtml}` : '',
+    `<p><a href="/food-safety-gap-assessment">${esc(std.code)} gap assessment: what it covers and how to book</a></p>`,
     CONTACT_HTML,
     `<p><a href="/standards">See all certifications</a></p>`,
   ].join('');
@@ -364,7 +427,7 @@ function areaPage(area: ServiceArea, buildDay: string): Page {
   };
 }
 
-function guidePage(guide: Guide): Page {
+function guidePage(guide: Guide, courses: TrainingCourse[]): Page {
   const route = `/guides/${guide.slug}`;
   const url = `${SITE_URL}${route}`;
   const sections = guide.sections
@@ -415,6 +478,12 @@ function guidePage(guide: Guide): Page {
       sections +
       (faqHtml ? `<h2>Frequently asked questions</h2>${faqHtml}` : '') +
       (related ? `<h2>Related certifications</h2><ul>${related}</ul>` : '') +
+      (() => {
+        // Only link courses that are live (when the course list could be read).
+        const live = new Set(courses.map((c) => c.slug));
+        const items = (guide.relatedCourses || []).filter((c) => !courses.length || live.has(c.slug));
+        return items.length ? `<h2>Related training</h2><ul>${items.map((c) => `<li><a href="/training/${c.slug}">${esc(c.title)}</a></li>`).join('')}</ul>` : '';
+      })() +
       CONTACT_HTML +
       `<p><a href="/guides">More food safety guides</a></p>`,
     breadcrumb: [
@@ -524,7 +593,7 @@ export function allPages(courses: TrainingCourse[] = [], buildDay = new Date().t
     ...STATIC_ROUTES.map((r) => staticPage(r, courses, buildDay)),
     ...AUDIT_STANDARDS.map((s) => standardPage(s, courses, buildDay)),
     ...courses.map((c) => coursePage(c, buildDay)),
-    ...GUIDES.map(guidePage),
+    ...GUIDES.map((g) => guidePage(g, courses)),
     ...SERVICE_AREAS.map((a) => areaPage(a, buildDay)),
   ];
 }

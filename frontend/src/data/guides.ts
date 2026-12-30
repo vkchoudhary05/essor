@@ -27,6 +27,8 @@ export type Guide = {
   readMinutes: number;
   /** Certification pages this guide links to (/standards/<slug>). */
   relatedStandards: string[];
+  /** Courses to suggest (/training/<slug>). */
+  relatedCourses?: { slug: string; title: string }[];
   sections: GuideSection[];
   faqs: { question: string; answer: string }[];
 };
@@ -114,7 +116,7 @@ export const GUIDES: Guide[] = [
   {
     slug: 'haccp-7-principles-explained',
     title: 'The 7 Principles of HACCP Explained (with the 12 Steps)',
-    seoTitle: 'HACCP 7 Principles and 12 Steps Explained Simply',
+    seoTitle: 'HACCP 7 Principles (7 Steps) and 12 Steps Explained Simply',
     description:
       'The seven HACCP principles and the twelve Codex steps explained in plain words, with examples from food factories, hotels and kitchens in India.',
     keywords:
@@ -464,6 +466,301 @@ export const GUIDES: Guide[] = [
         question: 'What happens if the auditor finds non-conformities?',
         answer:
           'You get a set time to correct them and show the corrective action, with root cause analysis. Major issues can delay certification until they are closed.',
+      },
+    ],
+  },
+  {
+    slug: 'fssc-22000-foundation-awareness-training',
+    title: 'FSSC 22000 Foundation & Awareness Training in India: What It Covers',
+    seoTitle: 'FSSC 22000 Foundation & Awareness Training in India (V6/V7)',
+    description:
+      'What an FSSC 22000 foundation or awareness course covers, who needs it, online vs on-site options in India, and how it leads to FSSC 22000 internal auditor training.',
+    keywords:
+      'FSSC 22000 foundation course India, FSSC 22000 awareness course, FSSC 22000 basics training, introduction to FSSC 22000, FSSC 22000 fundamentals training, FSSC 22000 V7 foundation course, FSSC 22000 online course India, FSSC 22000 internal auditor course India',
+    summary: 'The first FSSC 22000 course for teams and students: what you learn and where it leads.',
+    published: '2026-12-30',
+    updated: '2026-12-30',
+    readMinutes: 5,
+    relatedStandards: ['fssc-22000', 'iso-22000', 'haccp'],
+    relatedCourses: [
+      { slug: 'fssc-22000-internal-auditor', title: 'FSSC 22000 Internal Auditor Training' },
+      { slug: 'iso-22000-awareness-internal-auditor', title: 'ISO 22000 Awareness & Internal Auditor Training' },
+      { slug: 'haccp-level-3', title: 'HACCP Level 3 Training' },
+    ],
+    sections: [
+      {
+        heading: 'What a foundation (awareness) course is',
+        paragraphs: [
+          'An FSSC 22000 foundation course, also called an awareness, basics, introduction or fundamentals course, explains what the scheme is, how it is built and what it asks of a food business. It is the starting point before anyone implements the system or audits it.',
+          'It does not make you an auditor. It gives you the understanding you need to work inside a certified site, take part in implementation, or go on to internal auditor training.',
+        ],
+      },
+      {
+        heading: 'What it usually covers',
+        paragraphs: [],
+        bullets: [
+          'Why FSSC 22000 exists and what GFSI recognition means',
+          'The three parts of the scheme: ISO 22000, the sector prerequisite programme (PRP) standard and the FSSC additional requirements',
+          'The structure of ISO 22000: context, leadership, planning, support, operation, performance evaluation and improvement',
+          'Prerequisite programmes and how they support the hazard analysis',
+          'HACCP principles and how CCPs and OPRPs are decided',
+          'The additional requirements, such as food defence, food fraud mitigation and allergen management',
+          'How certification works: certification bodies, Stage 1 and Stage 2 audits and surveillance',
+        ],
+      },
+      {
+        heading: 'Who should attend',
+        paragraphs: [],
+        bullets: [
+          'Food safety team members at sites preparing for FSSC 22000',
+          'Production, QA, maintenance, stores and HR staff at certified sites',
+          'Managers who need to understand their responsibilities under the scheme',
+          'Food technology, microbiology and dairy students preparing for QA jobs',
+        ],
+      },
+      {
+        heading: 'Online or on site?',
+        paragraphs: [
+          'Online sessions suit individuals and students anywhere in India. On-site sessions suit whole teams, because examples can be taken from your own process and records. ESSOR runs both, and can run an FSSC 22000 awareness session for your team at your site.',
+        ],
+      },
+      {
+        heading: 'Version updates and transition',
+        paragraphs: [
+          'When the scheme owner publishes a new version of FSSC 22000, certified sites and their internal auditors need to understand what has changed before their next audit. A short transition or update session covering the changes is the usual way to do this. Ask ESSOR about update training for your team.',
+        ],
+      },
+      {
+        heading: 'Next step: internal auditor training',
+        paragraphs: [
+          'After the foundation level, the next step is an FSSC 22000 internal auditor course. It teaches how to plan and carry out internal audits, gather evidence, grade findings and follow up corrective actions, and leads to a certificate after training and assessment.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'Is a foundation course required before the internal auditor course?',
+        answer:
+          'Not always. Many internal auditor courses include the essentials of the standard. A foundation course is useful if you are new to food safety management systems.',
+      },
+      {
+        question: 'Do I get a certificate after an FSSC 22000 course?',
+        answer:
+          'ESSOR courses lead to an ESSOR certificate after training and assessment, which can be verified online. A training certificate is different from the FSSC 22000 certification of a food site, which only an accredited certification body can issue.',
+      },
+      {
+        question: 'Can students attend?',
+        answer: 'Yes. Students and fresh graduates can join online batches or ask about training for their college.',
+      },
+    ],
+  },
+  {
+    slug: 'gmp-ghp-full-form-requirements',
+    title: 'GMP and GHP: Full Form, Meaning and Requirements in Food Businesses',
+    seoTitle: 'GMP and GHP Full Form, Meaning and Requirements (India)',
+    description:
+      'GMP means Good Manufacturing Practices and GHP means Good Hygiene Practices. What they cover, how they link to FSSAI Schedule 4 and HACCP, and how to put them in place.',
+    keywords:
+      'GMP GHP full form, GMP full form food, GHP full form, good manufacturing practices food India, good hygiene practices, FSSAI Schedule 4, GMP GHP requirements, GMP GHP training, GMP audit',
+    summary: 'Good Manufacturing Practices and Good Hygiene Practices explained, with what auditors check.',
+    published: '2026-12-30',
+    updated: '2026-12-30',
+    readMinutes: 4,
+    relatedStandards: ['gmp-ghp', 'fssai', 'haccp'],
+    relatedCourses: [
+      { slug: 'gmp-ghp-mastery', title: 'GMP & GHP Training' },
+      { slug: 'food-safety-hygiene-fundamentals', title: 'Food Safety & Hygiene Fundamentals' },
+    ],
+    sections: [
+      {
+        heading: 'The full forms',
+        paragraphs: [
+          'GMP stands for Good Manufacturing Practices. GHP stands for Good Hygiene Practices. Together they are the basic conditions and activities a food business needs to produce safe food, and they come before HACCP.',
+        ],
+      },
+      {
+        heading: 'What GMP and GHP cover',
+        paragraphs: [],
+        bullets: [
+          'Location, building design and layout that prevent contamination',
+          'Equipment that can be cleaned and is maintained',
+          'Safe water, ventilation, lighting and drainage',
+          'Cleaning and sanitation programmes',
+          'Pest control',
+          'Personal hygiene, health of food handlers and protective clothing',
+          'Control of raw materials, storage and transport',
+          'Waste management',
+          'Training and records',
+        ],
+      },
+      {
+        heading: 'GMP and GHP in Indian law',
+        paragraphs: [
+          'For food businesses in India, the general hygienic and sanitary practices are set out in Schedule 4 of the FSSAI licensing and registration regulations, with specific parts for different types of businesses. FSSAI inspections and hygiene audits check against these requirements.',
+        ],
+      },
+      {
+        heading: 'How GMP and GHP relate to HACCP',
+        paragraphs: [
+          'GMP and GHP are prerequisite programmes. They keep the general environment under control so that the HACCP plan can focus on the specific hazards at specific steps. Without them, a HACCP plan cannot work.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'Is there a separate GMP certificate?',
+        answer:
+          'Some certification bodies offer GMP or GHP certification, and GMP and GHP are also checked as part of HACCP, ISO 22000, FSSC 22000 and BRCGS audits.',
+      },
+      {
+        question: 'Who needs GMP and GHP training?',
+        answer: 'Every food handler needs basic hygiene training. Supervisors and QA staff need a deeper understanding so they can check and correct practices.',
+      },
+    ],
+  },
+  {
+    slug: 'fssc-22000-prp-requirements',
+    title: 'FSSC 22000 PRP Requirements Explained (ISO 22002-1)',
+    seoTitle: 'FSSC 22000 PRP Requirements Explained (ISO 22002-1, V6 and V7)',
+    description:
+      'The prerequisite programme (PRP) requirements behind FSSC 22000 for food manufacturers, as set out in ISO 22002-1, what changes with Version 7, and how auditors check PRPs on the shop floor.',
+    keywords:
+      'FSSC 22000 PRP requirements, ISO 22002-1, ISO/TS 22002-1, FSSC 22000 V7 PRP, prerequisite programmes food safety, PRP checklist, FSSC 22000 requirements, FSSC 22000 standard requirements, FSSC 22000 compliance requirements',
+    summary: 'The prerequisite programme topics FSSC 22000 sites must control, from layout to recall.',
+    published: '2026-12-30',
+    updated: '2026-12-30',
+    readMinutes: 5,
+    relatedStandards: ['fssc-22000', 'iso-22000', 'gmp-ghp'],
+    relatedCourses: [
+      { slug: 'fssc-22000-internal-auditor', title: 'FSSC 22000 Internal Auditor Training' },
+      { slug: 'gmp-ghp-mastery', title: 'GMP & GHP Training' },
+    ],
+    sections: [
+      {
+        heading: 'Where the PRP requirements come from',
+        paragraphs: [
+          'FSSC 22000 combines ISO 22000 with a sector-specific prerequisite programme standard from the ISO 22002 series. For food manufacturing this is part 1 (ISO 22002-1); other sectors use other parts, for example part 4 for food packaging manufacturing.',
+          'Version 6 of the scheme uses the earlier ISO/TS 22002 technical specifications. Version 7, published in May 2026, adopts the updated ISO 22002 series published in 2025. The topics below are the long-standing PRP areas for food manufacturing; check the edition your certification audit will use for the exact wording.',
+        ],
+      },
+      {
+        heading: 'PRP topics for food manufacturing',
+        paragraphs: ['For food manufacturers, the prerequisite programmes cover:'],
+        bullets: [
+          'Construction and layout of buildings',
+          'Layout of premises and workspace',
+          'Utilities: air, water and energy',
+          'Waste disposal',
+          'Equipment suitability, cleaning and maintenance',
+          'Management of purchased materials',
+          'Measures to prevent cross-contamination',
+          'Cleaning and sanitising',
+          'Pest control',
+          'Personnel hygiene and employee facilities',
+          'Rework',
+          'Product recall procedures',
+          'Warehousing',
+          'Product information and consumer awareness',
+          'Food defence, biovigilance and bioterrorism',
+        ],
+      },
+      {
+        heading: 'FSSC additional requirements',
+        paragraphs: [
+          'On top of ISO 22000 and the PRP standard, the scheme adds its own requirements. They include, for example, food defence, food fraud mitigation, allergen management, environmental monitoring and food safety and quality culture. Check the current scheme version for the full list.',
+        ],
+      },
+      {
+        heading: 'How auditors check PRPs',
+        paragraphs: [
+          'Auditors spend much of the audit on the shop floor. They compare what they see with your procedures and records: cleaning schedules against the actual state of equipment, pest control reports against activity trends, hygiene rules against what staff do at the entry points, and maintenance records against the condition of the plant.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'What is the difference between a PRP and an OPRP?',
+        answer:
+          'A PRP is a basic condition that applies across the site. An operational PRP (OPRP) is a control measure identified by the hazard analysis to control a specific significant hazard, managed with action criteria and monitoring, but not a CCP.',
+      },
+      {
+        question: 'How do we know if our PRPs are good enough?',
+        answer: 'A gap assessment against ISO/TS 22002-1 and the FSSC requirements shows exactly where your site stands.',
+      },
+    ],
+  },
+  {
+    slug: 'fssc-22000-version-7-changes-transition',
+    title: 'FSSC 22000 Version 7: What Changed and the Transition Timeline',
+    seoTitle: 'FSSC 22000 Version 7 Changes & Transition Timeline (India Guide)',
+    description:
+      'FSSC 22000 Version 7 was published in May 2026. The main changes, the transition dates for certified sites, and how Indian food businesses and auditors should prepare.',
+    keywords:
+      'FSSC 22000 version 7, FSSC 22000 V7 changes, FSSC 22000 V7 transition, FSSC 22000 transition training India, FSSC 22000 V7 upgrade audit, FSSC 22000 auditor transition, ISO 22002-1 2025',
+    summary: 'What is new in Version 7, the dates certified sites must meet, and a practical preparation plan.',
+    published: '2026-12-30',
+    updated: '2026-12-30',
+    readMinutes: 5,
+    relatedStandards: ['fssc-22000', 'iso-22000'],
+    relatedCourses: [
+      { slug: 'fssc-22000-internal-auditor', title: 'FSSC 22000 Internal Auditor Training' },
+    ],
+    sections: [
+      {
+        heading: 'Version 7 at a glance',
+        paragraphs: [
+          'The FSSC Foundation published Version 7 of the FSSC 22000 certification scheme in May 2026. It updates the scheme to the ISO 22002 prerequisite programme series published in 2025 and to the GFSI Benchmarking Requirements 2024.',
+          'Certification bodies describe the changes differently, from "limited" to a major revision, mainly because of the new PRP standards. Either way, every certified site has to move to Version 7, and internal auditors need to know what changed.',
+        ],
+      },
+      {
+        heading: 'Main areas of change',
+        paragraphs: ['Summaries published by certification bodies point to these areas:'],
+        bullets: [
+          'Adoption of the updated ISO 22002 prerequisite programme series (2025)',
+          'Food safety culture',
+          'Food fraud and food defence controls',
+          'Supplier management',
+          'Traceability',
+          'Food loss and waste objectives with measurable targets and timelines',
+          'Revised product categories and audit time calculation',
+          'Rules on the use of artificial intelligence in certification processes',
+        ],
+      },
+      {
+        heading: 'Transition timeline',
+        paragraphs: [
+          'According to timelines published by certification bodies, Version 6 audits can continue until 30 April 2027, upgrade audits to Version 7 take place between 1 May 2027 and 30 April 2028, and from 1 May 2028 only Version 7 applies. Confirm the dates for your site with your certification body and the official documents on fssc.com.',
+        ],
+      },
+      {
+        heading: 'How to prepare',
+        paragraphs: [],
+        bullets: [
+          'Get the Version 7 scheme documents and the new ISO 22002 part for your sector',
+          'Run a gap assessment of your current system against Version 7',
+          'Update procedures, especially PRPs, food fraud, food defence, supplier management and traceability',
+          'Set measurable food loss and waste objectives',
+          'Train the food safety team and internal auditors on the changes',
+          'Audit the updated system internally before the upgrade audit',
+        ],
+      },
+      {
+        heading: 'How ESSOR helps',
+        paragraphs: [
+          'ESSOR runs Version 7 gap assessments, helps update documentation, trains food safety teams and internal auditors on the changes, and carries out internal or mock audits before your upgrade audit, on site and online across India.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'Do internal auditors need new training for Version 7?',
+        answer:
+          'Internal auditors should understand the changes before they audit a Version 7 system. A short update session is usually enough for auditors already trained on Version 6; new auditors should take a full Version 7 internal auditor course.',
+      },
+      {
+        question: 'Can we move to Version 7 before 2027?',
+        answer: 'Ask your certification body. Sites often prefer to transition at a planned audit once the system is ready, rather than waiting for the deadline.',
       },
     ],
   },
